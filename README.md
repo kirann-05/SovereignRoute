@@ -46,10 +46,43 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 | `study/analyze.py` | Tables for precision transfer, subject shift and label budget |
 | `study/replay/` | Deferral rules, selective-risk metrics and the repeated-draw experiments |
 | `study/synthetic.py`, `demo.py` | Synthetic data with a known ground truth, and the demo built on it |
-| `tests/` | 84 tests, including the check that Learn-then-Test keeps its error guarantee |
+| `orchestration/` | The service: API contract, model backends, deferral policy and its calibration, the cascade, the LangGraph workflow, the FastAPI app |
+| `sovereignty/`, `evaluation/` | The network monitor, and the harness that drives the service and reports accuracy, routing and latency |
+| `scripts/` | Setup and housekeeping: `setup_tools.py` (LaTeX, UML, Java), `models.py` (pin and restore model weights), `archive.py` (package the project) |
+| `tests/` | 200+ tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
 | `runs/` | Collection logs (small JSONL files) and manifests: the evidence behind every table |
 
-Not in the repo yet: the orchestration API, the model backends for the live system, and the process-industry question set.
+Not in the repo yet: Docker packaging, the process-industry question set, the report and its diagrams (in progress).
+
+## Moving or archiving the project
+
+Everything the project needs is inside this folder, except two things that are big and can be rebuilt from files that *are* inside it: the Python environment and the model weights.
+
+| Part | Size | Kept in the package? | How it comes back |
+|---|---|---|---|
+| Source, tests, collection logs, report, notes, small datasets, git history | about 7 MB | yes | it is the package |
+| `.venv/` (Python environment) | 0.6 GB | no | `uv sync --group mac`, from `uv.lock` |
+| `tools/` (LaTeX, UML, Java) | 0.2 GB | no | `uv run python scripts/setup_tools.py`, versions and checksums pinned |
+| Model weights (Hugging Face cache, outside the folder) | about 21 GB | no | `hf download`, with the revisions pinned in `models.lock.json` |
+
+```bash
+uv run python scripts/archive.py --storage                  # where the disk space goes
+uv run python scripts/archive.py --out ~/Desktop            # write SovereignRoute-<timestamp>.zip and check it
+uv run python scripts/archive.py --verify SovereignRoute-20261215-1030.zip
+```
+
+Upload the `.zip` file to Google Drive (or copy it to the external drive), not the unpacked folder: Drive copes far better with one file than with thousands of small ones. The package contains `ARCHIVE_MANIFEST.json` with a SHA-256 for every file, so `--verify` proves a copy that has been through Drive is intact.
+
+To restore on a new machine:
+
+```bash
+unzip SovereignRoute-<timestamp>.zip && cd SovereignRoute
+uv sync --group mac                                # Python environment (Apple Silicon; plain `uv sync` elsewhere)
+uv run pytest                                      # no model, GPU or network needed
+uv run python scripts/setup_tools.py               # only to rebuild the report and diagrams
+```
+
+The models are only needed to rerun collection or the live service. The collection logs in `runs/` already hold everything the analysis and the report use.
 
 ## Working together
 

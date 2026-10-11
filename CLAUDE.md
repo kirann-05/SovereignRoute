@@ -112,15 +112,24 @@ Not built: Docker packaging (Docker CLI is installed but no daemon runs here), t
 - **Real-model results so far:** the 3B 4-bit model scores 57.6% on 500 real MMLU questions (5-shot) and is overconfident (mean confidence 0.696). `runs/pilot` has 500 questions; `runs/main/S_4bit.jsonl` has 2,631 of 3,000.
 - **Live system on real models works end to end** (3B and 8B 4-bit resident, calibrated policy, 30 held-out questions, no connection beyond this machine). It exposed a bug the mock could not: MLX binds GPU streams to the creating thread, while FastAPI answers on other threads. Fixed by giving each model one dedicated thread (`EngineBackend.create`); tested.
 - The latency figures from that run (mean 9 s, p95 29 s) are **not a benchmark**: every question had a different subject, so each paid for a fresh few-shot prefix; the process ran at background priority; a video was playing; the fanless Mac was hot. Do not quote them.
-- Not yet done: BF16 and 8-bit 8B collection, the precision-transfer result on real data, the domain question set, UML diagrams, the LaTeX report.
+- Not yet done: BF16 and 8-bit 8B collection (the 3B BF16 model is downloaded and verified), the precision-transfer result on real data, the domain question set, UML diagrams, the LaTeX report.
 
 ## Open items
 
 - **Heat:** the MacBook Air has no fan. Keep it on a hard surface, raised at the back, in a cool room, on AC power. Long jobs run with `--duty 0.6`, and anyone can pause one instantly with `touch runs/PAUSE` (delete the file to resume). Never run two model jobs at once. A model job and a video together stutter the video.
 - **Lean compute plan for the days with AC** (about 2 hours gentle): finish `S_4bit` (about 370 items), `S_bf16` at `--n 2000` (a nested subset of the 3000), `L_4bit` at `--n 1000`. `L_8bit` and the rest wait until after Review 2.
-- **Tools to install (need approval):** `tectonic` (LaTeX) and `plantuml` (UML) via Homebrew. Neither is installed; the report and diagrams are written as source until then.
+- **Report tools are installed** in `tools/` (pinned versions, checksums verified): `tectonic` 0.17.0 (LaTeX), PlantUML 1.2026.8 with a Temurin 21 Java runtime. Restore with `uv run python scripts/setup_tools.py`; `--check` proves they work. They sit in the project folder, not on the system, and are left out of archives.
+- **Model pinning:** `models.lock.json` holds the exact revision of each model (`uv run python scripts/models.py lock | fetch | verify`). `L_8bit` is not in it yet because its download is still running: **run `scripts/models.py lock` once it finishes.**
 - **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Empty and **public**. Do not push until Udita makes it private. Local repo has the commits ready; `origin` is set. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
 - Paper clock and SDP clock differ; do not let paper work expand the SDP scope.
+
+## Portability rules (the project will be archived to Drive or an external drive after the semester)
+
+1. Everything the project needs lives inside the project folder. The only exceptions are the Python environment (`.venv/`, rebuilt from `uv.lock`) and the model weights (Hugging Face cache, rebuilt from `models.lock.json`). Never put work or data anywhere else.
+2. No absolute paths in any committed file. Use paths relative to the project root, and keep scratch work out of the project.
+3. Deliverables and evidence are committed: collection logs in `runs/`, report sources and the compiled PDF, diagram sources (`.puml`) and the figures made from them. Rebuildable bulk is not: `.venv/`, `tools/`, caches, weights.
+4. Every external tool or model is pinned (version and checksum or revision) in a file in the repo, with a script that restores it.
+5. Before the semester ends, run `uv run python scripts/archive.py --out <folder>`, check the result with `--verify`, and keep the sha256 it prints.
 
 ## Conventions
 

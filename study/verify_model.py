@@ -27,8 +27,9 @@ class FileSpec:
     sha256: str | None  # set for LFS files only
 
 
-def fetch_expected(repo: str, timeout: float = 30.0) -> list[FileSpec]:
-    url = f"https://huggingface.co/api/models/{repo}?blobs=true"
+def fetch_expected(repo: str, revision: str | None = None, timeout: float = 30.0) -> list[FileSpec]:
+    where = f"{repo}/revision/{revision}" if revision else repo
+    url = f"https://huggingface.co/api/models/{where}?blobs=true"
     with urllib.request.urlopen(url, timeout=timeout) as resp:  # public metadata, no credentials
         info = json.load(resp)
     return [
@@ -58,11 +59,11 @@ def verify(expected: Sequence[FileSpec], snapshot: Path, check_hash: bool = True
     return problems
 
 
-def local_snapshot(repo: str) -> Path | None:
+def local_snapshot(repo: str, revision: str | None = None) -> Path | None:
     from huggingface_hub import snapshot_download
 
     try:
-        return Path(snapshot_download(repo, local_files_only=True))
+        return Path(snapshot_download(repo, revision=revision, local_files_only=True))
     except Exception:  # not downloaded (yet)
         return None
 
@@ -70,16 +71,17 @@ def local_snapshot(repo: str) -> Path | None:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True)
+    ap.add_argument("--revision", help="check this exact revision instead of the latest")
     ap.add_argument("--no-hash", action="store_true", help="sizes only (fast; use while a download is still running)")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
 
-    snapshot = local_snapshot(a.repo)
+    snapshot = local_snapshot(a.repo, a.revision)
     if snapshot is None:
         if not a.quiet:
             print(f"{a.repo}: not in the local cache")
         return 1
-    problems = verify(fetch_expected(a.repo), snapshot, check_hash=not a.no_hash)
+    problems = verify(fetch_expected(a.repo, a.revision), snapshot, check_hash=not a.no_hash)
     if problems:
         if not a.quiet:
             print(f"{a.repo}: {len(problems)} problem(s)")
