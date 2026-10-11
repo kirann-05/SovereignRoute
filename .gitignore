@@ -14,9 +14,12 @@ __pycache__/
 .env.*
 !.env.example
 
-# Too big or not ours to commit: model weights, packet captures, raw collection logs
+# Too big or not ours to commit: model weights, packet captures, public datasets we only download.
+# runs/ is NOT ignored: the collection logs are small (a few hundred bytes per record) and are the
+# evidence behind every table, and teammates cannot regenerate them without the models.
 *.safetensors
 *.gguf
 *.pcap
 *.pcapng
-runs/
+data/mmlu/
+data/gsm8k/
