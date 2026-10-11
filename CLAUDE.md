@@ -75,49 +75,51 @@ client -> FastAPI orchestration layer -> classifier -> tier choice -> ModelBacke
                                        MockBackend (default) / MLX backend (S 4-bit + L 4-bit resident)
 ```
 
+## Review 2 (15 Oct 2026): what is graded
+
+The rubric (`SDP Review-2 Rubrics and Parameters.doc`) grades **software design**, not research results. Marks out of 40 per evaluator (guide and reviewer each, scaled to 20):
+
+| Criterion | Marks | What earns the top band |
+|---|---|---|
+| System requirements (PI 3.1.3) | 5 | all functional and non-functional requirements and constraints, assumptions stated, design principles justified |
+| Architecture and design principles (PI 3.3.1) | 5 | selection criteria (performance, scalability, reliability, maintainability) with justification; **more than 2** design patterns / UX / APIs; structure drawn in **UML** |
+| Detailed design (PI 3.3.3) | 10 | all candidate algorithms identified, the suitable one selected, **pseudocode with proper input and output** |
+| Tools (PI 5.2.2) | 5 | a UML tool, a testing tool, and **LaTeX for the report** |
+| Module implementation and integration (PI 12.1.2) | 10 | **50-60% of the designed system** implemented (OOP), coding standards followed, **module testing performed** |
+| Report and presentation (PI 9.1.2 / 9.1.3) | 5 | well-structured report with captioned figures, tables and equations; oral presentation within time, all questions answered |
+
+Deliverables: requirements; architecture diagram; design-pattern and API pictures; algorithms and pseudocode; tools evidence; source code with a demonstration; report; presentation.
+
 ## File map
 
-Built (study track):
 ```
-study/
-  records.py        Log format (Pydantic): McItem, McRecord, JSONL helpers, cut-off-line repair
-  prompts.py        MMLU five-shot template (id mmlu_5shot_v1); the query ends exactly at "Answer:"
-  mmlu.py           Loader for cais/mmlu parquet, 57-subject group table, nested sampler, few-shot picker
-  engines.py        McEngine interface + deterministic MockEngine
-  mlx_engine.py     Real engine on Apple Silicon: cached few-shot prefix, full-vocabulary letter log-probs
-  collect.py        Resumable collector -> runs/<run_id>/<config>.jsonl + manifest
-  signals.py        Letter log-probs -> msp / margin / entropy confidence, correctness, alignment across configs
-  analyze.py        Tables for RQ1 (precision transfer), RQ2 (subject shift), RQ3 (label budget)
-  bench.py          Speed and memory benchmark for one model
-  check_engine.py   Smoke test for a real model (prompt works, cached == uncached, letter ids)
-  synthetic.py, demo.py   Synthetic data with a known ground truth, and the demo built on it
-  replay/           rules.py (R0-R2 + Bonferroni variant), metrics.py, experiment.py
-tests/              84 tests, no model or download needed
-paper/              draft.md, related-work-notes.md
-docs/               collection-harness-spec.md
+orchestration/   schemas.py (API contract), config.py, backend.py (ModelBackend, Adapter over engines, Factory, one dedicated
+                 thread per model), policy.py (DeferralPolicy, JSON repository, calibrate), calibrate.py (CLI), router.py (Cascade),
+                 graph_agent.py (the same decision as a LangGraph workflow), main.py (FastAPI: /health /policy /answer /agent/run)
+sovereignty/     egress_monitor.py (lsof-based; flags any peer that is not this machine)
+evaluation/      harness.py (drives the API: accuracy, escalation, p50/p95)
+study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze,
+                 verify_model, bench, check_engine, synthetic, demo, replay/ (rules, metrics, experiment)
+tests/           207 tests, no model or network needed
+paper/  docs/    draft, related-work notes, collection spec
+runs/            collection logs and manifests (committed: the evidence behind every table)
 ```
+Not built: Docker packaging (Docker CLI is installed but no daemon runs here), the trained difficulty classifier (future work), RouterBench baselines (a credibility exercise only). Two bugs from the earlier scaffold stay fixed and tested: the percentile interpolation (`evaluation/harness.py`) and answer parsing.
 
-Planned, not built (the SDP system itself; the earlier scaffold is not in this folder):
-```
-orchestration/  schemas.py (frozen API contract), backend.py (Mock + MLX), agent.py, graph_agent.py (LangGraph), main.py (FastAPI)
-routing/        classifier.py, baselines.py (RouterBench; API-model outputs, a credibility exercise only)
-sovereignty/    egress_monitor.py (polling misses short connections; the final run also uses a packet capture)
-evaluation/     task_taxonomy.py, harness.py
-Dockerfile, docker-compose.yml (orchestration layer only; the model runs natively because Docker on a Mac cannot use the GPU)
-```
-Two bugs from the earlier scaffold, in case they resurface: the classifier regex `\bsummariz\b` can never match "summarize" (use `summar\w*`), and `percentile()` interpolation must weight by `k - f`, not `ordered[c] - f`.
+## Status (12 Oct)
 
-## Status
-
-- **Built and tested (84 tests):** the whole study pipeline above. The real engine has passed its smoke test on the 3B 4-bit model: 8/8 on easy questions, probability mass on the four answer letters 1.000, cached prefix matches a full pass to within 0.03 in log-probability.
-- **Everything the replay code has shown so far is from synthetic or mock data.** No real MMLU run has happened yet.
-- **Waiting on:** the MMLU download (approval pending), the remaining three model downloads (in progress), the team's yes/no on the five items above.
-- Run: `uv sync --group mac`, then `uv run pytest` and `uv run python -m study.demo`.
+- **Built and tested:** study pipeline, service layer, monitor, harness. 207 tests, 81% line coverage (97-100% on the service); `ruff` clean. Mutation checks: 17 deliberate bugs, all caught.
+- **Real-model results so far:** the 3B 4-bit model scores 57.6% on 500 real MMLU questions (5-shot) and is overconfident (mean confidence 0.696). `runs/pilot` has 500 questions; `runs/main/S_4bit.jsonl` has 2,631 of 3,000.
+- **Live system on real models works end to end** (3B and 8B 4-bit resident, calibrated policy, 30 held-out questions, no connection beyond this machine). It exposed a bug the mock could not: MLX binds GPU streams to the creating thread, while FastAPI answers on other threads. Fixed by giving each model one dedicated thread (`EngineBackend.create`); tested.
+- The latency figures from that run (mean 9 s, p95 29 s) are **not a benchmark**: every question had a different subject, so each paid for a fresh few-shot prefix; the process ran at background priority; a video was playing; the fanless Mac was hot. Do not quote them.
+- Not yet done: BF16 and 8-bit 8B collection, the precision-transfer result on real data, the domain question set, UML diagrams, the LaTeX report.
 
 ## Open items
 
-- **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). It is empty and **public**. Do not push until Udita makes it private: this folder holds an unpublished draft and Kiran's roll number. Local repo: `/Users/kiranpatil/Claude/SDP`, `origin` is set, two commits are ready. SSH keys are not set up on this Mac; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
-- **MMLU:** needs `all/test-*`, `all/dev-*` (and optionally `all/validation-*`) from `cais/mmlu`, about 4 MB, MIT licence. Download into `data/mmlu/` (git-ignored).
+- **Heat:** the MacBook Air has no fan. Keep it on a hard surface, raised at the back, in a cool room, on AC power. Long jobs run with `--duty 0.6`, and anyone can pause one instantly with `touch runs/PAUSE` (delete the file to resume). Never run two model jobs at once. A model job and a video together stutter the video.
+- **Lean compute plan for the days with AC** (about 2 hours gentle): finish `S_4bit` (about 370 items), `S_bf16` at `--n 2000` (a nested subset of the 3000), `L_4bit` at `--n 1000`. `L_8bit` and the rest wait until after Review 2.
+- **Tools to install (need approval):** `tectonic` (LaTeX) and `plantuml` (UML) via Homebrew. Neither is installed; the report and diagrams are written as source until then.
+- **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Empty and **public**. Do not push until Udita makes it private. Local repo has the commits ready; `origin` is set. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
 - Paper clock and SDP clock differ; do not let paper work expand the SDP scope.
 
 ## Conventions

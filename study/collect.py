@@ -37,8 +37,19 @@ def collect(
     template_id: str = MMLU_TEMPLATE_ID,
     progress: Callable[[str], None] = print,
     every: int = 25,
+    duty: float = 1.0,
+    pause_file: Path | None = None,
+    clock: Callable[[], float] = time.perf_counter,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict:
-    """Append one record per not-yet-done item. `items` must already be grouped by subject."""
+    """Append one record per not-yet-done item. `items` must already be grouped by subject.
+
+    Two controls keep a long run from taking over a laptop someone is using. `duty` is the share of time
+    spent computing (0.5 sleeps as long as each item took, so the GPU rests half the time). While
+    `pause_file` exists the run waits between items without losing anything; delete it to continue.
+    """
+    if not 0 < duty <= 1:
+        raise ValueError("duty must be in (0, 1]")
     log_path.parent.mkdir(parents=True, exist_ok=True)
     dropped = repair_truncated_tail(log_path)
     done = done_keys(log_path)
@@ -53,6 +64,11 @@ def collect(
     subject = None
     with open(log_path, "a", encoding="utf-8") as fh:
         for k, item in enumerate(todo, 1):
+            if pause_file is not None and pause_file.exists():
+                progress(f"  paused ({pause_file} exists); delete it to continue")
+                while pause_file.exists():
+                    sleep(1.0)
+            started = clock()
             if item.subject != subject:
                 engine.start_subject(item.subject, shots[item.subject])
                 subject = item.subject
@@ -74,6 +90,8 @@ def collect(
             fh.write(rec.model_dump_json() + "\n")
             fh.flush()
             query_tokens += n_tok
+            if duty < 1:
+                sleep((clock() - started) * (1 / duty - 1))
             if k % every == 0 or k == len(todo):
                 elapsed = time.perf_counter() - t0
                 progress(
@@ -110,6 +128,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--shots", type=int, default=5)
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--out-dir", type=Path, default=Path("runs"))
+    ap.add_argument(
+        "--duty", type=float, default=1.0, help="share of time spent computing; 0.5 leaves the GPU idle half the time"
+    )
+    ap.add_argument(
+        "--pause-file", type=Path, default=None, help="while this file exists, wait between items (default: <out-dir>/PAUSE)"
+    )
     a = ap.parse_args(argv)
 
     if a.engine == "mlx" and not a.repo:
@@ -132,7 +156,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     run_dir = a.out_dir / a.run_id
     log_path = run_dir / f"{a.config_id}.jsonl"
-    stats = collect(engine, items, shots, config_id=a.config_id, run_id=a.run_id, log_path=log_path)
+    stats = collect(
+        engine,
+        items,
+        shots,
+        config_id=a.config_id,
+        run_id=a.run_id,
+        log_path=log_path,
+        duty=a.duty,
+        pause_file=a.pause_file or a.out_dir / "PAUSE",
+    )
     write_json(
         run_dir / f"manifest.{a.config_id}.json",
         {

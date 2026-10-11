@@ -158,3 +158,104 @@ def test_cli_requires_a_repo_for_the_real_engine(mmlu_dir, tmp_path):
                 str(tmp_path),
             ]
         )
+
+
+def test_duty_cycle_rests_between_items(tmp_path):
+    ticks = iter(i * 0.1 for i in range(10_000))  # every clock() call advances 0.1 s
+    sleeps = []
+    collect(
+        MockEngine("S_4bit"),
+        make_items(6),
+        shots_for(None),
+        config_id="S_4bit",
+        run_id="t",
+        log_path=tmp_path / "l.jsonl",
+        progress=lambda _: None,
+        every=10**9,
+        duty=0.5,
+        clock=lambda: next(ticks),
+        sleep=sleeps.append,
+    )
+    assert len(sleeps) == 6 and all(s == pytest.approx(0.1) for s in sleeps)  # as long as each item took
+
+
+def test_full_duty_never_sleeps(tmp_path):
+    sleeps = []
+    collect(
+        MockEngine("S_4bit"),
+        make_items(6),
+        shots_for(None),
+        config_id="S_4bit",
+        run_id="t",
+        log_path=tmp_path / "l.jsonl",
+        progress=lambda _: None,
+        sleep=sleeps.append,
+    )
+    assert sleeps == []
+
+
+@pytest.mark.parametrize("duty", [0, -0.5, 1.5])
+def test_a_nonsense_duty_is_refused(tmp_path, duty):
+    with pytest.raises(ValueError, match="duty"):
+        collect(
+            MockEngine("S_4bit"),
+            make_items(3),
+            shots_for(None),
+            config_id="S_4bit",
+            run_id="t",
+            log_path=tmp_path / "l.jsonl",
+            progress=lambda _: None,
+            duty=duty,
+        )
+
+
+def test_a_pause_file_holds_the_run_until_it_is_deleted(tmp_path):
+    pause, messages, waited = tmp_path / "PAUSE", [], []
+    pause.write_text("")
+
+    def sleep(seconds):
+        waited.append(seconds)
+        if len(waited) == 3:  # the user deletes the file after three seconds
+            pause.unlink()
+
+    stats = collect(
+        MockEngine("S_4bit"),
+        make_items(5),
+        shots_for(None),
+        config_id="S_4bit",
+        run_id="t",
+        log_path=tmp_path / "l.jsonl",
+        progress=messages.append,
+        pause_file=pause,
+        sleep=sleep,
+    )
+    assert waited == [1.0, 1.0, 1.0] and stats["items_new"] == 5
+    assert sum("paused" in m for m in messages) == 1  # announced once, not once per second
+    assert len(list(read_records(tmp_path / "l.jsonl"))) == 5
+
+
+def test_the_cli_accepts_the_controls(mmlu_dir, tmp_path):
+    assert (
+        main(
+            [
+                "--engine",
+                "mock",
+                "--config-id",
+                "S_4bit",
+                "--mmlu-dir",
+                str(mmlu_dir),
+                "--n",
+                "10",
+                "--run-id",
+                "g",
+                "--out-dir",
+                str(tmp_path),
+                "--duty",
+                "0.9",
+                "--pause-file",
+                str(tmp_path / "nope"),
+            ]
+        )
+        == 0
+    )
+    assert len(list(read_records(tmp_path / "g" / "S_4bit.jsonl"))) == 10

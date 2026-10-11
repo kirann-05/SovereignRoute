@@ -110,3 +110,35 @@ def test_concurrent_requests_never_overlap_inside_the_engine():
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda i: backend.score(question(text=f"q{i}")), range(40)))
     assert probe.max_inside == 1
+
+
+def test_an_engine_is_built_and_used_on_one_dedicated_thread():
+    """MLX binds its GPU streams to the thread that creates them, so the engine must never hop threads,
+    however many request threads the web server uses."""
+    created, used = set(), set()
+
+    class Probe:
+        def __init__(self):
+            created.add(threading.get_ident())
+
+        def start_subject(self, subject, shots):
+            used.add(threading.get_ident())
+
+        def letter_logprobs(self, q):
+            used.add(threading.get_ident())
+            return {"A": -0.1, "B": -3.0, "C": -3.0, "D": -3.0}, 5
+
+        def describe(self):
+            used.add(threading.get_ident())
+            return {}
+
+        def close(self):
+            used.add(threading.get_ident())
+
+    backend = EngineBackend.create(Tier.SMALL, "m", Probe, NoShots())
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda i: backend.score(question(text=f"q{i}")), range(12)))
+    backend.describe()
+    backend.close()
+    assert len(created) == 1 and used == created
+    assert threading.get_ident() not in created

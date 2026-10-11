@@ -8,9 +8,10 @@ writing one engine and one line in the factory; nothing else in the service chan
 
 from __future__ import annotations
 
-import threading
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -79,32 +80,45 @@ class MmluDevShots:
 class EngineBackend(ModelBackend):
     """Adapter: presents a `McEngine` as a `ModelBackend`.
 
-    The engine keeps one few-shot prefix cached at a time, so it is told about a new subject only when the
-    subject changes, and a lock keeps concurrent requests from interleaving inside it.
+    Every call into the engine runs on one dedicated thread that the backend owns. That does two jobs.
+    It serialises requests, because the engine keeps a single mutable few-shot cache. And it keeps a real
+    model on the thread that created it: MLX binds its GPU streams to the creating thread, while a web
+    server answers each request on whichever worker thread is free. Build a real engine with `create`,
+    which runs the factory on the backend's own thread; a ready-made engine that is not bound to a thread
+    (the mock) can be passed to the constructor directly.
     """
 
-    def __init__(self, tier: Tier, name: str, engine: McEngine, shots: ShotProvider):
+    def __init__(self, tier: Tier, name: str, engine: McEngine, shots: ShotProvider, worker: ThreadPoolExecutor | None = None):
         self.tier, self.name = tier, name
         self._engine, self._shots = engine, shots
         self._subject: str | None = None
-        self._lock = threading.Lock()
+        self._worker = worker or ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"engine-{name}")
+
+    @classmethod
+    def create(cls, tier: Tier, name: str, factory: Callable[[], McEngine], shots: ShotProvider) -> EngineBackend:
+        """Build the engine on the thread that will run it for the rest of its life."""
+        worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"engine-{name}")
+        return cls(tier, name, worker.submit(factory).result(), shots, worker)
 
     def score(self, question: McQuestion) -> BackendScore:
         if not self._shots.has(question.subject):
             raise UnknownSubjectError(f"no few-shot examples for subject {question.subject!r}")
-        with self._lock:
-            t0 = time.perf_counter()
-            if question.subject != self._subject:
-                self._engine.start_subject(question.subject, self._shots.shots(question.subject))
-                self._subject = question.subject
-            logprobs, n_tokens = self._engine.letter_logprobs(question)
-            return BackendScore(logprobs, n_tokens, (time.perf_counter() - t0) * 1000)
+        return self._worker.submit(self._score_on_worker, question).result()
+
+    def _score_on_worker(self, question: McQuestion) -> BackendScore:
+        t0 = time.perf_counter()
+        if question.subject != self._subject:
+            self._engine.start_subject(question.subject, self._shots.shots(question.subject))
+            self._subject = question.subject
+        logprobs, n_tokens = self._engine.letter_logprobs(question)
+        return BackendScore(logprobs, n_tokens, (time.perf_counter() - t0) * 1000)
 
     def describe(self) -> dict:
-        return {"tier": self.tier.value, "name": self.name, **self._engine.describe()}
+        return {"tier": self.tier.value, "name": self.name, **self._worker.submit(self._engine.describe).result()}
 
     def close(self) -> None:
-        self._engine.close()
+        self._worker.submit(self._engine.close).result()
+        self._worker.shutdown(wait=True)
 
 
 def create_backends(settings: Settings) -> tuple[ModelBackend, ModelBackend]:
@@ -122,8 +136,9 @@ def create_backends(settings: Settings) -> tuple[ModelBackend, ModelBackend]:
             raise ValueError("the mlx backend needs SR_MMLU_DIR: the prompt is built from its few-shot examples")
         from study.mlx_engine import MlxMcEngine  # imported here so the mock path works without MLX installed
 
+        small_repo, large_repo = settings.small_repo, settings.large_repo
         return (
-            EngineBackend(Tier.SMALL, settings.small_repo, MlxMcEngine(settings.small_repo, "S_4bit"), shots),
-            EngineBackend(Tier.LARGE, settings.large_repo, MlxMcEngine(settings.large_repo, "L_4bit"), shots),
+            EngineBackend.create(Tier.SMALL, small_repo, lambda: MlxMcEngine(small_repo, "S_4bit"), shots),
+            EngineBackend.create(Tier.LARGE, large_repo, lambda: MlxMcEngine(large_repo, "L_4bit"), shots),
         )
     raise ValueError(f"unknown backend {settings.backend!r}; choose 'mock' or 'mlx'")
