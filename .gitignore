@@ -1,0 +1,22 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets and local config (a committed .env.example is fine)
+.env
+.env.*
+!.env.example
+
+# Too big or not ours to commit: model weights, packet captures, raw collection logs
+*.safetensors
+*.gguf
+*.pcap
+*.pcapng
+runs/
