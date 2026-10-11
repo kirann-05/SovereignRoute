@@ -42,7 +42,7 @@ def test_sample_is_deterministic_grouped_and_seed_dependent():
     items = make_items(90)
     a, b = sample_items(items, 30, seed=1), sample_items(items, 30, seed=1)
     assert [i.item_id for i in a] == [i.item_id for i in b]
-    assert [i.subject for i in a] == sorted(i.subject for i in a)           # grouped, for prefix-cache reuse
+    assert [i.subject for i in a] == sorted(i.subject for i in a)  # grouped, for prefix-cache reuse
     assert {i.item_id for i in a} != {i.item_id for i in sample_items(items, 30, seed=2)}
 
 

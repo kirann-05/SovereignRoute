@@ -1,4 +1,5 @@
 """The synthetic generator must reproduce the qualitative story it is used to test."""
+
 import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score

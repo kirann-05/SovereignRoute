@@ -1,4 +1,5 @@
 """Repeated-draw experiments behind RQ1-RQ3 (draft sections 5.5-5.6)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,11 +13,11 @@ from study.synthetic import ItemSet
 
 @dataclass(frozen=True)
 class GuaranteeResult:
-    gvr: float             # guarantee-violation rate: fraction of draws with test risk > alpha (nominal <= delta)
-    excess_risk: float     # mean of max(test risk - alpha, 0)
+    gvr: float  # guarantee-violation rate: fraction of draws with test risk > alpha (nominal <= delta)
+    excess_risk: float  # mean of max(test risk - alpha, 0)
     mean_risk: float
     mean_acceptance: float
-    frac_vacuous: float    # draws where the rule accepted nothing (a guarantee that holds trivially)
+    frac_vacuous: float  # draws where the rule accepted nothing (a guarantee that holds trivially)
     gvr_nonvacuous: float  # violation rate among draws that accepted something (nan if none did)
     n_draws: int
 

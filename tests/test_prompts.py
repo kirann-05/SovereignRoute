@@ -4,8 +4,7 @@ from study.records import McItem
 
 
 def item(gold="B", subject="college_physics", q="What is 1 + 1?"):
-    return McItem(dataset="mmlu", item_id="x", subject=subject, group="stem", question=q,
-                  choices=("1", "2", "3", "4"), gold=gold)
+    return McItem(dataset="mmlu", item_id="x", subject=subject, group="stem", question=q, choices=("1", "2", "3", "4"), gold=gold)
 
 
 def test_exact_text_of_a_prompt():

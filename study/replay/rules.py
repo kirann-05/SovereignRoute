@@ -9,6 +9,7 @@ it from a separate pilot split with grid_from_pilot(). It must also start where
 calibration points exist: a grid that opens above every calibration score makes every
 rule stop at step one and accept nothing.
 """
+
 from __future__ import annotations
 
 from typing import Protocol

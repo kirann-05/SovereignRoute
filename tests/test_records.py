@@ -4,15 +4,32 @@ import pytest
 from pydantic import ValidationError
 
 from study.records import (
-    LETTERS, McItem, McRecord, done_keys, read_records, repair_truncated_tail, write_json,
+    LETTERS,
+    McItem,
+    McRecord,
+    done_keys,
+    read_records,
+    repair_truncated_tail,
+    write_json,
 )
 
 
 def record(**over) -> McRecord:
     lp = {"A": math.log(0.7), "B": math.log(0.2), "C": math.log(0.05), "D": math.log(0.03)}
-    base = dict(run_id="r", config_id="S_4bit", dataset="mmlu", item_id="mmlu/test/00001", subject="econometrics",
-                group="social_sciences", prompt_template_id="t", gold="A", letter_logprobs=lp,
-                valid_mass=sum(math.exp(v) for v in lp.values()), n_query_tokens=40, ts="2026-10-12T00:00:00+00:00")
+    base = dict(
+        run_id="r",
+        config_id="S_4bit",
+        dataset="mmlu",
+        item_id="mmlu/test/00001",
+        subject="econometrics",
+        group="social_sciences",
+        prompt_template_id="t",
+        gold="A",
+        letter_logprobs=lp,
+        valid_mass=sum(math.exp(v) for v in lp.values()),
+        n_query_tokens=40,
+        ts="2026-10-12T00:00:00+00:00",
+    )
     base.update(over)
     return McRecord(**base)
 
@@ -27,12 +44,15 @@ def test_gold_must_be_a_letter():
         McItem(dataset="d", item_id="1", subject="s", group="g", question="q", choices=("a", "b", "c", "d"), gold="E")
 
 
-@pytest.mark.parametrize("bad", [
-    {"A": -1.0, "B": -2.0, "C": -3.0},                                   # missing letter
-    {"A": 0.5, "B": -2.0, "C": -3.0, "D": -4.0},                         # probability above 1
-    {"A": float("-inf"), "B": -2.0, "C": -3.0, "D": -4.0},               # not finite
-    {"A": -1.0, "B": -2.0, "C": -3.0, "D": -4.0, "E": -5.0},             # extra letter
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"A": -1.0, "B": -2.0, "C": -3.0},  # missing letter
+        {"A": 0.5, "B": -2.0, "C": -3.0, "D": -4.0},  # probability above 1
+        {"A": float("-inf"), "B": -2.0, "C": -3.0, "D": -4.0},  # not finite
+        {"A": -1.0, "B": -2.0, "C": -3.0, "D": -4.0, "E": -5.0},  # extra letter
+    ],
+)
 def test_bad_letter_logprobs_are_rejected(bad):
     with pytest.raises(ValidationError):
         record(letter_logprobs=bad, valid_mass=0.5)
@@ -58,9 +78,9 @@ def test_repair_drops_only_a_cut_off_last_line(tmp_path):
 
 def test_repair_leaves_clean_and_empty_files_alone(tmp_path):
     p = tmp_path / "log.jsonl"
-    assert repair_truncated_tail(p) == 0                      # does not exist
+    assert repair_truncated_tail(p) == 0  # does not exist
     p.write_text("")
-    assert repair_truncated_tail(p) == 0                      # empty
+    assert repair_truncated_tail(p) == 0  # empty
     write_lines(p, [record()])
     before = p.read_bytes()
     assert repair_truncated_tail(p) == 0 and p.read_bytes() == before

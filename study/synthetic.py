@@ -9,6 +9,7 @@ The numbers it produces say nothing about real models; the knobs only reproduce 
     and costs a little accuracy, mostly on items the model was already unsure about
   * a domain shift makes queries harder and the model more overconfident on them
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -29,14 +30,14 @@ def _sigmoid(x):
 
 @dataclass(frozen=True)
 class SyntheticSpec:
-    q_alpha: float = 4.0       # q ~ Beta(q_alpha, q_beta) is each item's true P(correct) at reference precision
+    q_alpha: float = 4.0  # q ~ Beta(q_alpha, q_beta) is each item's true P(correct) at reference precision
     q_beta: float = 2.0
-    slope: float = 0.7         # logit(score) = slope * logit(q) + bias + noise
-    bias: float = 0.8          # > 0: overconfident
+    slope: float = 0.7  # logit(score) = slope * logit(q) + bias + noise
+    bias: float = 0.8  # > 0: overconfident
     noise_sd: float = 0.6
-    int4_acc_drop: float = 0.3   # q' = q * (1 - drop * (1 - q)): loses accuracy where q is low
-    int4_bias: float = 0.5       # extra overconfidence at int4
-    int4_noise_sd: float = 0.3   # extra score noise at int4, added in quadrature
+    int4_acc_drop: float = 0.3  # q' = q * (1 - drop * (1 - q)): loses accuracy where q is low
+    int4_bias: float = 0.5  # extra overconfidence at int4
+    int4_noise_sd: float = 0.3  # extra score noise at int4, added in quadrature
 
 
 def shifted(spec: SyntheticSpec, hardness: float = 0.0, extra_bias: float = 0.0) -> SyntheticSpec:
@@ -52,22 +53,23 @@ def shifted(spec: SyntheticSpec, hardness: float = 0.0, extra_bias: float = 0.0)
 @dataclass(frozen=True)
 class Latents:
     """Per-item truth shared across precisions, so the same items can be observed at bf16 and int4."""
+
     q: np.ndarray  # true P(correct) at bf16
     u: np.ndarray  # item is correct iff u < effective q
 
 
 @dataclass(frozen=True)
 class ItemSet:
-    score: np.ndarray    # confidence in (0, 1)
+    score: np.ndarray  # confidence in (0, 1)
     correct: np.ndarray  # bool
 
     def __len__(self) -> int:
         return len(self.score)
 
-    def take(self, idx: np.ndarray) -> "ItemSet":
+    def take(self, idx: np.ndarray) -> ItemSet:
         return ItemSet(self.score[idx], self.correct[idx])
 
-    def concat(self, other: "ItemSet") -> "ItemSet":
+    def concat(self, other: ItemSet) -> ItemSet:
         return ItemSet(np.concatenate([self.score, other.score]), np.concatenate([self.correct, other.correct]))
 
 

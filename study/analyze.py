@@ -10,14 +10,15 @@ fixed test part on which the realised selective risk is measured exactly. Paired
 same indices for every precision, so a difference between precisions is a difference between models,
 not between samples.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 from sklearn.metrics import roc_auc_score
@@ -36,6 +37,7 @@ def load(run_dir: Path, config_id: str) -> Scored:
 
 # ---------------------------------------------------------------- descriptive
 
+
 def ece(score: np.ndarray, correct: np.ndarray, bins: int = 10) -> float:
     """Expected calibration error with equal-mass bins (equal-width bins are mostly empty for a
     4-way confidence that piles up near 1)."""
@@ -53,11 +55,17 @@ def _auroc(correct: np.ndarray, score: np.ndarray) -> float:
 
 def descriptive(s: Scored) -> dict:
     return {
-        "config": s.config_id, "n": len(s), "accuracy": s.accuracy,
-        "mean_msp": float(s.msp.mean()), "overconfidence": float(s.msp.mean() - s.accuracy),
+        "config": s.config_id,
+        "n": len(s),
+        "accuracy": s.accuracy,
+        "mean_msp": float(s.msp.mean()),
+        "overconfidence": float(s.msp.mean() - s.accuracy),
         "ece_msp": ece(s.msp, s.correct),
-        "auroc_msp": _auroc(s.correct, s.msp), "auroc_margin": _auroc(s.correct, s.margin), "auroc_ent": _auroc(s.correct, s.ent),
-        "valid_mass_mean": float(s.valid_mass.mean()), "valid_mass_min": float(s.valid_mass.min()),
+        "auroc_msp": _auroc(s.correct, s.msp),
+        "auroc_margin": _auroc(s.correct, s.margin),
+        "auroc_ent": _auroc(s.correct, s.ent),
+        "valid_mass_mean": float(s.valid_mass.mean()),
+        "valid_mass_min": float(s.valid_mass.min()),
     }
 
 
@@ -74,6 +82,7 @@ def risk_coverage(s: Scored, signal: str, levels: Sequence[float] = COVERAGE_LEV
 
 # ---------------------------------------------------------------- splits and rules
 
+
 @dataclass(frozen=True)
 class Split:
     pilot: np.ndarray
@@ -81,7 +90,9 @@ class Split:
     test: np.ndarray
 
 
-def three_way_split(n: int, seed: int, fractions: tuple[float, float, float] = (0.2, 0.4, 0.4), indices: np.ndarray | None = None) -> Split:
+def three_way_split(
+    n: int, seed: int, fractions: tuple[float, float, float] = (0.2, 0.4, 0.4), indices: np.ndarray | None = None
+) -> Split:
     idx = np.arange(n) if indices is None else np.asarray(indices)
     idx = np.random.default_rng(seed).permutation(idx)
     a, b = int(round(fractions[0] * len(idx))), int(round((fractions[0] + fractions[1]) * len(idx)))
@@ -98,9 +109,18 @@ def _row(label: dict, rule_name: str, r: GuaranteeResult) -> dict:
 
 # ---------------------------------------------------------------- RQ1: precision transfer
 
+
 def precision_transfer(
-    ref: Scored, dep: Scored, signal: str, alphas: Sequence[float], delta: float, n_cal: int, draws: int,
-    seed: int = 0, top_acceptance: float = 0.2, fixed_threshold: float = 0.9,
+    ref: Scored,
+    dep: Scored,
+    signal: str,
+    alphas: Sequence[float],
+    delta: float,
+    n_cal: int,
+    draws: int,
+    seed: int = 0,
+    top_acceptance: float = 0.2,
+    fixed_threshold: float = 0.9,
 ) -> list[dict]:
     """Calibrate at one precision, deploy at the other, in all four combinations."""
     ref, dep = align(ref, dep)
@@ -124,9 +144,19 @@ def precision_transfer(
 
 # ---------------------------------------------------------------- RQ2: subject shift
 
+
 def subject_shift(
-    s: Scored, signal: str, source_groups: Sequence[str], target_groups: Sequence[str], alphas: Sequence[float],
-    delta: float, n_cal: int, draws: int, seed: int = 0, top_acceptance: float = 0.2, fixed_threshold: float = 0.9,
+    s: Scored,
+    signal: str,
+    source_groups: Sequence[str],
+    target_groups: Sequence[str],
+    alphas: Sequence[float],
+    delta: float,
+    n_cal: int,
+    draws: int,
+    seed: int = 0,
+    top_acceptance: float = 0.2,
+    fixed_threshold: float = 0.9,
 ) -> list[dict]:
     """Calibrate on `source_groups`, test on `target_groups`, next to a no-shift control that calibrates
     and tests inside the source groups."""
@@ -142,7 +172,10 @@ def subject_shift(
     pool = items.take(split.pool)
     rng = np.random.default_rng(seed + 1)
     rows = []
-    for condition, test in (("no shift (source -> source)", items.take(split.test)), ("shift (source -> target)", items.take(tgt_idx))):
+    for condition, test in (
+        ("no shift (source -> source)", items.take(split.test)),
+        ("shift (source -> target)", items.take(tgt_idx)),
+    ):
         for alpha in alphas:
             for rule in make_rules(grid, fixed_threshold):
                 r = guarantee_experiment(rule, pool, test, alpha, delta, n_cal, draws, rng)
@@ -152,9 +185,19 @@ def subject_shift(
 
 # ---------------------------------------------------------------- RQ3: label budget
 
+
 def label_budget(
-    s: Scored, signal: str, source_groups: Sequence[str], target_groups: Sequence[str], alpha: float, delta: float,
-    n_cal: int, ks: Sequence[int], draws: int, seed: int = 0, top_acceptance: float = 0.2,
+    s: Scored,
+    signal: str,
+    source_groups: Sequence[str],
+    target_groups: Sequence[str],
+    alpha: float,
+    delta: float,
+    n_cal: int,
+    ks: Sequence[int],
+    draws: int,
+    seed: int = 0,
+    top_acceptance: float = 0.2,
 ) -> list[dict]:
     """k labelled target queries (drawn from half of the target items; the other half is the test set)
     used alone ('target_only') or added to a source sample ('pooled'), rule R2 only."""
@@ -171,19 +214,35 @@ def label_budget(
         if k > len(target_pool):
             continue
         for variant in ("target_only", "pooled"):
-            r = k_budget_experiment(LearnThenTest(grid), source, target_pool, target_test, alpha, delta, k,
-                                    min(n_cal, len(source)), draws, rng, variant)
+            r = k_budget_experiment(
+                LearnThenTest(grid),
+                source,
+                target_pool,
+                target_test,
+                alpha,
+                delta,
+                k,
+                min(n_cal, len(source)),
+                draws,
+                rng,
+                variant,
+            )
             rows.append(_row({"k": k, "variant": variant, "alpha": alpha, "n_target_test": len(target_test)}, "R2-ltt", r))
     return rows
 
 
 # ---------------------------------------------------------------- printing
 
+
 def _fmt(v) -> str:
     return f"{v:6.3f}" if isinstance(v, float) else f"{v!s:>6}"
 
 
-def print_rows(rows: list[dict], label_cols: Sequence[str], value_cols: Sequence[str] = ("gvr", "gvr_nonvacuous", "excess_risk", "mean_acceptance", "frac_vacuous")) -> None:
+def print_rows(
+    rows: list[dict],
+    label_cols: Sequence[str],
+    value_cols: Sequence[str] = ("gvr", "gvr_nonvacuous", "excess_risk", "mean_acceptance", "frac_vacuous"),
+) -> None:
     cols = list(label_cols) + ["rule"] + list(value_cols)
     widths = {c: max(len(c), *(len(_fmt(r[c]).strip()) for r in rows)) for c in cols}
     print("  " + "  ".join(c.ljust(widths[c]) for c in cols))
@@ -209,8 +268,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.add_argument("--seed", type=int, default=0)
     common.add_argument("--top-acceptance", type=float, default=0.2)
 
-    d = sub.add_parser("describe", parents=[common]); d.add_argument("--configs", nargs="+", required=True)
-    p = sub.add_parser("precision", parents=[common]); p.add_argument("--ref", required=True); p.add_argument("--dep", required=True); p.add_argument("--alpha", type=float, nargs="+", required=True)
+    d = sub.add_parser("describe", parents=[common])
+    d.add_argument("--configs", nargs="+", required=True)
+    p = sub.add_parser("precision", parents=[common])
+    p.add_argument("--ref", required=True)
+    p.add_argument("--dep", required=True)
+    p.add_argument("--alpha", type=float, nargs="+", required=True)
     for name in ("shift", "budget"):
         q = sub.add_parser(name, parents=[common])
         q.add_argument("--config", required=True)
@@ -232,16 +295,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("  ".join(f"{v:>16.3f}" if isinstance(v, float) else f"{v!s:>16}" for v in st.values()))
         _save(a.run_dir, "describe", stats)
     elif a.cmd == "precision":
-        rows = precision_transfer(load(a.run_dir, a.ref), load(a.run_dir, a.dep), a.signal, a.alpha, a.delta, a.n_cal, a.draws, a.seed, a.top_acceptance)
+        rows = precision_transfer(
+            load(a.run_dir, a.ref), load(a.run_dir, a.dep), a.signal, a.alpha, a.delta, a.n_cal, a.draws, a.seed, a.top_acceptance
+        )
         print_rows(rows, ["calibrate", "deploy", "alpha"])
         _save(a.run_dir, f"precision_{a.ref}_to_{a.dep}_{a.signal}", rows)
     elif a.cmd == "shift":
-        rows = subject_shift(load(a.run_dir, a.config), a.signal, a.source, a.target, a.alpha, a.delta, a.n_cal, a.draws, a.seed, a.top_acceptance)
+        rows = subject_shift(
+            load(a.run_dir, a.config), a.signal, a.source, a.target, a.alpha, a.delta, a.n_cal, a.draws, a.seed, a.top_acceptance
+        )
         print_rows(rows, ["condition", "alpha", "n_test"])
         _save(a.run_dir, f"shift_{a.config}_{a.signal}", rows)
     else:
-        rows = label_budget(load(a.run_dir, a.config), a.signal, a.source, a.target, a.alpha[0], a.delta, a.n_cal,
-                            (0, 25, 50, 100, 200, 400, 800), a.draws, a.seed, a.top_acceptance)
+        rows = label_budget(
+            load(a.run_dir, a.config),
+            a.signal,
+            a.source,
+            a.target,
+            a.alpha[0],
+            a.delta,
+            a.n_cal,
+            (0, 25, 50, 100, 200, 400, 800),
+            a.draws,
+            a.seed,
+            a.top_acceptance,
+        )
         print_rows(rows, ["k", "variant", "n_target_test"])
         _save(a.run_dir, f"budget_{a.config}_{a.signal}", rows)
     return 0

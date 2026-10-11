@@ -1,4 +1,5 @@
 """Exact selective risk / acceptance on a fixed labelled test set (draft section 5.6)."""
+
 from __future__ import annotations
 
 from typing import NamedTuple
@@ -7,7 +8,7 @@ import numpy as np
 
 
 class Stats(NamedTuple):
-    risk: float        # P(small model wrong | accepted); 0.0 when nothing is accepted
+    risk: float  # P(small model wrong | accepted); 0.0 when nothing is accepted
     acceptance: float  # fraction of queries the small model keeps
     n_accepted: int
 

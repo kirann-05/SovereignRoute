@@ -7,6 +7,7 @@ text): a short query on top of a cached few-shot prefix, and a full uncached pro
 speed, which sets the cost of any generation task. Run it on AC power; a fanless MacBook throttles
 under sustained load, so --reps matters: the later reps show the sustained rate.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,17 +48,22 @@ def main() -> None:
 
     cache = make_prompt_cache(model)
     prefix, query = rng[: a.prefix_tokens], rng[a.prefix_tokens : a.prefix_tokens + a.query_tokens]
-    run(prefix, cache)                                   # also warms up kernels
-    run(query, cache); trim_prompt_cache(cache, a.query_tokens)
+    run(prefix, cache)  # also warms up kernels
+    run(query, cache)
+    trim_prompt_cache(cache, a.query_tokens)
 
     times = []
     for _ in range(a.reps):
-        t = time.perf_counter(); run(query, cache); times.append(time.perf_counter() - t)
+        t = time.perf_counter()
+        run(query, cache)
+        times.append(time.perf_counter() - t)
         trim_prompt_cache(cache, a.query_tokens)
     q_first, q_last = sum(times[:5]) / 5, sum(times[-5:]) / 5
 
     full = rng[: a.prefix_tokens + a.query_tokens]
-    t = time.perf_counter(); run(full, make_prompt_cache(model)); full_s = time.perf_counter() - t
+    t = time.perf_counter()
+    run(full, make_prompt_cache(model))
+    full_s = time.perf_counter() - t
 
     dc = make_prompt_cache(model)
     run(rng[:32], dc)
@@ -69,9 +75,14 @@ def main() -> None:
 
     cap = mx.device_info().get("max_recommended_working_set_size", 0) / 1e9
     print(f"{a.repo}")
-    print(f"  load {load_s:5.1f}s | weights {weights_gb:5.2f} GB | peak {mx.get_peak_memory() / 1e9:5.2f} GB of a {cap:4.1f} GB GPU cap")
-    print(f"  cached query ({a.query_tokens} tok): first5 {q_first * 1000:6.0f} ms ({a.query_tokens / q_first:6.0f} tok/s) | "
-          f"last5 {q_last * 1000:6.0f} ms ({a.query_tokens / q_last:6.0f} tok/s)  -> {1 / q_last:4.1f} questions/s sustained")
+    print(
+        f"  load {load_s:5.1f}s | weights {weights_gb:5.2f} GB | "
+        f"peak {mx.get_peak_memory() / 1e9:5.2f} GB of a {cap:4.1f} GB GPU cap"
+    )
+    print(
+        f"  cached query ({a.query_tokens} tok): first5 {q_first * 1000:6.0f} ms ({a.query_tokens / q_first:6.0f} tok/s) | "
+        f"last5 {q_last * 1000:6.0f} ms ({a.query_tokens / q_last:6.0f} tok/s)  -> {1 / q_last:4.1f} questions/s sustained"
+    )
     print(f"  uncached full prompt ({len(full)} tok): {full_s * 1000:6.0f} ms ({len(full) / full_s:6.0f} tok/s)")
     print(f"  decode: {decode_tps:5.1f} tok/s")
 

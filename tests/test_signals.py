@@ -10,14 +10,25 @@ from study.synthetic import ItemSet
 
 def lp(*probs, mass=1.0):
     """letter_logprobs for the given four probabilities (scaled by `mass` to mimic invalid-token loss)."""
-    return {l: (math.log(p * mass) if p > 0 else -200.0) for l, p in zip(LETTERS, probs)}
+    return {letter: (math.log(p * mass) if p > 0 else -200.0) for letter, p in zip(LETTERS, probs, strict=True)}
 
 
 def rec(item_id, probs, gold, config="S_4bit", mass=0.96, subject="econometrics", group="social_sciences"):
-    l = lp(*probs, mass=mass)
-    return McRecord(run_id="r", config_id=config, dataset="mmlu", item_id=item_id, subject=subject, group=group,
-                    prompt_template_id="t", gold=gold, letter_logprobs=l,
-                    valid_mass=sum(math.exp(v) for v in l.values()), n_query_tokens=10, ts="t")
+    logprobs = lp(*probs, mass=mass)
+    return McRecord(
+        run_id="r",
+        config_id=config,
+        dataset="mmlu",
+        item_id=item_id,
+        subject=subject,
+        group=group,
+        prompt_template_id="t",
+        gold=gold,
+        letter_logprobs=logprobs,
+        valid_mass=sum(math.exp(v) for v in logprobs.values()),
+        n_query_tokens=10,
+        ts="t",
+    )
 
 
 def test_probs_are_renormalised_and_ignore_the_invalid_mass():
@@ -50,7 +61,7 @@ def test_every_signal_stays_in_the_unit_interval(probs):
 
 def test_more_peaked_means_more_confident_on_every_signal():
     flat, peaked = np.array([0.4, 0.3, 0.2, 0.1]), np.array([0.8, 0.1, 0.05, 0.05])
-    assert all(b > a for a, b in zip(signals_from_probs(flat), signals_from_probs(peaked)))
+    assert all(b > a for a, b in zip(signals_from_probs(flat), signals_from_probs(peaked), strict=True))
 
 
 def test_derive_scores_correctness_from_the_argmax():
@@ -71,15 +82,24 @@ def test_derive_refuses_mixed_configs_and_duplicates():
 def test_itemset_is_the_bridge_to_the_replay_code():
     s = derive([rec("a", (0.7, 0.1, 0.1, 0.1), "A"), rec("b", (0.4, 0.3, 0.2, 0.1), "B")])
     items = s.itemset("msp")
-    assert isinstance(items, ItemSet) and items.score.tolist() == pytest.approx([0.7, 0.4]) and items.correct.tolist() == [True, False]
+    assert (
+        isinstance(items, ItemSet)
+        and items.score.tolist() == pytest.approx([0.7, 0.4])
+        and items.correct.tolist() == [True, False]
+    )
     with pytest.raises(ValueError, match="unknown signal"):
         s.itemset("vibes")
 
 
 def test_align_keeps_common_items_in_one_order():
     a = derive([rec("c", (0.7, 0.1, 0.1, 0.1), "A"), rec("a", (0.7, 0.1, 0.1, 0.1), "A"), rec("b", (0.7, 0.1, 0.1, 0.1), "A")])
-    b = derive([rec("b", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16"), rec("c", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16"),
-                rec("z", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16")])
+    b = derive(
+        [
+            rec("b", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16"),
+            rec("c", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16"),
+            rec("z", (0.1, 0.7, 0.1, 0.1), "B", config="S_bf16"),
+        ]
+    )
     x, y = align(a, b)
     assert x.item_id.tolist() == y.item_id.tolist() == ["b", "c"]
     assert x.config_id == "S_4bit" and y.config_id == "S_bf16"

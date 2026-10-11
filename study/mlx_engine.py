@@ -5,19 +5,20 @@ run makes no network calls. The few-shot prefix of each subject is run once and 
 is reused for every question in that subject; after each question the cache is trimmed back to the
 prefix. Letter probabilities come from the full-vocabulary log-softmax, so nothing is truncated.
 """
+
 from __future__ import annotations
 
 import os
 import platform
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 from study.prompts import build_prefix, build_query
-from study.records import LETTERS, McItem
+from study.records import LETTERS, McItem, McQuestion
 
 
 class MlxMcEngine:
@@ -91,7 +92,7 @@ class MlxMcEngine:
         mx.eval([c.state for c in self._cache])
         self.prefix_tokens = len(ids)
 
-    def letter_logprobs(self, item: McItem) -> tuple[dict[str, float], int]:
+    def letter_logprobs(self, item: McQuestion) -> tuple[dict[str, float], int]:
         mx = self.mx
         ids = self.tok.encode(build_query(item), add_special_tokens=False)
         out = self._letters_from(self._forward(ids, self._cache))
@@ -101,23 +102,33 @@ class MlxMcEngine:
             raise RuntimeError(f"cache trim removed {trimmed} tokens, expected {len(ids)}")
         return out, len(ids)
 
-    def letter_logprobs_uncached(self, item: McItem, shots: Sequence[McItem]) -> dict[str, float]:
+    def letter_logprobs_uncached(self, item: McQuestion, shots: Sequence[McItem]) -> dict[str, float]:
         """Same prompt in one pass with a fresh cache. Used only to verify the cached path."""
         ids = self._encode_prefix(build_prefix(item.subject, shots)) + list(
-            self.tok.encode(build_query(item), add_special_tokens=False))
+            self.tok.encode(build_query(item), add_special_tokens=False)
+        )
         return self._letters_from(self._forward(ids, self._make_cache(self.model)))
 
     def describe(self) -> dict:
         mx = self.mx
         cfg = self.model_config
         return {
-            "engine": "mlx", "repo": self.repo, "revision": self.revision, "config_id": self.config_id,
-            "model_type": cfg.get("model_type"), "quantization": cfg.get("quantization"),
-            "load_seconds": round(self.load_seconds, 2), "weights_gb": round(self.weights_gb, 2),
+            "engine": "mlx",
+            "repo": self.repo,
+            "revision": self.revision,
+            "config_id": self.config_id,
+            "model_type": cfg.get("model_type"),
+            "quantization": cfg.get("quantization"),
+            "load_seconds": round(self.load_seconds, 2),
+            "weights_gb": round(self.weights_gb, 2),
             "peak_memory_gb": round(mx.get_peak_memory() / 1e9, 2),
             "letter_token_ids": self._letter_ids,
             "versions": {**self._versions, "python": platform.python_version(), "macos": platform.mac_ver()[0]},
-            "device": {k: v for k, v in mx.device_info().items() if k in ("device_name", "memory_size", "max_recommended_working_set_size")},
+            "device": {
+                k: v
+                for k, v in mx.device_info().items()
+                if k in ("device_name", "memory_size", "max_recommended_working_set_size")
+            },
         }
 
     def close(self) -> None:

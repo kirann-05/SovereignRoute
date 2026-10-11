@@ -1,4 +1,5 @@
 """Unit tests for the deferral rules: hand-checkable cases, no simulation."""
+
 import numpy as np
 import pytest
 

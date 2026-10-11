@@ -4,29 +4,35 @@ One JSON line per (config, item). Logs are append-only and hold only what the mo
 Correctness and confidence signals are derived offline (study/signals.py), so a scoring bug
 never needs another run on the model.
 """
+
 from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 LETTERS = ("A", "B", "C", "D")
 
 
-class McItem(BaseModel):
-    """One four-option multiple-choice question."""
+class McQuestion(BaseModel):
+    """A four-option multiple-choice question as a live request carries it: no gold answer."""
 
     model_config = ConfigDict(frozen=True)
 
-    dataset: str
-    item_id: str
     subject: str
-    group: str
     question: str
     choices: tuple[str, str, str, str]
+
+
+class McItem(McQuestion):
+    """A benchmark question: a McQuestion plus its place in a dataset and its gold answer."""
+
+    dataset: str
+    item_id: str
+    group: str
     gold: str
 
     @field_validator("gold")
@@ -70,7 +76,7 @@ class McRecord(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _valid_mass_matches_the_logprobs(self) -> "McRecord":
+    def _valid_mass_matches_the_logprobs(self) -> McRecord:
         mass = sum(math.exp(lp) for lp in self.letter_logprobs.values())
         if abs(mass - self.valid_mass) > 1e-6:
             raise ValueError(f"valid_mass={self.valid_mass} does not match the letter_logprobs (sum is {mass})")

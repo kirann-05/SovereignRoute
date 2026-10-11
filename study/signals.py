@@ -4,10 +4,11 @@ Every signal is a confidence in [0, 1], higher = more confident, computed from t
 probabilities renormalised to sum to one. The renormalisation hides how much probability sat on
 invalid tokens; that is tracked separately as valid_mass and should be near 1.
 """
+
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 import numpy as np
 from scipy.special import logsumexp
@@ -34,6 +35,13 @@ def signals_from_probs(p: np.ndarray) -> tuple[float, float, float]:
     return msp, margin, float(np.clip(1.0 - entropy / _LN4, 0.0, 1.0))
 
 
+def confidence(p: np.ndarray, signal: str) -> float:
+    """One named confidence signal of a 4-way distribution (the one a deferral policy is built on)."""
+    if signal not in SIGNALS:
+        raise ValueError(f"unknown signal {signal!r}; choose from {SIGNALS}")
+    return dict(zip(SIGNALS, signals_from_probs(p), strict=True))[signal]
+
+
 @dataclass(frozen=True)
 class Scored:
     config_id: str
@@ -54,9 +62,11 @@ class Scored:
             raise ValueError(f"unknown signal {name!r}; choose from {SIGNALS}")
         return getattr(self, name)
 
-    def select(self, mask: np.ndarray) -> "Scored":
-        return Scored(self.config_id, *(getattr(self, f)[mask] for f in (
-            "item_id", "subject", "group", "correct", "valid_mass", "msp", "margin", "ent")))
+    def select(self, mask: np.ndarray) -> Scored:
+        return Scored(
+            self.config_id,
+            *(getattr(self, f)[mask] for f in ("item_id", "subject", "group", "correct", "valid_mass", "msp", "margin", "ent")),
+        )
 
     def itemset(self, signal: str) -> ItemSet:
         """The bridge to the replay code: scores and correctness, nothing else."""
@@ -79,7 +89,7 @@ def derive(records: Iterable[McRecord]) -> Scored:
         raise ValueError("duplicate (dataset, item_id) rows in the log")
     probs = [letter_probs(r.letter_logprobs) for r in rows]
     sig = np.array([signals_from_probs(p) for p in probs])
-    correct = np.array([LETTERS[int(np.argmax(p))] == r.gold for p, r in zip(probs, rows)])
+    correct = np.array([LETTERS[int(np.argmax(p))] == r.gold for p, r in zip(probs, rows, strict=True)])
     return Scored(
         config_id=rows[0].config_id,
         item_id=np.array([r.item_id for r in rows], dtype=object),
@@ -87,7 +97,9 @@ def derive(records: Iterable[McRecord]) -> Scored:
         group=np.array([r.group for r in rows], dtype=object),
         correct=correct,
         valid_mass=np.array([r.valid_mass for r in rows]),
-        msp=sig[:, 0], margin=sig[:, 1], ent=sig[:, 2],
+        msp=sig[:, 0],
+        margin=sig[:, 1],
+        ent=sig[:, 2],
     )
 
 

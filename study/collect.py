@@ -7,6 +7,7 @@ Resumable: kill it any time and rerun the same command; finished items are skipp
 cut in half by the kill is dropped. Raising --n later extends the same log, because the sample
 is nested (study/mmlu.py). One run directory holds one log per configuration, all over the same items.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,9 +16,9 @@ import math
 import platform
 import sys
 import time
-from datetime import datetime, timezone
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Sequence
 
 from study.engines import McEngine, MockEngine
 from study.mmlu import load_split, sample_items, shots_by_subject
@@ -42,8 +43,10 @@ def collect(
     dropped = repair_truncated_tail(log_path)
     done = done_keys(log_path)
     todo = [it for it in items if (it.dataset, it.item_id) not in done]
-    progress(f"{config_id}: {len(done)} already done, {len(todo)} to do"
-             + (f" (dropped {dropped} bytes of a cut-off last line)" if dropped else ""))
+    progress(
+        f"{config_id}: {len(done)} already done, {len(todo)} to do"
+        + (f" (dropped {dropped} bytes of a cut-off last line)" if dropped else "")
+    )
 
     t0 = time.perf_counter()
     query_tokens = 0
@@ -55,21 +58,36 @@ def collect(
                 subject = item.subject
             letter_lp, n_tok = engine.letter_logprobs(item)
             rec = McRecord(
-                run_id=run_id, config_id=config_id, dataset=item.dataset, item_id=item.item_id,
-                subject=item.subject, group=item.group, prompt_template_id=template_id, gold=item.gold,
-                letter_logprobs=letter_lp, valid_mass=sum(math.exp(v) for v in letter_lp.values()),
-                n_query_tokens=n_tok, ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                run_id=run_id,
+                config_id=config_id,
+                dataset=item.dataset,
+                item_id=item.item_id,
+                subject=item.subject,
+                group=item.group,
+                prompt_template_id=template_id,
+                gold=item.gold,
+                letter_logprobs=letter_lp,
+                valid_mass=sum(math.exp(v) for v in letter_lp.values()),
+                n_query_tokens=n_tok,
+                ts=datetime.now(UTC).isoformat(timespec="seconds"),
             )
             fh.write(rec.model_dump_json() + "\n")
             fh.flush()
             query_tokens += n_tok
             if k % every == 0 or k == len(todo):
                 elapsed = time.perf_counter() - t0
-                progress(f"  {config_id}: {k}/{len(todo)}  {elapsed:6.0f}s  {k / elapsed:5.2f} items/s  "
-                         f"{query_tokens / elapsed:6.0f} query tok/s  eta {(len(todo) - k) * elapsed / k:5.0f}s")
+                progress(
+                    f"  {config_id}: {k}/{len(todo)}  {elapsed:6.0f}s  {k / elapsed:5.2f} items/s  "
+                    f"{query_tokens / elapsed:6.0f} query tok/s  eta {(len(todo) - k) * elapsed / k:5.0f}s"
+                )
     seconds = time.perf_counter() - t0
-    return {"items_done_before": len(done), "items_new": len(todo), "seconds": round(seconds, 1),
-            "query_tokens": query_tokens, "truncated_bytes_dropped": dropped}
+    return {
+        "items_done_before": len(done),
+        "items_new": len(todo),
+        "seconds": round(seconds, 1),
+        "query_tokens": query_tokens,
+        "truncated_bytes_dropped": dropped,
+    }
 
 
 def _sha256_file(path: Path) -> str:
@@ -107,6 +125,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if a.engine == "mlx":
         from study.mlx_engine import MlxMcEngine
+
         engine: McEngine = MlxMcEngine(a.repo, a.config_id)
     else:
         engine = MockEngine(a.config_id)
@@ -114,15 +133,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_dir = a.out_dir / a.run_id
     log_path = run_dir / f"{a.config_id}.jsonl"
     stats = collect(engine, items, shots, config_id=a.config_id, run_id=a.run_id, log_path=log_path)
-    write_json(run_dir / f"manifest.{a.config_id}.json", {
-        "run_id": a.run_id, "config_id": a.config_id, "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "args": {k: str(v) for k, v in vars(a).items()},
-        "prompt_template_id": MMLU_TEMPLATE_ID, "prompt_template_sha256": template_fingerprint(),
-        "dataset": {"name": "mmlu", "split": a.split, "n_requested": a.n, "n_in_sample": len(items), "seed": a.seed,
-                    "test_parquet_sha256": _sha256_file(next(Path(a.mmlu_dir).glob(f"{a.split}-*.parquet")))},
-        "collection": stats, "engine": engine.describe(),
-        "host": {"platform": platform.platform(), "machine": platform.machine()},
-    })
+    write_json(
+        run_dir / f"manifest.{a.config_id}.json",
+        {
+            "run_id": a.run_id,
+            "config_id": a.config_id,
+            "finished": datetime.now(UTC).isoformat(timespec="seconds"),
+            "args": {k: str(v) for k, v in vars(a).items()},
+            "prompt_template_id": MMLU_TEMPLATE_ID,
+            "prompt_template_sha256": template_fingerprint(),
+            "dataset": {
+                "name": "mmlu",
+                "split": a.split,
+                "n_requested": a.n,
+                "n_in_sample": len(items),
+                "seed": a.seed,
+                "test_parquet_sha256": _sha256_file(next(Path(a.mmlu_dir).glob(f"{a.split}-*.parquet"))),
+            },
+            "collection": stats,
+            "engine": engine.describe(),
+            "host": {"platform": platform.platform(), "machine": platform.machine()},
+        },
+    )
     engine.close()
     print(f"wrote {log_path}")
     return 0

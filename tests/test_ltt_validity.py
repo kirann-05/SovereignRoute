@@ -8,6 +8,7 @@ this fails, do not trust a single number the replay code produces on real data.
 Seeds are fixed, so outcomes are deterministic. The tolerance is three binomial standard
 errors of the estimated violation rate.
 """
+
 import numpy as np
 import pytest
 
@@ -38,23 +39,33 @@ def world():
 
 @pytest.mark.parametrize("alpha", [0.25, 0.30, 0.35])
 def test_ltt_keeps_its_promise_when_data_is_exchangeable(world, alpha):
-    r = guarantee_experiment(LearnThenTest(world["grid"]), world["cal_bf16"], world["test_bf16"],
-                             alpha, DELTA, N_CAL, DRAWS, world["rng"])
+    r = guarantee_experiment(
+        LearnThenTest(world["grid"]), world["cal_bf16"], world["test_bf16"], alpha, DELTA, N_CAL, DRAWS, world["rng"]
+    )
     assert r.gvr <= DELTA + TOLERANCE
     assert r.mean_acceptance > 0.3, "a rule that accepts nothing keeps any promise; require real acceptance"
 
 
 def test_bonferroni_variant_also_keeps_its_promise(world):
-    r = guarantee_experiment(LearnThenTestBonferroni(world["coarse_grid"]), world["cal_bf16"], world["test_bf16"],
-                             0.30, DELTA, N_CAL, DRAWS, world["rng"])
+    r = guarantee_experiment(
+        LearnThenTestBonferroni(world["coarse_grid"]),
+        world["cal_bf16"],
+        world["test_bf16"],
+        0.30,
+        DELTA,
+        N_CAL,
+        DRAWS,
+        world["rng"],
+    )
     assert r.gvr <= DELTA + TOLERANCE
     assert r.mean_acceptance > 0.3
 
 
 @pytest.mark.parametrize("rule_cls", [EmpiricalRisk, IsotonicPlugIn])
 def test_plug_in_rules_break_the_promise_on_exchangeable_data(world, rule_cls):
-    r = guarantee_experiment(rule_cls(world["grid"]), world["cal_bf16"], world["test_bf16"],
-                             0.30, DELTA, N_CAL, DRAWS, world["rng"])
+    r = guarantee_experiment(
+        rule_cls(world["grid"]), world["cal_bf16"], world["test_bf16"], 0.30, DELTA, N_CAL, DRAWS, world["rng"]
+    )
     assert r.gvr > 0.3, "the check cannot detect a violated guarantee"
 
 
@@ -77,7 +88,10 @@ def test_target_only_recalibration_is_vacuous_without_labels_and_less_so_with_ma
     tspec = shifted(SPEC, 0.3, 0.3)
     pool, target_test = generate(5_000, tspec, "bf16", rng), generate(100_000, tspec, "bf16", rng)
     ltt = LearnThenTest(world["grid"])
-    run = lambda k: k_budget_experiment(ltt, world["cal_bf16"], pool, target_test, 0.30, DELTA, k, N_CAL, 300, rng, "target_only")
+
+    def run(k):
+        return k_budget_experiment(ltt, world["cal_bf16"], pool, target_test, 0.30, DELTA, k, N_CAL, 300, rng, "target_only")
+
     none, few, many = run(0), run(100), run(1000)
     assert none.frac_vacuous == 1.0
     assert many.frac_vacuous < few.frac_vacuous
@@ -88,5 +102,7 @@ def test_unweighted_pooling_with_a_large_source_sample_stays_violated(world):
     rng = world["rng"]
     tspec = shifted(SPEC, 0.3, 0.3)
     pool, target_test = generate(5_000, tspec, "bf16", rng), generate(100_000, tspec, "bf16", rng)
-    r = k_budget_experiment(LearnThenTest(world["grid"]), world["cal_bf16"], pool, target_test, 0.30, DELTA, 250, N_CAL, 300, rng, "pooled")
+    r = k_budget_experiment(
+        LearnThenTest(world["grid"]), world["cal_bf16"], pool, target_test, 0.30, DELTA, 250, N_CAL, 300, rng, "pooled"
+    )
     assert r.gvr > 0.5

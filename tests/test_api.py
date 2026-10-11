@@ -1,0 +1,133 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from orchestration.backend import EngineBackend, create_backends
+from orchestration.config import Settings
+from orchestration.main import create_app
+from orchestration.policy import PolicyRepository, calibrate
+from orchestration.schemas import Tier
+from study.analyze import load
+from study.engines import MockEngine
+
+GOOD = {
+    "subject": "college_physics",
+    "question": "What is the SI unit of force?",
+    "choices": ["newton", "joule", "watt", "pascal"],
+}
+
+
+@pytest.fixture
+def client():
+    with TestClient(create_app(Settings(backend="mock"))) as c:
+        yield c
+
+
+def test_health_names_the_backend_and_admits_the_policy_is_uncalibrated(client):
+    body = client.get("/health").json()
+    assert body == {
+        "status": "ok",
+        "backend": "mock",
+        "small_model": "mock-small",
+        "large_model": "mock-large",
+        "policy_calibrated": False,
+    }
+
+
+def test_policy_endpoint_shows_the_default(client):
+    body = client.get("/policy").json()
+    assert body["calibrated"] is False and body["alpha"] is None and body["threshold"] == 0.9
+
+
+@pytest.mark.parametrize("path", ["/answer", "/agent/run"])
+def test_answer_returns_a_complete_response(client, path):
+    r = client.post(path, json=GOOD)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["answer"] in "ABCD" and body["tier"] in ("small", "large")
+    assert body["escalated"] == (body["large"] is not None) == (body["tier"] == "large")
+    assert body["small"]["tier"] == "small" and abs(sum(body["small"]["probabilities"].values()) - 1) < 1e-9
+    assert body["policy"]["rule"] == "R0-fixed" and body["latency_ms"] >= 0
+
+
+def test_the_agent_endpoint_adds_a_trace_and_a_domain(client):
+    body = client.post("/agent/run", json=GOOD).json()
+    assert body["domain"] == "stem" and body["trace"][0] == "classify" and body["trace"][-1] == "finalize"
+    assert ("escalate" in body["trace"]) == body["escalated"]
+
+
+def test_both_endpoints_agree(client):
+    a, b = client.post("/answer", json=GOOD).json(), client.post("/agent/run", json=GOOD).json()
+    assert (a["answer"], a["tier"], a["escalated"], a["confidence"]) == (b["answer"], b["tier"], b["escalated"], b["confidence"])
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"choices": ["a", "b", "c"]},  # too few
+        {"choices": ["a", "b", "c", "d", "e"]},  # too many
+        {"choices": ["a", "b", "c", "  "]},  # blank choice
+        {"question": "   "},  # blank question
+        {"question": "x" * 8001},  # too long
+        {"choices": ["a", "b", "c", "d" * 2001]},  # choice too long
+        {"subject": ""},  # no subject
+        {"surprise": "field"},  # unknown field
+    ],
+)
+def test_malformed_requests_are_rejected_with_422(client, change):
+    assert client.post("/answer", json=GOOD | change).status_code == 422
+
+
+def test_a_missing_field_is_rejected(client):
+    assert client.post("/answer", json={"subject": "college_physics"}).status_code == 422
+
+
+def test_a_subject_with_no_few_shot_examples_is_a_clear_400():
+    class OnlyPhysics:
+        def has(self, s):
+            return s == "college_physics"
+
+        def shots(self, s):
+            return []
+
+    small = EngineBackend(Tier.SMALL, "s", MockEngine("S_4bit"), OnlyPhysics())
+    large = EngineBackend(Tier.LARGE, "l", MockEngine("L_4bit"), OnlyPhysics())
+    with TestClient(create_app(Settings(), small=small, large=large)) as c:
+        assert c.post("/answer", json=GOOD).status_code == 200
+        for path in ("/answer", "/agent/run"):
+            r = c.post(path, json=GOOD | {"subject": "virology"})
+            assert r.status_code == 400 and "virology" in r.json()["detail"]
+
+
+def test_the_contract_is_published_as_openapi(client):
+    spec = client.get("/openapi.json").json()
+    assert set(spec["paths"]) == {"/health", "/policy", "/answer", "/agent/run"}
+    assert {"QuestionRequest", "AnswerResponse", "AgentResponse", "PolicyInfo"} <= set(spec["components"]["schemas"])
+
+
+def test_a_calibrated_policy_file_is_loaded_and_reported(mock_run_dir, tmp_path):
+    p = calibrate(load(mock_run_dir, "S_4bit"), "R2-ltt", "msp", 0.35, 0.1, source="runs/x/S_4bit.jsonl")
+    PolicyRepository(tmp_path / "p.json").save(p)
+    with TestClient(create_app(Settings(policy_path=tmp_path / "p.json"))) as c:
+        body = c.get("/policy").json()
+        assert body["calibrated"] is True and body["threshold"] == p.threshold and body["calibrated_on"] == "runs/x/S_4bit.jsonl"
+        assert c.get("/health").json()["policy_calibrated"] is True
+
+
+def test_a_missing_policy_file_stops_the_service_at_start_up(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        create_app(Settings(policy_path=tmp_path / "nope.json"))
+
+
+def test_injecting_only_one_backend_is_an_error():
+    small, _ = create_backends(Settings())
+    with pytest.raises(ValueError, match="both backends or neither"):
+        create_app(Settings(), small=small)
+
+
+def test_a_calibrated_service_escalates_a_share_of_queries_and_not_all(mock_run_dir, tmp_path):
+    """From logs to a running service: calibrate on the mock's logs, serve, and watch the routing."""
+    p = calibrate(load(mock_run_dir, "S_4bit"), "R2-ltt", "msp", 0.30, 0.1, source="s")
+    assert p.threshold is not None
+    with TestClient(create_app(Settings(), policy=p)) as c:
+        escalated = [c.post("/answer", json=GOOD | {"question": f"Question number {i}?"}).json()["escalated"] for i in range(150)]
+    assert 0.05 < sum(escalated) / 150 < 0.95
