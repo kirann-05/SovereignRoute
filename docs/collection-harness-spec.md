@@ -1,134 +1,85 @@
-# Collection harness spec (paper track)
+# Data collection and analysis (paper track)
 
-Status: **proposal, pending team sign-off** (see `CLAUDE.md` → Pending team sign-off). Nothing here is built.
+How the study gets from "a model" to the tables in `paper/draft.md`. The pipeline is built and tested; the parts that still wait on data or on decisions are marked **pending**.
 
-## Goal
+## Idea
 
-Visit the GPU box as few times as possible. While there, do **inference only**: run each model configuration over every prompt once and write raw outputs and log-probabilities to disk. Everything else runs offline on a laptop and can be re-run at will: correctness scoring, confidence signals, calibration, shift experiments, plots.
+Run each model configuration **once** over a sample of questions and log what it returns. Everything else is derived from those logs on any laptop, so a change to the scoring or the analysis never means re-running a model.
 
 ```
- laptop (home)                      GPU box (2-3 visits)                 laptop (any time)
- ─────────────                      ────────────────────                 ─────────────────
- download weights + datasets  ──►   collect.py  ──► raw JSONL logs  ──►  score.py   (correctness, signals)
- hash-pin everything                (inference only, offline)            replay/    (R0-R3, shift, k-budget)
- test whole pipeline on mock                                             figures, tables
+models (MLX, local)  ->  study/collect.py  ->  runs/<run>/<config>.jsonl  ->  study/signals.py  ->  study/analyze.py  ->  tables
+                          resumable, offline    one line per config x item     correctness + confidence   RQ1 / RQ2 / RQ3
 ```
 
-## Why a separate script, not the FastAPI path
+## Configurations
 
-`collect.py` uses vLLM's offline batched engine directly, not the HTTP API. Batching makes collection hours instead of days. It is also the **same engine and the same quantized kernels** the deployed server uses. That matters, because the paper's own assumption A2 says the scored model must be the deployed model. The FastAPI/LangGraph path is exercised separately in the latency run (visit 3).
+| Config id | Model build (`mlx-community/…`) | Size |
+|---|---|---|
+| `S_bf16` | `Llama-3.2-3B-Instruct-bf16` | 6.4 GB |
+| `S_4bit` | `Llama-3.2-3B-Instruct-4bit` | 1.8 GB |
+| `L_8bit` | `Meta-Llama-3.1-8B-Instruct-8bit` | 8.5 GB |
+| `L_4bit` | `Meta-Llama-3.1-8B-Instruct-4bit` | 4.5 GB |
 
-## Model configurations
+Machine: MacBook Air, Apple M5, 16 GB. The 8B in BF16 (16.1 GB) does not fit. Quantization is the publisher's MLX group-wise affine scheme (group size 64), not AWQ or GPTQ; this is stated as a limitation in the draft. Each run manifest records the repository revision hash, the versions of MLX and mlx-lm, and the device.
 
-| config_id | Model | Precision | Notes |
-|---|---|---|---|
-| `S_bf16` | Llama-3.2-3B-Instruct | BF16 (native) | ~6.5 GB |
-| `S_int4` | Llama-3.2-3B-Instruct | 4-bit AWQ | same AWQ recipe as `L_int4` |
-| `L_8bit` | Llama-3.1-8B-Instruct | 8-bit | FP8 (native on Ada) or W8A8-INT8. **Decide at the pilot and record it.** BF16 (~16 GB) does not fit 12 GB |
-| `L_int4` | Llama-3.1-8B-Instruct | 4-bit AWQ | |
+## Data
 
-Each config runs alone on the GPU (no co-residency needed for collection). Record for every run: checkpoint id, SHA-256 of each weight file, quantization method/recipe, vLLM + CUDA + driver versions, `max_model_len`, `gpu_memory_utilization`.
+| Dataset | Use | Status |
+|---|---|---|
+| MMLU (`cais/mmlu`, MIT) | Main source. Five-shot, scored on the next-token distribution over the four answer letters | **pending download** (about 4 MB) |
+| Process-industry MCQ set | The domain-shift test (draft §5.2) | **pending**, owner Laxmi |
+| GSM8K | Optional generation task | not started; cut first if time is short |
 
-## Datasets
+The sample is **nested**: for a fixed seed the n=500 sample is a subset of the n=3000 sample, so a pilot is never wasted; rerunning `collect` with a larger `--n` extends the same log. Items are processed grouped by subject so each subject's five-shot prefix is computed once and reused.
 
-| Dataset | Split | Items | Kind | Correctness computed |
-|---|---|---|---|---|
-| MMLU | test (5-shot from dev) | 14,042 | MC | offline: argmax letter vs gold |
-| Process-industry set | frozen, n ≥ 500 (random k-subsets for recalibration, rest is test) | ~500 | MC | offline |
-| GSM8K | test | 1,319 | generation | offline: final-number exact match |
-| HumanEval | test | 164 | generation | offline: unit tests in a no-network sandbox |
-| MBPP | test | [TBD: full or sanitized] | generation | offline: unit tests |
+## The log record
 
-All datasets are downloaded at home, saved to local files with checksums, and carried to the box. On the box `HF_HUB_OFFLINE=1` / `HF_DATASETS_OFFLINE=1`.
-
-## What is logged (one JSONL line per config × item)
+One JSON line per config x item (`study/records.py`):
 
 ```jsonc
-{
-  "run_id": "...", "config_id": "S_int4",
-  "model_id": "...", "weights_sha256": {"...": "..."}, "quant": "awq-w4-g128",
-  "engine": {"vllm": "x.y.z", "cuda": "...", "driver": "..."},
-  "dataset": "mmlu", "split": "test", "item_id": "...", "group": "stem",
-  "prompt_template_id": "mmlu_5shot_v1", "prompt_sha256": "...",
-  "kind": "mc",
-
-  // MC only: log-prob of each option letter at the answer position,
-  // logsumexp'd over tokenizer variants ("A" and " A"), from the FULL-vocab log-softmax
-  "letter_logprobs": {"A": -0.41, "B": -2.3, "C": -3.9, "D": -4.4},
-  "letters_missing_from_topk": [],
-
-  // generation only
-  "output_text": "...", "finish_reason": "stop", "n_output_tokens": 212,
-  "token_logprobs": [...],       // log-prob of each emitted token
-  "token_top2_margin": [...],    // p(top1) - p(top2) per position
-
-  "gold": "C",                   // stored for convenience; correctness is still recomputed offline
-  "sampling": {"temperature": 0, "max_tokens": 1, "logprobs": 20, "seed": 0},
-  "ts": "2026-..."
-}
+{ "run_id": "pilot", "config_id": "S_4bit", "dataset": "mmlu", "item_id": "mmlu/test/01234",
+  "subject": "college_physics", "group": "stem", "prompt_template_id": "mmlu_5shot_v1", "gold": "C",
+  "letter_logprobs": {"A": -3.1, "B": -2.2, "C": -0.4, "D": -2.9},   // full-vocabulary log-softmax, " A" and "A" token variants summed
+  "valid_mass": 0.998,        // probability on the four letters; should be near 1
+  "n_query_tokens": 143, "ts": "2026-10-13T10:00:00+00:00" }
 ```
 
-**Not logged during collection:** per-query latency. Under batched collection it is meaningless. Latency comes only from the dedicated latency run (visit 3), where c_S and c_L for the cost metric are measured.
+Logs are append-only. Correctness and the confidence signals (`msp`, `margin`, `ent`) are computed from `letter_logprobs` in `study/signals.py`. Per-query latency is deliberately **not** logged: with a cached prefix it would not reflect deployment. Latency comes from the dedicated run below.
 
-Raw logs are append-only and never edited. `score.py` derives a flat table (one row per config × item): `correct`, MSP, margin, entropy, valid-letter mass, mean token log-prob, min token margin.
+## What protects the numbers
 
-## MC scoring details (where silent bugs live)
+- **The prompt is checked, not assumed.** The query must end exactly at `Answer:` (no trailing space); a test enforces it. `study/check_engine.py` confirms on the real model that probability mass sits on the answer letters and that the cached prefix gives the same letter probabilities as one full pass (measured gap on the 3B 4-bit model: at most 0.03 in log-probability).
+- **Resumable.** Kill a run any time and rerun the same command; finished items are skipped and a line cut in half by the kill is dropped. A corrupt line anywhere else is an error.
+- **Offline.** `HF_HUB_OFFLINE=1` is forced in the MLX engine, so collection makes no network calls.
+- **No leakage in the analysis.** Every experiment splits the items into a pilot part (only used to place the threshold grid), a calibration pool, and a fixed test part. Paired comparisons between precisions use identical indices.
+- **The statistics are tested.** On exchangeable data Learn-then-Test must violate its target no more often than δ, and the plug-in rules must not; seven deliberate code breakages are all caught by the tests.
 
-- **Tokenizer variants.** Llama 3 can emit the answer letter as `A` or ` A` depending on the template. Sum both (logsumexp) per letter and log the total valid-letter probability mass. If the mass is low, the prompt template is wrong; the pilot fixes this before the protocol freeze.
-- **Top-k truncation.** vLLM returns top-k log-probs (default cap 20). If a letter is absent from the top-k, record it in `letters_missing_from_topk` and treat its probability as ≤ the k-th value. That should be rare once the template is right; count it.
-- **Raw vs processed log-probs.** Confirm in the pilot that the returned values are the model's log-softmax, unaffected by temperature or penalties. Check: for ~20 prompts, compare `S_bf16` vLLM log-probs to a Hugging Face transformers BF16 forward pass. Expect small numeric differences, not different rankings.
-- **Identical prompts across precisions.** Same template, same few-shot exemplars, same `prompt_sha256` for every config. Any difference breaks the precision-transfer comparison.
+## Commands
 
-## Generation scoring details
+```bash
+# 1. check a model works on this machine
+uv run python -m study.check_engine --repo mlx-community/Llama-3.2-3B-Instruct-4bit
 
-- Greedy decoding (temperature 0), fixed `max_tokens` per task ([TBD] at pilot), chat template applied.
-- GSM8K: extract the final number with a fixed regex; log extraction failures as incorrect *and* count them separately.
-- Code: execute tests later on a laptop in a subprocess sandbox with a timeout and **no network**. The GPU box never executes model-written code.
+# 2. collect (resumable; --engine mock runs the whole chain with no model)
+uv run python -m study.collect --engine mlx --config-id S_4bit --repo mlx-community/Llama-3.2-3B-Instruct-4bit \
+    --mmlu-dir data/mmlu --n 500 --run-id pilot
 
-## Mock-first development (before anyone travels)
-
-1. `MockBackend` emits synthetic records in the exact schema above. Correctness is drawn from a latent per-item difficulty. Confidence is a noisy, deliberately miscalibrated function of the same latent. A "quantization" knob adds noise and shifts calibration without changing the ranking much.
-2. The whole pipeline (`collect.py` on mock → `score.py` → replay → figures) runs end-to-end on synthetic logs.
-3. **Statistics sanity test (must pass before any real data):** on synthetic *exchangeable* data, rule R2 (Learn-then-Test) must show a guarantee-violation rate ≤ δ within Monte-Carlo error over 1,000 draws. If it doesn't, the implementation is wrong. Add this as a pytest.
-4. Only then does anyone go to the GPU box. The only change on the box is `BACKEND=vllm`.
-
-## GPU visits
-
-| Visit | What | Length (rough; measure in pilot) |
-|---|---|---|
-| **0: setup + pilot** | Confirm OS (vLLM needs Linux; on Windows use WSL2 + CUDA). Install pinned env from a carried wheel cache. Telemetry audit: list each component's default outbound behaviour and the flag that disables it. Copy weights and datasets from SSD and verify hashes. Pilot on 10% of MMLU dev with `S_bf16` + `S_int4`: template check, letter mass, raw-logprob check, throughput. | one session |
-| **1: full collection** | All 4 configs × all datasets, unattended, egress logging on. MMLU MC is prefill-only (`max_tokens=1`), so most of the cost is the generation tasks. | one long session; [TBD] after pilot throughput |
-| **2: latency + egress run** | Deployed cascade via the API: S + L co-resident (both 4-bit, or `S_int4` + `L_8bit` if memory allows), recalibrated rule, controlled load. p50/p95, acceptance rate, c_S/c_L. Packet capture as ground truth for "zero non-loopback connections". | one session |
-
-Bring back raw logs, the run manifest (versions, hashes), and the egress log/pcap from every visit.
-
-## Proposed layout
-
-```
-study/
-  records.py     Pydantic models for the JSONL record above (the study's own schema;
-                 does not touch orchestration/schemas.py)
-  prompts/       Versioned templates (mmlu_5shot_v1, gsm8k_v1, ...)
-  datasets.py    Loaders for the local dataset files + checksum verification
-  collect.py     Inference only. BACKEND=mock|vllm
-  score.py       Offline correctness + signal derivation → flat table
-  replay/        Deferral rules R0-R3, recalibration (k-budget), metrics (GVR, excess risk, acceptance)
-  synthetic.py   Mock data generator with calibration/quantization knobs
-tests/
-  test_ltt_validity.py   The statistics sanity test (step 3 above)
+# 3. analyse
+uv run python -m study.analyze describe  --run-dir runs/pilot --configs S_bf16 S_4bit
+uv run python -m study.analyze precision --run-dir runs/pilot --ref S_bf16 --dep S_4bit --alpha 0.2 0.25
+uv run python -m study.analyze shift     --run-dir runs/pilot --config S_4bit --alpha 0.2
 ```
 
-**Consequence for `orchestration/schemas.py` (sign-off item 4):** the study's logs use their own schema in `study/records.py`. The API contract only needs **one optional field** on the response, something like `confidence: ConfidenceSignals | None`, so the live system can apply the calibrated rule. That is a smaller break than changing the frozen contract wholesale.
+## Run plan
 
-## Proposed ownership
-
-- **Udita:** `collect.py`, the vLLM backend, `records.py`, the env/wheel cache for visit 0.
-- **Laxmi:** `datasets.py`, the process-industry set, `score.py` (incl. the code sandbox), egress logging + packet capture.
-- **Kiran:** `replay/` (rules, recalibration, metrics), `synthetic.py`, the LTT validity test, GPU-visit logistics.
+1. **Pilot, n = 500 per config.** For description only (accuracy, overconfidence, AUROC, calibration error, risk-coverage). Too small to certify a guarantee. Also fixes the feasible α range, as the protocol freeze in draft §5.6 requires.
+2. **Main run, n = 3000 or more.** Large enough for the guarantee experiments (a calibration pool of about 1200 and a test part of about 1200). Size it from measured throughput: the 3B 4-bit build does about 6 questions/s, so 3000 questions take about 8 minutes; the other builds are slower and **not yet benchmarked**.
+3. **Domain set and label budget (RQ3).** Needs the process-industry questions (pending). Until they exist, the same machinery runs on a subject-group shift inside MMLU (calibrate on humanities, social sciences and other; test on STEM).
+4. **Cascade run (RQ4).** The two 4-bit builds resident together (about 6 GB), driven end to end through the API with the recalibrated rule: p50 and p95 latency, acceptance rate against always-L, a cold run and a sustained run after ten minutes (the Air has no fan). Connection logging with `lsof` or `nettop` throughout, and a `tcpdump` capture on the final run (needs administrator rights, so Kiran runs it).
 
 ## Open questions
 
-1. GPU box OS (Linux / Windows+WSL2)? It decides how visit 0 goes.
-2. Can a collection run be left unattended on the friend's machine for a few hours?
-3. 8-bit format for L: FP8 or INT8?
-4. Pre-quantized community AWQ checkpoints, or quantize ourselves with a documented calibration set? Pre-quantized is faster; self-quantized is more reproducible. Either way, pin the hashes.
+- Throughput of the other three builds, and whether the Air throttles over a long run (benchmark pending the downloads).
+- Whether the five-shot prompt keeps `valid_mass` near 1 on real MMLU for all four builds. The smoke test says yes for 3B 4-bit.
+- The published builds do not record how they were quantized beyond group size and bits.
+- Whether to add a second model family (cut first if short of time).

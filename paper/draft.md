@@ -8,7 +8,7 @@
 
 ## Abstract
 
-Model cascades cut inference cost by answering easy queries with a small model and escalating hard ones to a larger one. Recent work makes the escalation rule *calibrated*, with isotonic regression or conformal prediction giving a target error rate. These guarantees are established on clean setups: full-precision models and calibration data drawn from the test distribution. On-premise deployments break both assumptions. Models are quantized to fit commodity GPUs, and user queries come from a domain unlike public benchmarks. We study how far calibrated escalation guarantees degrade when (i) the small model is calibrated at one numeric precision and deployed at another, and (ii) the deployment domain differs from the calibration domain, and how many labeled in-domain queries are needed to restore them. Using a Llama 3B→8B cascade on a single 12 GB GPU, public benchmarks, and a new expert-written process-industry question set, we compare fixed-threshold, isotonic, and risk-controlled (Learn-then-Test) deferral rules across single-pass confidence signals. [TBD: headline results.] The whole study runs in a verified zero-egress environment, and we release the protocol and logged model outputs.
+Model cascades cut inference cost by answering easy queries with a small model and escalating hard ones to a larger one. Recent work makes the escalation rule *calibrated*, with isotonic regression or conformal prediction giving a target error rate. These guarantees are established on clean setups: full-precision models and calibration data drawn from the test distribution. On-premise deployments break both assumptions. Models are quantized to fit commodity hardware, and user queries come from a domain unlike public benchmarks. We study how far calibrated escalation guarantees degrade when (i) the small model is calibrated at one numeric precision and deployed at another, and (ii) the deployment domain differs from the calibration domain, and how many labeled in-domain queries are needed to restore them. Using a Llama 3B→8B cascade on a 16 GB Apple M5 laptop, public benchmarks, and a new expert-written process-industry question set, we compare fixed-threshold, isotonic, and risk-controlled (Learn-then-Test) deferral rules across single-pass confidence signals. [TBD: headline results.] The whole study runs in a verified zero-egress environment, and we release the protocol and logged model outputs.
 
 ## 1 Introduction
 
@@ -61,7 +61,7 @@ End-to-end error is reported but not controlled: it equals a·R(θ) plus the err
 
 Hypotheses are fixed before any shifted-condition data is examined (§5.6).
 
-**RQ1 (precision).** If S is calibrated at BF16 and deployed at INT4, does selective-risk violation exceed that of calibrating at the deployed precision?
+**RQ1 (precision).** If S is calibrated at BF16 and deployed at 4-bit, does selective-risk violation exceed that of calibrating at the deployed precision?
 *H1:* Yes. The discrimination of the confidence signal (AUROC of correctness) is approximately preserved across precisions, but calibration is not, so recalibrating at the deployed precision removes the gap. *If H1 is false because the effect is negligible, that is a reportable result.*
 
 **RQ2 (domain shift).** At nominal (α, δ), how large is the guarantee-violation rate of isotonic and risk-controlled deferral when calibrated on source data and tested under (a) subject shift and (b) the process-industry domain?
@@ -70,7 +70,7 @@ Hypotheses are fixed before any shifted-condition data is examined (§5.6).
 **RQ3 (label budget).** How many in-domain labels *k* restore violation to ≤ δ, per rule?
 *H3 (revised after a synthetic-data pilot of the replay code; no real model data had been examined):* Restoring a *certified* guarantee costs far more than restoring calibration error. Zellinger & Thomson's 50–100 labels concern calibration error without shift. A finite-sample risk certificate needs on the order of ln(1/δ)/KL(r‖α) accepted calibration points, where r is the true accepted risk (about 90 points for r = 0.20, α = 0.30, δ = 0.10), so the label budget scales as that number divided by the acceptance rate. We therefore expect k* in the hundreds to low thousands at moderate acceptance, and unweighted source+target pooling to stay violated when the source sample is large, because the source dominates. We also report the smallest α certifiable at each k and the plug-in rules' violation against k, as the label-cheap alternatives.
 
-**RQ4 (system).** At the restored operating point, what latency and cost saving over always-L does a cascade achieve on the target GPU, and are there zero external connections during the run?
+**RQ4 (system).** At the restored operating point, what latency and cost saving over always-L does a cascade achieve on the target machine (a 16 GB Apple M5 laptop), and are there zero external connections during the run?
 *H4:* Meaningful saving at moderate acceptance rates, with zero non-loopback connections once default telemetry is disabled.
 
 ## 5 Methodology
@@ -78,10 +78,10 @@ Hypotheses are fixed before any shifted-condition data is examined (§5.6).
 ### 5.1 Models and precision ladder
 
 - **Primary pair:** Llama-3.2-3B-Instruct (S) and Llama-3.1-8B-Instruct (L), chosen to match the Llama pair used by Conformal Cascade so results are comparable.
-- **Precisions:** S ∈ {BF16, INT4}; L ∈ {8-bit, INT4}. The deployment GPU has 12 GB, so BF16 for L (~16 GB) does not fit; L is therefore never run at BF16, and its reference precision is 8-bit (FP8 or INT8, [TBD] at the pilot). The same 4-bit method (AWQ; checkpoint source [TBD]) is used for both models so that method is not confounded with precision.
-- **Precision-transfer matrix (S only):** calibrate at {BF16, INT4} × deploy at {BF16, INT4}. The diagonal cells are the matched baselines.
+- **Precisions:** S ∈ {BF16, 4-bit}; L ∈ {8-bit, 4-bit}. The test machine is a 16 GB Apple M5 laptop whose GPU may use at most about 12.7 GB, so BF16 for L (16.1 GB) does not fit; L is never run at BF16 and its reference precision is 8-bit. All four configurations are the publicly released MLX conversions from the `mlx-community` organisation, which use MLX's built-in group-wise affine quantization (group size 64; 4 or 8 bits), not AWQ or GPTQ. We did not quantize the models ourselves, so the conversion recipe is the publisher's; we record each repository's revision hash. The same scheme is used for both models, so the method is not confounded with precision.
+- **Precision-transfer matrix (S only):** calibrate at {BF16, 4-bit} × deploy at {BF16, 4-bit}. The diagonal cells are the matched baselines.
 - **Stretch:** a second family (Qwen2.5 3B/7B) to check that findings are not Llama-specific.
-- All weights are downloaded once, hash-pinned (SHA-256), and thereafter loaded offline.
+- Weights are downloaded once, pinned by repository revision hash (recorded in every run manifest), and loaded from the local cache with the hub client forced offline.
 
 ### 5.2 Data and shift conditions
 
@@ -144,28 +144,28 @@ Because R2 certifies at the boundary (risk ≈ α at the chosen threshold), GVR 
 
 ### 5.7 System and sovereignty protocol (RQ4)
 
-- **Collect once, replay offline.** The GPU is used only to run each model configuration over all prompts once, logging raw outputs and log-probabilities. Correctness and confidence signals are computed offline; latency is measured only in the dedicated latency run, since per-query latency under batched collection is not meaningful. All calibration and shift experiments replay these logs on laptops. Full specification: `docs/collection-harness-spec.md`.
-- **Latency run.** One session on the GPU box runs the deployed cascade end to end (S INT4 + L INT4 or 8-bit, split by measured memory), reporting p50/p95 latency and acceptance rate against always-L, under the recalibrated rule.
-- **Egress control.** (i) Preventive: OS-level default-deny outbound rule plus offline flags (e.g. `HF_HUB_OFFLINE=1`, serving-engine usage-stats opt-out, tracing disabled). (ii) Detective: passive connection logging during every collection and latency run, with a packet capture on the final run as ground truth. We report the count of non-loopback connections. A polling-based monitor can miss short-lived connections, so it is not used as the sole evidence.
+- **Collect once, replay offline.** Each model configuration is run once over all prompts, logging the log-probabilities of the four answer letters from the full-vocabulary softmax. Correctness and confidence signals are computed offline from those logs, so a scoring change never requires re-running a model. Per-query latency is not recorded during collection, because the few-shot prefix is cached and the numbers would not reflect deployment. All calibration and shift experiments replay the logs on any laptop. Specification: `docs/collection-harness-spec.md`.
+- **Latency run.** The deployed cascade (S and L both 4-bit, resident together, about 6 GB) runs end to end on the same laptop, reporting p50/p95 latency and acceptance rate against always-L under the recalibrated rule. The laptop has no fan, so we report a cold run and a sustained run after ten minutes of load to expose thermal throttling.
+- **Egress control.** (i) Preventive: offline flags (`HF_HUB_OFFLINE=1`, hub telemetry disabled, no tracing) and, where available, a default-deny outbound packet-filter rule. (ii) Detective: connection logging (`lsof`, `nettop`) during every collection and latency run, with a packet capture (`tcpdump`, run with administrator rights) on the final run as ground truth. We report the count of non-loopback connections. A polling-based monitor can miss short-lived connections, so it is not used as the sole evidence.
 - **Pre-run telemetry audit.** Before the study, we enumerate each component's default outbound behavior (serving engine, model hub client, agent framework) and record what had to be disabled.
 
 ### 5.8 Reproducibility
 
-Pinned library versions, hash-pinned weights and quantized checkpoints, fixed prompts and seeds, and the logged per-query outputs released with the code. Because routing experiments are replays, third parties can reproduce every table without a GPU.
+Pinned library versions, hash-pinned weights and quantized checkpoints, fixed prompts and seeds, and the logged per-query outputs released with the code. Because routing experiments are replays, third parties can reproduce every table from the logs alone, and rerun collection on any Apple Silicon Mac with 16 GB.
 
 ## 6 Threats to Validity
 
 - **Contamination.** MMLU, GSM8K and HumanEval are public and likely seen in training. This inflates absolute accuracy but not the *relative* guarantee behavior we study; the process-industry set is unseen.
 - **Small target set.** With n ≈ 500 domain items the test set is n − k, so it shrinks to about 250 at the largest k. That gives wide intervals on accepted-set risk when acceptance is low. We report CIs and do not claim differences inside them.
 - **LLM-drafted items** can be easier than expert items (ceiling effect). Mitigated by verification and by reporting difficulty.
-- **One family, one hardware class.** Generality is limited to Llama and a 12 GB Ada-class GPU unless the stretch family is completed.
-- **Quantization recipe.** Post-training quantization depends on its own calibration data and method. We fix one method and recipe and say so.
+- **One family, one hardware class.** Generality is limited to Llama on an Apple M5 laptop with MLX. We do not know whether CUDA kernels (vLLM, AWQ, GPTQ) change the calibration effects; a replication on an NVIDIA GPU is planned only if time allows.
+- **Quantization recipe.** Post-training quantization depends on its method. We use MLX's group-wise affine quantization as released by its publisher (group size 64; the publisher's exact conversion recipe is not recorded in the model files) and make no claim about AWQ or GPTQ, which prior work on quantization and confidence studied.
 - **Marginal guarantee.** All guarantees are marginal over queries, not conditional on difficulty or subgroup.
 - **Exchangeability inside D0** is by construction; that is the point of D0 as a control.
 
 ## 7 Expected Contributions and Results `[TBD]`
 
-Placeholders for: Table 1 (precision-transfer matrix of GVR and excess risk, per rule and α); Table 2 (shift conditions D0/D1/D2); Figure 1 (GVR vs. k per rule, with k* marked); Table 3 (end-to-end latency, acceptance, cost, and egress count); Figure 2 (risk-coverage curves, BF16 vs INT4).
+Placeholders for: Table 1 (precision-transfer matrix of GVR and excess risk, per rule and α); Table 2 (shift conditions D0/D1/D2); Figure 1 (GVR vs. k per rule, with k* marked); Table 3 (end-to-end latency, acceptance, cost, and egress count); Figure 2 (risk-coverage curves, BF16 vs 4-bit).
 
 ## References (to verify before submission)
 
