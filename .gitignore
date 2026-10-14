@@ -31,3 +31,6 @@ tools/
 .coverage
 htmlcov/
 .ruff_cache/
+
+# npm packages for the slide builder (restored by npm ci in slides/)
+node_modules/

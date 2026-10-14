@@ -126,7 +126,7 @@ background priority on a fanless laptop, and a video was playing. Controlled lat
 \subsection{Limitations}
 \begin{itemize}
 \item One model family and one prompt style; multiple-choice questions only.
-\item The results above are for the 3B 4-bit model without any shift. The effect of changing precision or subject, the central research question, has the machinery built and tested but not yet measured on real data.
+\item The results above are for the 3B 4-bit model without any shift. First measurements of the central research question (reported in the paper draft, target risk 0.30, nominal violation rate 0.10): calibrating at BF16 and deploying at 4-bit raised the certified rule's violation rate from \gvrLTTQuantQuantAThirty{} (calibrated at 4-bit) to \gvrLTTFullQuantAThirty{}; calibrating on non-STEM subjects and testing on STEM raised it from \gvrLTTNoneThirty{} to \gvrLTTShiftThirty{}. These are on MMLU only; the process-industry question set for the realistic domain shift is not yet built.
 \item Quantization is the publisher's MLX scheme (group size 64); its exact conversion recipe is not recorded in the model files, and results may differ for other schemes.
 \item Apple-only runtime; a laptop without a fan throttles under long runs.
 \end{itemize}

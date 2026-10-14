@@ -26,15 +26,18 @@ uv run uvicorn --factory orchestration.main:create_app --port 8000
 
 ## Run of show (about 12 minutes of slides, 4 of demo)
 
+Slide numbers are for the PowerPoint deck, `slides/SovereignRoute_Review2.pptx` (a PDF copy sits next to it). The Beamer
+deck `slides/main.pdf` has the same content in a slightly different order.
+
 | Time | What | Slides |
 |---|---|---|
-| 0:00 | Problem, literature gap, idea | 2, 3 |
-| 1:30 | Requirements, decisions | 4, 5 |
-| 3:00 | Architecture, patterns, one request | 6 to 8 |
-| 5:00 | Detailed design: maths, Learn-then-Test | 9, 10 |
+| 0:00 | **Same problem statement, studied in depth** (say this clearly) | 1 to 3 |
+| 2:00 | Problem, literature gap | 4, 5 |
+| 3:00 | Requirements, architecture, patterns | 6 to 8 |
+| 5:00 | Decisions, detailed design: Learn-then-Test | 9, 10 |
 | 7:00 | Implementation, testing | 11, 12 |
 | 8:30 | Results on real data | 13 |
-| 9:30 | **Live demo** | 14 |
+| 9:30 | **Live demo**, then first precision and shift results (bottom of the slide) | 14 |
 | 13:30 | Tools, plan, questions | 15, 16 |
 
 ## The demo, step by step
@@ -81,4 +84,5 @@ uv run python -m evaluation.harness --url http://127.0.0.1:8000 --mmlu-dir data/
 
 - Do not call the live run an accuracy result: it has 30 questions.
 - Do not quote its latency (9 seconds mean) as performance. It was measured with cold prefixes, at background priority, on a hot fanless laptop.
-- Do not say the effect of quantization or domain shift is measured. The machinery is built and tested; the real data comes next.
+- Do not say "we changed the problem statement" or "new topic". It is SIH26117, studied in depth on Review 1's advice (slide 2).
+- You may say the first precision and subject-shift results exist (paper draft, MMLU only): at target risk 0.30, calibrating at BF16 and deploying at 4-bit raised the certified rule's violation rate from 0.04 to 0.77, and a shift to STEM from 0.01 to 0.53 (allowed: 0.10). Do not say the realistic domain shift is measured: the process-industry question set is not built yet.

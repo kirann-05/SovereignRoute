@@ -4,7 +4,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs,array,longtable}
+\usepackage{booktabs,array,longtable,tabularx}
 \usepackage{graphicx,xcolor}
 \usepackage{caption}
 \usepackage{float}
@@ -40,6 +40,7 @@
 \newcommand{\uditausn}{\todo{USN}}
 \newcommand{\laxmiusn}{\todo{USN}}
 
+\input{../paper/ieee/generated/numbers}  % first precision and shift results, written by paper/ieee/make_paper_data.py
 \input{generated/macros}  % \testsPassed, \coveragePercent, \modulesDone, \realViolLtt, ... computed by scripts/gen_report_tables.py
 
 \begin{document}

@@ -1,0 +1,289 @@
+"""Collection logs -> every number, table and plot in the IEEE paper (paper/ieee/main.tex).
+
+    uv run --with matplotlib python paper/ieee/make_paper_data.py
+
+Writes paper/ieee/generated/*.tex and paper/ieee/figures/{riskcov_precision,budget}.png. Nothing in the
+paper's results is typed by hand. Settings match the `study.analyze` command-line defaults (n_cal 300,
+300 draws, delta 0.10, seed 0), so the `study.analyze` tool gives the same
+tables up to the randomness of the calibration draws. Configurations whose logs
+are missing or incomplete are reported as pending rather than estimated.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from study.analyze import descriptive, label_budget, load, precision_transfer, subject_shift, three_way_split  # noqa: E402
+from study.replay.rules import LearnThenTest, grid_from_pilot  # noqa: E402
+from study.signals import align  # noqa: E402
+
+RUN = ROOT / "runs" / "main"
+HERE = Path(__file__).resolve().parent
+GEN, FIG = HERE / "generated", HERE / "figures"
+DELTA, N_CAL, DRAWS, SEED = 0.10, 300, 300, 0
+ALPHAS = (0.25, 0.30)
+EXPECTED = {"S_bf16": 2000, "S_4bit": 3000, "L_8bit": 1000, "L_4bit": 1000}
+LABEL = {"S_bf16": "3B BF16", "S_4bit": "3B 4-bit", "L_8bit": "8B 8-bit", "L_4bit": "8B 4-bit"}
+TAG = {"S_bf16": "Full", "S_4bit": "Quant"}
+RULE = {"plug-in-empirical": "Plug-in", "R1-isotonic": "Isotonic", "R2-ltt": "LTT"}
+KS = (0, 25, 50, 100, 150, 200, 250, 300)
+
+
+def available() -> dict:
+    out = {}
+    for cfg, n in EXPECTED.items():
+        path = RUN / f"{cfg}.jsonl"
+        if path.exists():
+            s = load(RUN, cfg)
+            if len(s) >= n:
+                out[cfg] = s
+    return out
+
+
+def pct(x: float) -> str:
+    return f"{100 * x:.1f}"
+
+
+WORDS = {0: "Zero", 4: "Four", 8: "Eight", 16: "Sixteen", 25: "TwentyFive", 30: "Thirty", 50: "Fifty", 100: "Hundred",
+         150: "OneFifty", 200: "TwoHundred", 250: "TwoFifty", 300: "ThreeHundred"}  # fmt: skip
+
+
+def macro(name: str, value) -> str:
+    """\\newcommand line; LaTeX command names may not contain digits, so numbers are spelled out."""
+    name = re.sub(r"\d+", lambda m: WORDS[int(m.group())], name.replace("_", "").replace("-", ""))
+    return rf"\newcommand{{\{name}}}{{{value}}}"
+
+
+def signals_table(cfgs: dict) -> tuple[str, list[str]]:
+    rows, macros = [], []
+    for cfg in EXPECTED:
+        if cfg not in cfgs:
+            rows.append(rf"{LABEL[cfg]} & \multicolumn{{5}}{{c}}{{\textit{{collection pending}}}} \\")
+            continue
+        d = descriptive(cfgs[cfg])
+        rows.append(
+            rf"{LABEL[cfg]} & {d['n']:,} & {pct(d['accuracy'])} & "
+            rf"{d['mean_msp']:.3f} & {d['ece_msp']:.3f} & {d['auroc_msp']:.3f} \\"
+        )
+        tag = cfg.replace("_", "")
+        macros += [
+            macro(f"acc{tag}", pct(d["accuracy"]) + r"\%"),
+            macro(f"conf{tag}", f"{d['mean_msp']:.3f}"),
+            macro(f"ece{tag}", f"{d['ece_msp']:.3f}"),
+            macro(f"auroc{tag}", f"{d['auroc_msp']:.3f}"),
+            macro(f"n{tag}", f"{d['n']:,}".replace(",", r"\,")),
+        ]
+        if cfg == "S_4bit":
+            macros += [macro("aurocmarginSfour", f"{d['auroc_margin']:.3f}"), macro("aurocentSfour", f"{d['auroc_ent']:.3f}")]
+            macros.append(macro("validmassSfour", f"{d['valid_mass_min']:.3f}"))
+    body = "\n".join(rows).replace(",", r"\,")
+    return body, macros
+
+
+def _gvr_row(lead: str, rows: list[dict], alpha: float) -> str:
+    by = {r["rule"]: r for r in rows if abs(r["alpha"] - alpha) < 1e-9}
+    ltt = by["R2-ltt"]
+    cells = [f"{by[k]['gvr']:.2f}" for k in ("plug-in-empirical", "R1-isotonic", "R2-ltt")]
+    return f"{lead} & " + " & ".join(cells) + f" & {100 * ltt['excess_risk']:.2f} & {ltt['mean_acceptance']:.2f} \\\\"
+
+
+def precision_table(cfgs: dict) -> tuple[str, list[str], list[dict]]:
+    if not {"S_bf16", "S_4bit"} <= cfgs.keys():
+        return r"\multicolumn{7}{c}{\textit{pending}} \\", [], []
+    rows = precision_transfer(cfgs["S_bf16"], cfgs["S_4bit"], "msp", ALPHAS, DELTA, N_CAL, DRAWS, SEED)
+    out, macros = [], []
+    full, quant = (descriptive(x) for x in align(cfgs["S_bf16"], cfgs["S_4bit"]))  # same questions for both
+    macros += [
+        macro("pairN", f"{full['n']:,}".replace(",", r"\,")),
+        macro("pairAccDrop", f"{100 * (full['accuracy'] - quant['accuracy']):.1f}"),
+        macro("pairEceFull", f"{full['ece_msp']:.3f}"),
+        macro("pairEceQuant", f"{quant['ece_msp']:.3f}"),
+        macro("pairEceRise", f"{100 * (quant['ece_msp'] / full['ece_msp'] - 1):.0f}"),
+        macro("pairAurocFull", f"{full['auroc_msp']:.3f}"),
+        macro("pairAurocQuant", f"{quant['auroc_msp']:.3f}"),
+        macro("pairAurocDrop", f"{full['auroc_msp'] - quant['auroc_msp']:.3f}"),
+    ]
+    for alpha in ALPHAS:
+        out.append(rf"\multicolumn{{7}}{{l}}{{\textit{{Target risk $\alpha={alpha:.2f}$}}}} \\")
+        for cal in ("S_bf16", "S_4bit"):
+            for dep in ("S_bf16", "S_4bit"):
+                sel = [r for r in rows if r["calibrate"] == cal and r["deploy"] == dep]
+                lead = f"{LABEL[cal].split()[1]} & {LABEL[dep].split()[1]}"
+                out.append(_gvr_row(lead, sel, alpha))
+                for r in sel:
+                    if abs(r["alpha"] - alpha) < 1e-9 and r["rule"] in RULE:
+                        tag = f"{TAG[cal]}{TAG[dep]}A{int(round(alpha * 100))}"
+                        macros.append(macro(f"gvr{RULE[r['rule']]}{tag}", f"{r['gvr']:.2f}"))
+                        if r["rule"] == "R2-ltt":
+                            macros.append(macro(f"exLTT{tag}", f"{100 * r['excess_risk']:.1f}"))
+                            macros.append(macro(f"accLTT{tag}", f"{r['mean_acceptance']:.2f}"))
+        out.append(r"\midrule")
+    return "\n".join(out[:-1]), macros, rows
+
+
+def shift_table(s) -> tuple[str, list[str]]:
+    src, tgt = ["humanities", "social_sciences", "other"], ["stem"]
+    rows = subject_shift(s, "msp", src, tgt, ALPHAS, DELTA, N_CAL, DRAWS, SEED)
+    out, macros = [], []
+    for alpha in ALPHAS:
+        for cond, lead in (("no shift (source -> source)", "None"), ("shift (source -> target)", "To STEM")):
+            sel = [r for r in rows if r["condition"] == cond]
+            out.append(f"{alpha:.2f} & " + _gvr_row(lead, sel, alpha))
+            by = {r["rule"]: r for r in sel if abs(r["alpha"] - alpha) < 1e-9}
+            tag = ("None" if lead == "None" else "Shift") + str(int(round(alpha * 100)))
+            for k, v in RULE.items():
+                macros.append(macro(f"gvr{v.replace('-', '')}{tag}", f"{by[k]['gvr']:.2f}"))
+            macros.append(macro(f"accLTT{tag}", f"{by['R2-ltt']['mean_acceptance']:.2f}"))
+            macros.append(macro(f"exLTT{tag}", f"{100 * by['R2-ltt']['excess_risk']:.1f}"))
+            macros.append(macro(f"nTest{tag}", sel[0]["n_test"]))
+    return "\n".join(out), macros
+
+
+def budget(s) -> tuple[str, list[str], list[dict]]:
+    alpha = 0.30
+    rows = label_budget(s, "msp", ["humanities", "social_sciences", "other"], ["stem"], alpha, DELTA, N_CAL, KS, DRAWS, SEED)
+    out, macros = [], [macro("budgetAlpha", f"{alpha:.2f}"), macro("budgetNtest", rows[0]["n_target_test"])]
+    for k in sorted({r["k"] for r in rows}):
+        t = next(r for r in rows if r["k"] == k and r["variant"] == "target_only")
+        p = next(r for r in rows if r["k"] == k and r["variant"] == "pooled")
+        out.append(
+            f"{k} & {t['gvr']:.2f} & {t['mean_acceptance']:.2f} & {t['frac_vacuous']:.2f} & "
+            f"{p['gvr']:.2f} & {p['mean_acceptance']:.2f} \\\\"
+        )
+        for name, r in (("T", t), ("P", p)):
+            macros += [
+                macro(f"bud{name}gvr{k}", f"{r['gvr']:.2f}"),
+                macro(f"bud{name}acc{k}", f"{r['mean_acceptance']:.2f}"),
+                macro(f"bud{name}vac{k}", f"{r['frac_vacuous']:.2f}"),
+            ]
+    return "\n".join(out), macros, rows
+
+
+def cascade_table(cfgs: dict) -> tuple[str, list[str]]:
+    """One split of the items logged for both tiers: LTT threshold from the small model's calibration
+    part, applied to the test part. End-to-end accuracy is reported, not controlled."""
+    out, macros = [], []
+    for lcfg in ("L_4bit", "L_8bit"):
+        if lcfg not in cfgs or "S_4bit" not in cfgs:
+            out.append(rf"3B 4-bit $\rightarrow$ {LABEL[lcfg]} & \multicolumn{{5}}{{c}}{{\textit{{collection pending}}}} \\")
+            continue
+        s, l_ = align(cfgs["S_4bit"], cfgs[lcfg])
+        split = three_way_split(len(s), SEED)
+        grid = grid_from_pilot(s.msp[split.pilot], top_acceptance=0.2)
+        t = split.test
+        for alpha in ALPHAS:
+            theta = LearnThenTest(grid).fit(s.msp[split.pool], s.correct[split.pool], alpha, DELTA)
+            keep = s.msp[t] >= theta
+            casc = np.where(keep, s.correct[t], l_.correct[t])
+            out.append(
+                rf"3B 4-bit $\rightarrow$ {LABEL[lcfg]} & {alpha:.2f} & "
+                rf"{pct(s.correct[t].mean())} & {pct(l_.correct[t].mean())} & "
+                rf"{pct(casc.mean())} & {keep.mean():.2f} \\"
+            )
+            tag = f"{lcfg[2:]}{int(round(alpha * 100))}"
+            macros += [
+                macro(f"cascAcc{tag}", pct(casc.mean()) + r"\%"),
+                macro(f"cascKeep{tag}", f"{keep.mean():.2f}"),
+                macro(f"cascS{tag}", pct(s.correct[t].mean()) + r"\%"),
+                macro(f"cascL{tag}", pct(l_.correct[t].mean()) + r"\%"),
+                macro(f"cascSkept{tag}", pct(s.correct[t][keep].mean()) + r"\%"),
+                macro(f"cascNtest{tag}", len(t)),
+            ]
+    return "\n".join(out), macros
+
+
+def figures(cfgs: dict, budget_rows: list[dict]) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update({"font.family": "serif", "font.size": 9})
+    FIG.mkdir(parents=True, exist_ok=True)
+    if {"S_bf16", "S_4bit"} <= cfgs.keys():
+        fig, ax = plt.subplots(figsize=(3.4, 2.4), dpi=300)
+        for s, style in zip(align(cfgs["S_bf16"], cfgs["S_4bit"]), ("-", "--"), strict=True):
+            order = np.argsort(-s.msp)
+            err = np.cumsum(~s.correct[order]) / np.arange(1, len(s) + 1)
+            cov = np.arange(1, len(s) + 1) / len(s)
+            ax.plot(cov[19:], err[19:], style, color="black", linewidth=1.2, label=LABEL[s.config_id])
+        ax.axhline(0.25, color="grey", linewidth=0.7, linestyle=":")
+        ax.set_xlabel("Acceptance rate (share kept by the 3B model)")
+        ax.set_ylabel("Selective risk")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 0.45)
+        ax.legend(frameon=False)
+        fig.tight_layout()
+        fig.savefig(FIG / "riskcov_precision.png")
+        plt.close(fig)
+    if budget_rows:
+        fig, ax = plt.subplots(figsize=(3.4, 2.4), dpi=300)
+        for variant, style, name in (("target_only", "-o", "Target only"), ("pooled", "--s", "Pooled with source")):
+            rr = [r for r in budget_rows if r["variant"] == variant]
+            ax.plot(
+                [r["k"] for r in rr],
+                [r["gvr"] for r in rr],
+                style,
+                color="black",
+                markersize=3,
+                linewidth=1,
+                label=f"{name}: GVR",
+            )
+        rr = [r for r in budget_rows if r["variant"] == "target_only"]
+        ax.plot(
+            [r["k"] for r in rr],
+            [r["mean_acceptance"] for r in rr],
+            ":^",
+            color="grey",
+            markersize=3,
+            linewidth=1,
+            label="Target only: acceptance",
+        )
+        ax.axhline(DELTA, color="grey", linewidth=0.7)
+        ax.set_xlabel("In-domain labels $k$")
+        ax.set_ylabel("Rate")
+        ax.set_ylim(0, 0.75)
+        ax.legend(frameon=False, fontsize=7, loc="upper right", ncol=1)
+        fig.tight_layout()
+        fig.savefig(FIG / "budget.png")
+        plt.close(fig)
+
+
+def main() -> int:
+    GEN.mkdir(parents=True, exist_ok=True)
+    cfgs = available()
+    print("configurations with complete logs:", ", ".join(cfgs) or "none")
+    macros = [macro("paperDelta", f"{DELTA:.2f}"), macro("paperNcal", N_CAL), macro("paperDraws", DRAWS)]
+    sig, m = signals_table(cfgs)
+    macros += m
+    prec, m, _ = precision_table(cfgs)
+    macros += m
+    shift, m = shift_table(cfgs["S_4bit"])
+    macros += m
+    bud, m, brows = budget(cfgs["S_4bit"])
+    macros += m
+    casc, m = cascade_table(cfgs)
+    macros += m
+    for name, body in (
+        ("tab_signals", sig),
+        ("tab_precision", prec),
+        ("tab_shift", shift),
+        ("tab_budget", bud),
+        ("tab_cascade", casc),
+    ):
+        (GEN / f"{name}.tex").write_text(body + "\n", encoding="utf-8")
+    (GEN / "numbers.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")
+    figures(cfgs, brows)
+    print("wrote", GEN.relative_to(ROOT), "and", FIG.relative_to(ROOT))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,5 +1,7 @@
 # Does the Guarantee Survive Deployment? Calibrated Model Escalation Under Quantization and Domain Shift for On-Premise LLMs
 
+> **Superseded for writing by `paper/ieee/main.tex`** (IEEE format, with measured results generated from the logs). This file keeps the full methodology and the hypotheses as first written.
+
 *Working title. Draft v0, halfway-review version: framing and methodology complete, results pending. `[TBD]` marks anything that depends on data we have not collected. Citations are keyed to `related-work-notes.md`; bibliographic details to be verified before submission.*
 
 **Authors:** Kiran Patil, Udita B, Laxmi B (KLE Technological University, Hubballi). Mentor: [TBD]

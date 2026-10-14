@@ -28,7 +28,8 @@ Working title: *Does the Guarantee Survive Deployment? Calibrated Model Escalati
 
 Core claim to test: calibrated cascade-deferral guarantees (UCCI, Conformal Cascade) are established on full-precision models with exchangeable calibration/test data. On-prem deployments violate both (quantization, domain shift). We measure the violation, and how many in-domain labels restore it. **We do not propose a new calibration algorithm.** Contributions are empirical and protocol-level.
 
-- Draft (framing + methodology): `paper/draft.md`
+- **IEEE paper:** `paper/ieee/main.tex` (built with the `ieee-paper-generator` skill's structure; team as authors, red placeholders for emails, guide and the AI-use statement). Every number comes from `paper/ieee/make_paper_data.py` reading `runs/main`. Results so far: precision transfer, subject shift, label budget, and the end-to-end cascade with the 8B tier. Pending: process-industry set, controlled latency, packet capture.
+- Earlier working draft (framing + full methodology): `paper/draft.md`
 - Per-paper evidence for the novelty claim: `paper/related-work-notes.md`. Entries marked **[re-read]** need a human to confirm them against the PDF before they go into a submitted draft.
 - Target venues (dates from search results, confirm on the CFPs): EACL 2027 Student Research Workshop (mentorship Nov 6 2026, paper Dec 15 2026, first author must be a student); NAACL 2027 SRW (mentorship Nov 16 2026, paper Jan 11 2027) as fallback.
 
@@ -101,29 +102,31 @@ evaluation/      harness.py (drives the API: accuracy, escalation, p50/p95)
 study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze,
                  verify_model, bench, check_engine, synthetic, demo, replay/ (rules, metrics, experiment)
 tests/           230 tests, no model or network needed
-paper/  docs/    draft, related-work notes, collection spec
+paper/           ieee/ (IEEE paper + make_paper_data.py), draft.md, related-work notes;  docs/  collection spec, team update
 runs/            collection logs and manifests (committed: the evidence behind every table)
 policies/        calibrated policy files the service loads (s4bit_r2_alpha025.json for the demo)
 docs/uml/        nine PlantUML diagram sources; docs/review2_demo_script.md, docs/review2_qa.md
-report/          LaTeX report (main.pdf), figures, generated tables;  slides/  Beamer slides (main.pdf)
+report/          LaTeX report (main.pdf), figures, generated tables
+slides/          SovereignRoute_Review2.pptx (+ .pdf; build_pptx.js, make_charts.py, package.json), Beamer main.pdf
 scripts/         setup_tools, models, archive, build_report, gen_report_tables
 ```
 Not built: Docker packaging (Docker CLI is installed but no daemon runs here), the trained difficulty classifier (future work), RouterBench baselines (a credibility exercise only). Two bugs from the earlier scaffold stay fixed and tested: the percentile interpolation (`evaluation/harness.py`) and answer parsing.
 
 ## Status (14 Oct, the day before Review 2)
 
-- **Review 2 deliverables, all built:** `report/main.pdf` (LaTeX, 41 pages: requirements, decision matrices, architecture, 7 patterns, API, 8 algorithms with pseudocode, implementation, testing, results, plan, rubric map), `slides/main.pdf` (16 slides), nine UML diagrams in `docs/uml/` rendered to `report/figures/`, `docs/review2_demo_script.md`, `docs/review2_qa.md`. Rebuild with `uv run python scripts/build_report.py`; every number in the report comes from `scripts/gen_report_tables.py`.
+- **Review 2 deliverables, all built:** `report/main.pdf` (LaTeX, 42 pages: requirements, decision matrices, architecture, 7 patterns, API, 8 algorithms with pseudocode, implementation, testing, results, plan, rubric map), `slides/SovereignRoute_Review2.pptx` (16 slides, PowerPoint, the deck to present; PDF copy beside it), `slides/main.pdf` (Beamer, 17 slides), nine UML diagrams in `docs/uml/` rendered to `report/figures/`, `docs/review2_demo_script.md`, `docs/review2_qa.md`. Rebuild with `uv run python scripts/build_report.py`; every number in the report comes from `scripts/gen_report_tables.py`.
 - **Built and tested:** study pipeline, service layer, monitor, harness. 230 tests, 80% line coverage overall (95-100% on the service); `ruff` clean. Fault injection: 22 deliberate bugs, all detected.
-- **Real-model results:** the 3B 4-bit model scores 57.4% on 2,631 real MMLU questions (5-shot), mean confidence 0.692 (over-confident by 0.118), AUROC 0.770. On real data with no shift the certified rule broke its target in 0 of 300 trials, plug-in in 28%, isotonic in 54%. `runs/main/S_4bit.jsonl` has 2,631 of 3,000 questions; `runs/pilot` has 500.
+- **Real-model results:** the 3B 4-bit model scores 58.1% on 3,000 real MMLU questions (5-shot), mean confidence 0.702 (over-confident by 0.122), AUROC 0.769. On real data with no shift the certified rule broke its target in 0 of 300 trials, plug-in in 27%, isotonic in 43%. `runs/main/S_4bit.jsonl` is complete at 3,000 questions; `runs/pilot` has 500. The other three configurations are collected with `runs/main` as well (see below).
 - **Live system on real models works end to end** (3B and 8B 4-bit, calibrated policy, 30 held-out questions, 25 right, 8 escalated, monitor clean). It exposed a bug the mock could not: MLX binds GPU streams to the creating thread. Fixed with one dedicated thread per model (`EngineBackend.create`); tested.
 - Its latency (mean 9 s) is **not a benchmark**: cold few-shot prefixes, background priority, a hot fanless Mac, a video playing. Do not quote it.
-- **Not yet measured on real data:** the effect of changing precision (needs BF16 and 8-bit 8B logs) or subject; the process-industry question set does not exist yet.
+- **Same problem statement:** report Section 1.3 (table mapping each word of the SIH26117 title to what was built), deck slide 2, Beamer slide 2, first Q&A answer. Never describe the scope as a changed problem statement: that cost marks before.
+- **First research results (paper, MMLU only, alpha 0.30, delta 0.10):** BF16-calibrated, 4-bit-deployed LTT violation 0.77 vs 0.04 matched; subject shift to STEM 0.53 vs 0.01; target-only recalibration becomes useful from about 150-200 labels, pooling with source does not restore the guarantee. Process-industry set still not built.
 
 ## Open items
 
 - **Placeholders to fill before the review** (shown in red in the report and slides): guide's name, Udita's and Laxmi's USNs, the IDE the team used, and the statement on AI assistance (check the department's wording). Each of you must be able to explain your own modules (see `docs/review2_qa.md`).
 - **Heat:** the MacBook Air has no fan. Keep it on a hard surface, raised at the back, in a cool room, on AC power. Long jobs run with `--duty 0.6`, and anyone can pause one instantly with `touch runs/PAUSE` (delete the file to resume). Never run two model jobs at once. A model job and a video together stutter the video. For the demo: plug in, close other apps, start the real service before the review.
-- **Lean compute plan after Review 2** (about 2 hours gentle, on AC): finish `S_4bit` (about 370 items), `S_bf16` at `--n 2000`, `L_4bit` at `--n 1000`, then `L_8bit`; this gives the precision-transfer result.
+- **Collection (14 Oct, on AC):** `runs/main` holds S_4bit 3,000, S_bf16 2,000, L_4bit 1,000 (complete) and L_8bit 64 of 1,000. L_8bit was stopped on purpose: the collector holds about 11 GB, and with Chrome and other apps open the Mac thrashed to swap (about 2 questions/min, laggy). Resume it with Chrome and other heavy apps closed, on AC (about 25 minutes at the normal rate): `caffeinate -dims uv run python -m study.collect --engine mlx --config-id L_8bit --repo mlx-community/Meta-Llama-3.1-8B-Instruct-8bit --mmlu-dir data/mmlu/all --n 1000 --run-id main --out-dir runs --duty 0.9`, then rerun `paper/ieee/make_paper_data.py` and rebuild. `runs/main/analysis/*.json` are the `study.analyze` outputs at the paper settings.
 - **Report tools** are in `tools/` (pinned, checksum-verified): tectonic 0.17.0, PlantUML 1.2026.8, Temurin 21 Java. Restore with `uv run python scripts/setup_tools.py` (`--check` proves they work). To look at a PDF page without extra downloads, render it with the macOS PDFKit.
 - **Model pinning:** `models.lock.json` holds the revision of all four models, verified against the hub (`scripts/models.py lock | fetch | verify`).
 - **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Empty and **public**. Do not push until Udita makes it private. Local repo has the commits ready; `origin` is set. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.

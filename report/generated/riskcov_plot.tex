@@ -1,7 +1,7 @@
 \begin{tikzpicture}
 \begin{axis}[width=0.78\linewidth,height=6.2cm,xlabel={Share of questions the small model answers itself},ylabel={Error rate among those answers},xmin=0,xmax=1,ymin=0,ymax=0.5,grid=both,grid style={gray!25},every axis plot/.append style={thick}]
-\addplot[blue,mark=*,mark size=1.4pt] coordinates {(0.050,0.0152) (0.100,0.0227) (0.150,0.0329) (0.200,0.0474) (0.250,0.0805) (0.300,0.1101) (0.350,0.1422) (0.400,0.1709) (0.450,0.1993) (0.500,0.2249) (0.550,0.2550) (0.600,0.2780) (0.650,0.3023) (0.700,0.3170) (0.750,0.3396) (0.800,0.3601) (0.850,0.3797) (0.900,0.3944) (0.950,0.4118) (1.000,0.4261)};
-\addplot[red,dashed,domain=0:1] {0.4261};
-\node[font=\footnotesize,red,anchor=south west] at (axis cs:0.02,0.436) {no deferral};
+\addplot[blue,mark=*,mark size=1.4pt] coordinates {(0.050,0.0200) (0.100,0.0233) (0.150,0.0356) (0.200,0.0500) (0.250,0.0853) (0.300,0.1144) (0.350,0.1371) (0.400,0.1667) (0.450,0.1948) (0.500,0.2160) (0.550,0.2461) (0.600,0.2722) (0.650,0.2954) (0.700,0.3119) (0.750,0.3316) (0.800,0.3508) (0.850,0.3733) (0.900,0.3881) (0.950,0.4039) (1.000,0.4193)};
+\addplot[red,dashed,domain=0:1] {0.4193};
+\node[font=\footnotesize,red,anchor=south west] at (axis cs:0.02,0.429) {no deferral};
 \end{axis}
 \end{tikzpicture}

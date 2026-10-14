@@ -6,9 +6,12 @@ modules, and read the whole sheet once. Suggested owner in brackets, change it a
 
 ## Problem and scope
 
+**Did you change the problem statement?** [Kiran, everyone must know this one]
+No. It is still SIH26117, *Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs*. Review 1 said the full breadth was too much for the time and advised narrowing it. We kept the statement and went deep into its core. Walk through the title word by word (deck slide 2, report Table "Each part of the SIH26117 title"): Sovereign = offline loading, loopback-only service and the egress monitor; On-Premise = everything on one machine; Agentic = the LangGraph workflow; AI Workbench = the API plus collect, calibrate, evaluate, monitor and verify tools; Open-Weight LLMs = Llama 3.2 3B and 3.1 8B. Only Multimodal is deferred, and the routing core accepts any model, so a multimodal one plugs in later. Narrowing the scope on the reviewer's advice is not changing the statement. Avoid the phrases "new problem statement" or "we changed the topic".
+
 **Why only multiple-choice questions?** [Kiran]
 The calibrated path needs a known correct answer to measure error, and a four-way choice gives exact answer probabilities from a single forward pass. Free-form answers have no
-single "right" string, so they need a judging step, which is future work. The scope was narrowed after the first review said the original statement was too broad.
+single "right" string, so they need a judging step, which is future work. This is part of going deep on the same statement, as Review 1 advised.
 
 **Why no RAG, multimodal input, multiple tools or vector database?** [Laxmi]
 They were excluded deliberately to fit about six weeks, and are named future work. The one addition beyond the narrow scope is the LangGraph workflow, agreed explicitly because it adds control flow, not capability.
@@ -58,7 +61,7 @@ It estimates the error probability but gives no bound. We measured it: on real d
 About ln(1/δ) / KL(r‖α) accepted answers; roughly 90 when the true risk is 0.20, α = 0.30, δ = 0.10. In practice hundreds of labelled questions, which is why the domain question set matters.
 
 **Why the highest answer probability as the confidence signal?** [Kiran]
-On 2,631 real questions the three single-pass signals rank right above wrong almost identically (area under ROC 0.770, 0.764, 0.772), so we took the simplest. The others remain selectable. Agreement over sampled answers needs about sixteen passes per question.
+On 3,000 real questions the three single-pass signals rank right above wrong almost identically (area under ROC 0.769, 0.764, 0.770), so we took the simplest. The others remain selectable. Agreement over sampled answers needs about sixteen passes per question.
 
 ## Implementation and testing
 
