@@ -51,7 +51,7 @@ const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "SovereignRoute: Review 2";
-pres.author = "Kiran Patil, Udita B, Laxmi B, Pramod";
+pres.author = "Kiran Patil, Udita Banchhode, Laxmi Bankadamani, Pramod";
 // Scheme colors when the theme can be written into the file (the pptx skill's apply_theme.js); plain hex otherwise,
 // so the deck looks the same when rebuilt anywhere with only `npm ci`.
 const C = THEME_JS ? pres.SchemeColor : { text1: H.dk1, text2: H.dk2, accent1: H.accent1, accent2: H.accent2 };
@@ -99,19 +99,22 @@ function chip(s, x, y, text, fill) {
   s.addText(text, { x, y, w: 1.35, h: 0.36, fontSize: 12, bold: true, color: H.lt1, align: "center", valign: "middle", margin: 0, isTextBox: true });
 }
 
-// ================================================================ 1. title
+// ================================================================ 1. title (the department's standard first page)
 pres.addSection({ title: "Opening" });
-let s = pres.addSlide({ masterName: "DARK", sectionTitle: "Opening" });
-s.addText("SovereignRoute", { placeholder: "title" });
-s.addText([
-  { text: "Calibrated model escalation for on-premise language-model serving", options: { breakLine: true } },
-  { text: " ", options: { breakLine: true } },
-  { text: "Problem statement SIH26117 (MRPL): Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs", options: { fontSize: 16, color: H.lt1, breakLine: true } },
-  { text: "Kiran Patil (01FE24BCI407) · Udita B (01FE23BCS095) · Laxmi B (01FE23BCS146) · Pramod (01FE21BCS056)", options: { fontSize: 16, color: H.lt1, breakLine: true } },
-  { text: "Guide: Ms. Nirmala Patil", options: { fontSize: 16, color: H.lt1, breakLine: true } },
-  { text: "KLE Technological University, Hubballi · Senior Design Project Review 2 · 15 October 2026", options: { fontSize: 14, color: H.accent5 } },
-], { placeholder: "body" });
-s.addNotes("Open by naming the problem statement number and title. Everything in this deck is a deeper treatment of that same statement.");
+let s = pres.addSlide({ sectionTitle: "Opening" });
+s.background = { color: "FFFFFF" };
+s.addImage(fit(path.join(ROOT, "slides", "figures", "kle_tech_logo.png"), 4.3, 0.3, 4.73, 1.1));
+s.addText("7th Semester Senior Design Project", { x: 0.6, y: 1.5, w: 12.13, h: 0.45, fontFace: "Calibri", fontSize: 20, bold: true, color: "64748B", align: "center", margin: 0, isTextBox: true });
+s.addText("Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs",
+  { x: 0.9, y: 2.0, w: 11.53, h: 1.7, fontFace: "Cambria", fontSize: 38, bold: true, color: "111827", align: "center", valign: "middle", margin: 0, isTextBox: true });
+s.addText([{ text: "Project Guide: ", options: { color: "475569" } }, { text: "Nirmala Patil", options: { bold: true, color: "111827" } }],
+  { x: 0.6, y: 3.8, w: 12.13, h: 0.5, fontFace: "Calibri", fontSize: 22, align: "center", margin: 0, isTextBox: true });
+const team = [["Laxmi Bankadamani", "01FE23BCS146"], ["Udita Banchhode", "01FE23BCS095"], ["Kiran Patil", "01FE24BCI407"], ["Pramod", "01FE21BCS056"]];
+const cell = (t, bold) => ({ text: t, options: { bold: !!bold, align: "center", valign: "middle" } });
+s.addTable([[cell("Name", true), cell("USN", true)], ...team.map(([n, u]) => [cell(n), cell(u)])],
+  { x: 1.2, y: 4.55, w: 10.93, colW: [5.6, 5.33], rowH: 0.46, fontFace: "Calibri", fontSize: 18, color: "1F2937",
+    border: { type: "solid", pt: 1, color: "000000" }, fill: { color: "FFFFFF" } });
+s.addNotes("Problem statement SIH26117 (MRPL). The title on this slide is the problem statement itself: everything in this deck is a deeper treatment of that same statement. Review 2, 15 October 2026.");
 
 // ================================================================ 2. same problem statement
 pres.addSection({ title: "Same problem statement" });

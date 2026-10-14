@@ -7,7 +7,7 @@ reflects the project folder as of commit `7659683`.
 
 ## 1. Where we started
 
-**Who:** Kiran Patil (01FE24BCI407), Udita B, Laxmi B. 7th semester BE CSAIE, KLE Technological University, Hubballi.
+**Who:** Kiran Patil (01FE24BCI407), Udita Banchhode, Laxmi Bankadamani. 7th semester BE CSAIE, KLE Technological University, Hubballi.
 The project counts as the **Senior Design Project (SDP)**, and the team also **owes the mentor a research paper** (the mentor
 let us take this problem statement on that condition).
 
