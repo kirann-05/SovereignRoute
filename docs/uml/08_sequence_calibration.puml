@@ -1,0 +1,28 @@
+@startuml
+!include _style.puml
+
+actor Operator
+participant "Collector\n(study.collect)" as Collect
+participant "Engine\n(MlxMcEngine)" as Engine
+database "Logs\nruns/*.jsonl" as Logs
+participant "Calibrator\n(orchestration.calibrate)" as Cal
+database "policy.json\n(PolicyRepository)" as File
+participant "FastAPI app" as API
+
+Operator -> Collect : run one model over MMLU questions
+loop every question not yet logged
+  Collect -> Engine : letter_logprobs(question)
+  Engine --> Collect : log-probabilities of A, B, C, D
+  Collect -> Logs : append one record, flushed at once
+end
+
+Operator -> Cal : calibrate: config S_4bit, rule R2-ltt, alpha 0.25
+Cal -> Logs : read records, derive correctness and confidence
+Cal -> Cal : calibrate(scored, rule, signal, alpha, delta)
+Cal -> File : save the policy (threshold and provenance), atomically
+
+Operator -> API : start the service with SR_POLICY_PATH
+API -> File : load()
+File --> API : DeferralPolicy
+note right of API : the service acts on exactly the numbers\nthe study measured
+@enduml

@@ -1,0 +1,98 @@
+\section{Design patterns and user experience}\label{sec:patterns}
+
+Seven patterns are applied. Table~\ref{tab:patterns} gives the problem each one solves and where it lives; the subsections show the structure in UML.
+
+\begin{table}[ht]
+\centering\small
+\caption{Design patterns applied.}
+\label{tab:patterns}
+\begin{tabular}{L{2.3cm}L{4.0cm}L{4.0cm}L{2.8cm}}
+\toprule
+Pattern \cite{gamma1994} & Problem solved & Participants & Figure \\
+\midrule
+Strategy & Several ways to set a threshold, to run a model and to supply few-shot examples, interchangeable at run time. & \code{Rule}, \code{McEngine}, \code{ShotProvider} & \ref{fig:classpolicy}, \ref{fig:classbackend} \\
+Adapter & The service needs one interface for a model, but the study's engines have another. & \code{EngineBackend} adapts \code{McEngine} to \code{ModelBackend} & \ref{fig:classbackend} \\
+Factory & Choosing mock or real models from configuration, and building a real model on its own thread. & \code{create_backends}, \code{EngineBackend.create} & \ref{fig:classbackend} \\
+Facade & Clients should see four endpoints, not the cascade, the workflow, the policy and the backends. & \code{create_app} & \ref{fig:classservice} \\
+Repository \cite{fowler2002} & Callers should not know the policy's file format. & \code{PolicyRepository} & \ref{fig:classpolicy} \\
+Dependency injection & Tests must run without models; the collector must work with any engine. & \code{create_app}, \code{collect} & \ref{fig:classservice} \\
+State machine & The decision should be a visible, testable sequence of steps. & \code{GraphAgent} (LangGraph) & \ref{fig:state} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Strategy}
+The threshold is set by one of five rules behind one method, \code{fit(score, correct, alpha, delta)}
+(Figure~\ref{fig:classpolicy}). The calibration function picks a rule by name; the policy it produces does not depend on which rule made it. Adding a rule means writing a class and adding one line to a table: the
+Bonferroni variant was added that way without touching a caller. The same pattern lets a model be real or mock (\code{McEngine}) and
+the few-shot examples come from the dataset or be absent (\code{ShotProvider}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\linewidth]{04_class_policy.png}
+\caption{Policy and rules (UML class diagram). Strategy: \code{Rule} and its five implementations. Repository: \code{PolicyRepository}.}
+\label{fig:classpolicy}
+\end{figure}
+
+\subsection{Adapter, Factory and dependency injection}
+The study's engines expose \code{start_subject} and \code{letter_logprobs}; the service wants \code{score}, a value-object result, and
+refusal of unknown subjects. \code{EngineBackend} adapts one to the other and owns the thread discipline
+(Figure~\ref{fig:classbackend}). \code{create_backends} reads the settings and builds the pair of models; real engines are built through
+\code{EngineBackend.create}, which runs the factory on the model's own thread. The application and the collector receive their models as arguments, so a test passes
+a mock and production passes MLX with no change to the code under test.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{03_class_backend.png}
+\caption{Model backends (UML class diagram): Adapter, Strategy and Factory.}
+\label{fig:classbackend}
+\end{figure}
+
+\subsection{Facade}
+\code{create_app} hides the cascade, the workflow, the policy and both backends behind four endpoints (Figure~\ref{fig:classservice}). A client needs no knowledge of tiers, signals or thresholds;
+the response nevertheless reports them, so the caller can see why an answer came from the small or the large model.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{05_class_service.png}
+\caption{Service layer (UML class diagram). \code{create_app} is the facade; the response types are declared schemas.}
+\label{fig:classservice}
+\end{figure}
+
+\subsection{State machine}
+The workflow is five steps with one branch (Figure~\ref{fig:state}). It is built with LangGraph, which adds control flow and a trace of the
+steps taken and no new capability. Its decisions must equal the plain cascade's; a test runs both on 80 questions
+at five thresholds and compares answer, tier, escalation and confidence, and also checks the exact sequence of steps on each path and that the large
+model is called exactly when the workflow escalates.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\linewidth]{07_state_workflow.png}
+\caption{The workflow as a state machine (UML state diagram).}
+\label{fig:state}
+\end{figure}
+
+\subsection{Thread confinement}
+Each model lives on one dedicated worker thread, created with the model, that runs every call into it. This is a form of the
+active-object pattern: callers submit work and wait for the result, and the object's state is never touched from two threads. It
+replaced a lock after the live run showed that serialising access was not enough, because the GPU streams belong to the creating thread
+(Section~\ref{sec:arch}).
+
+\subsection{Dynamic view}
+Figure~\ref{fig:seqanswer} shows one request through the structure above, on the escalation path.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{06_sequence_answer.png}
+\caption{Answering one question (UML sequence diagram). The alternative frame shows the accept and defer paths.}
+\label{fig:seqanswer}
+\end{figure}
+
+\subsection{User experience of the interface}
+The users are developers and operators, so the experience is the interface and the command line.
+\begin{itemize}
+\item \textbf{Self-documenting.} The running service serves interactive documentation at \code{/docs} and the machine-readable contract at \code{/openapi.json}, both generated from the same declared models the code uses, so they cannot drift.
+\item \textbf{Honest responses.} The reply carries the confidence, the threshold, both tiers' answers and the policy's provenance, so a caller can see how trustworthy the answer is.
+\item \textbf{Plain errors.} A refusal names what was wrong (for example the unknown subject) and uses the standard status code.
+\item \textbf{Predictable commands.} Every tool takes \texttt{-{}-help}; destructive actions are never taken silently; long runs can be paused with a file and report progress and time remaining.
+\end{itemize}

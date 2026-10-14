@@ -1,0 +1,35 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+
+actor Client
+
+node "MacBook Air (Apple M5, 16 GB)" as Mac {
+  node "Python 3.12 process (uvicorn)" as Proc {
+    artifact "FastAPI app" as App
+    artifact "Cascade and GraphAgent" as Core
+    node "engine thread: small model" as T1
+    node "engine thread: large model" as T2
+  }
+  node "Apple GPU (Metal, through MLX)" as GPU
+  database "Hugging Face cache\n(model weights, read only)" as HF
+  database "runs/ and policy.json" as Data
+  node "Sovereignty monitor\n(lsof polling)" as Mon
+}
+
+cloud "Hugging Face Hub\n(setup only)" as Hub
+cloud "GitHub\n(source code only)" as GH
+
+Client --> App : HTTP over loopback
+App --> Core
+Core --> T1
+Core --> T2
+T1 --> GPU
+T2 --> GPU
+T1 --> HF
+T2 --> HF
+Core --> Data
+Mon ..> Proc : watches for connections\nto anything but this machine
+Hub ..> HF : one-time download,\nSHA-256 verified
+Mac ..> GH : git push (code only, no weights)
+@enduml

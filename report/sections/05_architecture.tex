@@ -1,0 +1,115 @@
+\section{Architecture}\label{sec:arch}
+
+\subsection{Overview}
+The system has two paths that share code but run at different times (Figure~\ref{fig:arch}).
+
+\begin{itemize}
+\item The \textbf{serving path} runs whenever a client asks a question: the interface validates the request, the cascade or the workflow
+      asks the small model, the policy decides, and the large model is consulted only if it defers.
+\item The \textbf{study path} runs offline: a collector runs a model over many questions and logs what it returned, an analysis
+      step turns the logs into confidence and correctness, and a calibration step turns those into the policy file that the
+      serving path loads when it starts. This is how the numbers the service acts on come from measurement.
+\end{itemize}
+
+The code is layered, and dependencies point downward only: the interface layer uses the application layer, which uses
+the infrastructure layer. The study package does not import the service at all, so the study can be rerun and
+tested without a server.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\linewidth]{02_architecture.png}
+\caption{Architecture (UML component diagram). Solid arrows are calls; dashed arrows are start-up loading, checks or observation.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Modules}
+Table~\ref{tab:modules} lists the designed modules, their size, their tests and their status. Two modules are planned and not built.
+
+\input{generated/modules}
+
+\begin{description}[leftmargin=0.6cm,style=nextline]
+\item[M1 API facade.] A FastAPI application with four endpoints; it validates requests, hands them to the cascade or the workflow, and
+      turns refusals into the right status codes.
+\item[M2 Cascade router.] The routing decision in one place: ask the small model, compare its confidence with the policy, ask the large model if the policy defers.
+\item[M3 Deferral policy and calibration.] The policy object, its JSON repository, the calibration function, and the family of
+      rules that set the threshold (Section~\ref{sec:detail}).
+\item[M4 Model backends.] The interface the service uses for a model, an adapter from the study's engines to it, a mock engine
+      and the MLX engine for real models.
+\item[M5 Agent workflow.] The same decision expressed as a LangGraph state machine that records which steps ran.
+\item[M6 Study pipeline.] Collector, record format, prompt template, dataset loader, signal computation, analysis tables and the
+      model integrity check.
+\item[M7 Sovereignty monitor.] Watches the service's processes for connections to anything but this machine.
+\item[M8 Evaluation harness.] Drives the running service with held-out questions and reports accuracy, escalation and latency.
+\item[M9 Packaging (planned).] A container for the service layer. Docker cannot use the Apple GPU, so the container runs the mock
+      or calls a model server on the host.
+\item[M10 Trained difficulty predictor (planned).] A learned estimate of whether the small model is right, as a further confidence signal.
+\end{description}
+
+\subsection{Deployment}
+Everything runs on one machine (Figure~\ref{fig:deploy}). The service listens on the loopback interface by default, and the monitor warns if any listener is reachable from the network. The model
+weights sit in the Hugging Face cache, are read-only at run time, and were downloaded once and checked against published
+SHA-256 values. The hub and GitHub are reached only at set-up time and to publish source code; no weights are pushed.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{09_deployment.png}
+\caption{Deployment (UML deployment diagram). The service and its models run on one laptop; the only outside links are set-up and code publication.}
+\label{fig:deploy}
+\end{figure}
+
+Behaviour is configured by environment variables, so the same code runs in a test, on a laptop and in a container (Table~\ref{tab:config}).
+
+\begin{table}[H]
+\centering\small
+\caption{Service configuration.}
+\label{tab:config}
+\begin{tabular}{L{4.8cm}L{9.0cm}}
+\toprule
+Variable & Meaning \\
+\midrule
+\code{SR_BACKEND} & \code{mock} (no model, runs anywhere; default) or \code{mlx} (real models on Apple Silicon). \\
+\code{SR_SMALL_REPO}, \code{SR_LARGE_REPO} & Hugging Face repositories of the two models, already in the local cache. \\
+\code{SR_POLICY_PATH} & The policy file written by the calibration step; without it the built-in uncalibrated default is used and says so. \\
+\code{SR_MMLU_DIR} & Folder holding the few-shot examples the prompt needs (required for \code{mlx}). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Concurrency design}
+A web server answers each request on whichever worker thread is free, but a model holds mutable state (the cached few-shot
+prefix) and, with MLX, its GPU streams belong to the thread that created it. The first live run with real models failed
+on every request with the error ``There is no Stream(gpu, 1) in current thread'', although all mock tests passed. The
+design now gives each model one dedicated thread that creates it and runs every call into it; requests from any thread
+queue to it (Section~\ref{sec:patterns}, thread confinement). A test builds an engine, calls it from four request threads and asserts that creation
+and every use happen on the same single thread other than the caller's; reintroducing the original bug makes it fail.
+
+\subsection{Error handling}
+Table~\ref{tab:errors} shows how each failure is handled. The rule is to fail early and safely: refuse before spending model
+time, and when a guarantee cannot be given, escalate.
+
+\begin{table}[H]
+\centering\small
+\caption{Failure handling.}
+\label{tab:errors}
+\begin{tabular}{L{5.2cm}L{7.6cm}}
+\toprule
+Situation & Behaviour \\
+\midrule
+Malformed request (wrong number of choices, blank or oversize text, unknown field) & Refused with status 422 before any model work. \\
+Subject with no few-shot examples & Refused with status 400 naming the subject. \\
+Policy file configured but missing & The service does not start. \\
+No policy configured & A fixed threshold of 0.9 is used, reported as \code{calibrated: false}. \\
+Target error rate unreachable at calibration & The policy has no threshold, so every query is escalated. \\
+Collection interrupted & Resumes; a half-written last line is dropped; a corrupt line anywhere else is an error naming file and line. \\
+Downloaded model damaged & The integrity check reports the file and the mismatch. \\
+Model fails inside a request & Currently surfaces as status 500; a structured 503 with guidance is planned for the final version. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limits and trade-offs}
+The two 4-bit models together occupy about 6.3\,GB of the 12.7\,GB the GPU may use, so both stay resident; the 8-bit large
+model alone takes 8.5\,GB, so it cannot be resident together with the small one comfortably. Requests are served one at a
+time per model. The calibrated prompt carries five worked examples per subject, and changing subject costs a fresh
+computation of that prefix (about 0.6\,s for the small model on an 850-token prompt); a stream of questions on one subject avoids it. These
+limits suit the target of one user on one machine and are stated as assumption A4.

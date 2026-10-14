@@ -1,0 +1,74 @@
+\section{Tools, plan and conclusion}\label{sec:plan}
+
+\subsection{Tools used}
+Table~\ref{tab:tools} lists the tool used for each purpose and where the evidence is.
+
+\begin{table}[H]
+\centering\small
+\caption{Design, implementation and testing tools.}
+\label{tab:tools}
+\begin{tabular}{L{3.5cm}L{4.3cm}L{5.2cm}}
+\toprule
+Purpose & Tool & Evidence \\
+\midrule
+UML modelling & PlantUML 1.2026.8 (diagrams written as text) & Nine diagrams; sources in \code{docs/uml} \\
+Report writing & LaTeX through tectonic 0.17.0 & This document; sources in \code{report/} \\
+Presentation & LaTeX (beamer) & Sources in \code{slides/} \\
+Module testing & pytest, pytest-cov; fault-injection script & Section~\ref{sec:testing}; \testsPassed{} tests \\
+Coding standards & ruff (lint and format) & Lint-clean; all files formatted \\
+Environment and dependencies & \code{uv} with a lock file & \code{uv.lock}; pinned tool and model versions \\
+Version control & git, GitHub & Commit history; a shared private repository is being set up \\
+Serving and workflow & FastAPI, uvicorn, LangGraph, MLX & Sections~\ref{sec:arch}--\ref{sec:api} \\
+Development environment & \todo{name the editor or IDE the team used} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Plan to the final review}
+About three to four weeks remain after this review. Table~\ref{tab:plan} states each remaining task with a measurable completion criterion.
+
+\begin{table}[H]
+\centering\small
+\caption{Remaining work.}
+\label{tab:plan}
+\begin{tabular}{L{4.6cm}L{6.3cm}L{2.2cm}}
+\toprule
+Task & Done when & Module \\
+\midrule
+Precision-transfer results on real data & Logs of the 3B model in BF16 and the 8B model in 8-bit and 4-bit; the table of violation rates for calibrate-at-A, deploy-at-B & M6 \\
+Domain question set and subject shift & At least 500 verified process-industry questions; shift and label-budget tables on real data & M6 \\
+Controlled latency and sovereignty proof & Cold and sustained latency on AC power; a packet capture with zero outside connections & M7, M8 \\
+Packaging & The service layer builds and runs in a container with the mock backend & M9 \\
+Difficulty predictor & A learned confidence signal compared with the highest answer probability & M10 \\
+Structured model-failure errors & A model failure returns a documented 503 & M1 \\
+Delivery & Repository on a private GitHub project; final report and slides; archive checked with its checksum & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Risks}
+\begin{table}[H]
+\centering\small
+\caption{Risks and mitigations.}
+\label{tab:risks}
+\begin{tabular}{L{4.4cm}L{8.8cm}}
+\toprule
+Risk & Mitigation \\
+\midrule
+A fanless laptop throttles under long runs & Runs use a duty cycle and can be paused with a file; long runs happen on AC power in a cool room; collection is resumable. \\
+The domain question set is late & Fall back to a public out-of-domain benchmark as the shift test; present the process-industry set as a smaller case study. \\
+Changing precision turns out to matter little & That is itself a reportable result; the study design does not assume a large effect. \\
+Dependence on one runtime (MLX) & The engine is behind an interface; the mock and a second engine can replace it. \\
+Team availability & Work is split by module, and the tests are the contract between modules. \\
+Model licence terms & The Llama community licences are noted; weights are not redistributed. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statement on tools and assistance}
+\todo{Confirm the wording required by the department. This project was developed with AI coding assistance (Claude Code), used to write and test code and to draft documents, with the team reviewing, running and deciding. State this as the department's policy requires.}
+
+\subsection{Conclusion}
+SovereignRoute serves a small and a large open-weight model on one laptop and decides when to escalate with a threshold that comes with a stated, checkable error guarantee. This review shows the requirements drawn from the literature, an architecture with
+seven applied design patterns drawn in UML, an API, eight algorithms with pseudocode and six weighted design decisions, and an implementation of \modulesDone{} of \modulesTotal{} modules with \testsPassed{} passing tests, a measured real-data demonstration, and a live run on the real models with a clean sovereignty report. The result that matters most so far is
+the contrast in Table~\ref{tab:realguarantee}: only the certified rule keeps its promise while still answering about half the questions with the small model. What remains is to measure how that promise degrades when the model is quantized or the domain changes, which is the question on-premise sites actually face.

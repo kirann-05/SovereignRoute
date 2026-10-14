@@ -1,0 +1,73 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+
+class "create_app(settings, small, large, policy)" as App <<Facade>> {
+  +GET /health
+  +GET /policy
+  +POST /answer
+  +POST /agent/run
+}
+
+class Cascade {
+  +answer(question) : AnswerResponse
+}
+
+class GraphAgent {
+  +run(question) : AgentResponse
+}
+
+class AgentState <<TypedDict>> {
+  question
+  domain
+  small
+  large
+  accepted
+  trace
+}
+
+class QuestionRequest <<schema>> {
+  +subject : str
+  +question : str
+  +choices : list[str]
+}
+
+class AnswerResponse <<schema>> {
+  +answer : Letter
+  +tier : Tier
+  +escalated : bool
+  +confidence : float
+  +threshold : float
+  +latency_ms : float
+}
+
+class AgentResponse <<schema>> {
+  +domain : str
+  +trace : list[str]
+}
+
+class TierScore <<schema>> {
+  +tier : Tier
+  +model : str
+  +answer : Letter
+  +probabilities : dict
+  +confidence : float
+  +latency_ms : float
+}
+
+class DeferralPolicy
+class ModelBackend
+
+App --> Cascade : creates and injects
+App --> GraphAgent : creates and injects
+App ..> QuestionRequest : validates
+Cascade --> ModelBackend : small, large
+GraphAgent --> ModelBackend : small, large
+Cascade --> DeferralPolicy
+GraphAgent --> DeferralPolicy
+GraphAgent ..> AgentState : passes between steps
+Cascade ..> AnswerResponse : builds
+GraphAgent ..> AgentResponse : builds
+AnswerResponse <|-- AgentResponse
+AnswerResponse o-- TierScore : small, large
+@enduml

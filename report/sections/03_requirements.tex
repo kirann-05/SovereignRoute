@@ -1,0 +1,95 @@
+\section{System requirements}\label{sec:req}
+
+\subsection{Stakeholders and use cases}
+Three kinds of user interact with the system (Figure~\ref{fig:usecases}). The \emph{client application} asks questions and
+may read the policy it is being served under. The \emph{operator} collects evaluation data, calibrates a policy and
+evaluates the running service. The \emph{auditor} checks the policy's provenance and that nothing leaves the machine.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{01_use_cases.png}
+\caption{Use-case diagram (UML). ``Escalate to the large model'' extends ``Ask a question'' only when the policy defers.}
+\label{fig:usecases}
+\end{figure}
+
+\subsection{Functional requirements}
+Table~\ref{tab:fr} lists what the system must do, where the requirement comes from, which module delivers it
+(Section~\ref{sec:arch}) and which tests verify it.
+
+\begingroup\small\begin{longtable}{L{1.1cm}L{5.3cm}L{3.0cm}L{1.4cm}L{3.3cm}}
+\caption{Functional requirements.}\label{tab:fr}\\
+\toprule
+ID & Requirement & Source & Module & Verified by \\
+\midrule
+\endfirsthead
+\toprule
+ID & Requirement & Source & Module & Verified by \\
+\midrule
+\endhead
+FR-1 & Answer a four-option multiple-choice question over HTTP; return the answer, the tier that gave it, its confidence and the time taken. & Client need & M1, M2 & \code{test_api}, \code{test_router} \\
+FR-2 & Answer with the small model first and consult the large one only when the policy defers. & Cascades \cite{dekoninck2024,routerbench2024} & M2, M4 & \code{test_router} (large model asked exactly when the policy defers) \\
+FR-3 & Decide by a policy: a confidence signal and a threshold. The rule that sets the threshold is selectable (fixed, plug-in, isotonic, certified). & \cite{kotte2026ucci,cc2026,racer2026,lt2021} & M3 & \code{test_rules}, \code{test_policy} \\
+FR-4 & Calibrate a policy from labelled logs of the model as deployed, for a target error rate $\alpha$ and miss probability $\delta$; store it with its provenance. & L1, L2 \cite{proskurina2024,cacioli2026} & M3 & \code{test_policy}, \code{test_calibrate_cli} \\
+FR-5 & Report the active policy and whether it is calibrated (\code{GET /policy}, \code{GET /health}). & \cite{routenlp2026}, auditor need & M1 & \code{test_api} \\
+FR-6 & Run with real local models (MLX) or a deterministic mock, chosen by configuration. & Constraint C6 & M4 & \code{test_backend}, live run \\
+FR-7 & Collect labelled evaluation logs from a model at a chosen precision, resumably and offline. & L4 & M6 & \code{test_collect}, \code{test_records} \\
+FR-8 & Measure how far a guarantee degrades under a change of precision or subject, and how many in-domain labels restore it. & L3 \cite{cc2026,kotte2026ucci,dscp2025,zellinger2024} & M6 & \code{test_analyze}, \code{test_ltt_validity} \\
+FR-9 & Run the same decision as a LangGraph workflow that records the steps taken. & Team decision (scoped exception) & M5 & \code{test_router} (same decisions as FR-2) \\
+FR-10 & Detect any connection from the service's processes to anything but this machine. & Sovereignty requirement & M7 & \code{test_egress_monitor} \\
+FR-11 & Evaluate the running service from outside: accuracy, escalation rate, median and 95th-percentile latency. & Operator need & M8 & \code{test_harness} \\
+FR-12 & Verify that a stored model is complete and unmodified (size and SHA-256). & Reproducibility & M6 & \code{test_verify_model} \\
+\bottomrule
+\end{longtable}\endgroup
+
+\subsection{Non-functional requirements}
+Each non-functional requirement has a measurable target and a stated way to check it (Table~\ref{tab:nfr}).
+
+\begingroup\small\begin{longtable}{L{1.3cm}L{2.6cm}L{4.6cm}L{5.3cm}}
+\caption{Non-functional requirements with measurable targets.}\label{tab:nfr}\\
+\toprule
+ID & Quality & Target & How checked \\
+\midrule
+\endfirsthead
+\toprule
+ID & Quality & Target & How checked \\
+\midrule
+\endhead
+NFR-1 & Statistical reliability & On exchangeable data the certified rule violates its target in at most a fraction $\delta$ of calibrations. & Repeated-draw test (\code{test_ltt_validity}); real-data check (Table~\ref{tab:realguarantee}). \\
+NFR-2 & Sovereignty & Zero connections from the service's processes to anything but the local machine while answering. & Monitor report (Section~\ref{sec:results}); offline mode forced in the model loader. \\
+NFR-3 & Performance & The small tier answers a question in under one second when the few-shot prefix is cached. & Benchmark: 0.16\,s per 150-token question for the 3B 4-bit model. \\
+NFR-4 & Operational reliability & No finished record lost to an interruption; an unreachable target makes the service escalate everything, not accept everything. & \code{test_collect}, \code{test_policy}. \\
+NFR-5 & Maintainability & Modules behind interfaces; lint-clean; at least 80\% line coverage overall and 95\% on the service modules. & \code{ruff}; coverage report (Table~\ref{tab:modules}). \\
+NFR-6 & Portability & Runs on Apple Silicon with 16\,GB; mock mode runs anywhere; the whole project archives to a few megabytes. & Archive script; mock-only test suite. \\
+NFR-7 & Reproducibility & Pinned dependencies, tools and model revisions; fixed seeds; the same input gives the same output in mock mode. & \code{uv.lock}, \code{models.lock.json}, \code{test_collect}. \\
+NFR-8 & Security and privacy & Request sizes bounded; no secrets in the repository; the service does not log queries. & \code{test_api} (size limits); repository scan. \\
+NFR-9 & Usability & Self-documenting interface; plain error messages with the right status code; every command-line tool has \texttt{-{}-help}. & \code{/docs}, \code{test_api}. \\
+NFR-10 & Scalability (bounded) & One machine, one resident model per tier, requests served one at a time per model; limits stated. & Design (Section~\ref{sec:arch}). \\
+\bottomrule
+\end{longtable}\endgroup
+
+\subsection{Constraints}
+\begin{enumerate}[label=\textbf{C\arabic*.}]
+\item Hardware is one fanless MacBook Air (Apple M5, 16\,GB of memory shared with the GPU, of which about 12.7\,GB is usable by it).
+\item Only open-weight models; the two chosen are Llama~3.2~3B Instruct (small) and Llama~3.1~8B Instruct (large), used under the Llama community licences.
+\item No outside connection while answering a query.
+\item About six weeks in total, with fixed review dates.
+\item The scope exclusions of Section~\ref{sec:intro}.
+\item No access to a GPU server: the team does not own one, so everything runs on the laptop.
+\item Python 3.12 managed by \code{uv}; the model runtime is MLX, which targets Apple Silicon.
+\end{enumerate}
+
+\subsection{Assumptions}
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+\item The calibrated path handles four-option multiple-choice questions. Free-form answers are future work.
+\item Calibration data come from the model as it will be deployed (same weights, same numeric precision, same prompt) and are exchangeable with the queries it will see, unless the policy is recalibrated.
+\item Correct answers are available for the calibration questions.
+\item Load is low: one user at a time. Concurrent requests are queued, not parallelised.
+\item Model weights are trusted once their SHA-256 matches the publisher's.
+\item The few-shot examples (five per subject from the MMLU development split) are the same at calibration and at serving time.
+\item The machine itself is trusted; the threat considered is accidental or software-initiated data leaving, not a hostile local user.
+\end{enumerate}
+
+\subsection{Traceability}
+Every requirement is delivered by a module, and every module is covered by tests; Table~\ref{tab:modules} gives the module status and
+Table~\ref{tab:fr} the link from requirement to test. Requirements trace in the other direction to the literature
+through the column ``Source'' and the list L1--L5 of Section~\ref{sec:lit}.

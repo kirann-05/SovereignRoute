@@ -1,0 +1,17 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+
+[*] --> classify
+classify : label the question's domain\nfrom its subject
+classify --> answer_small
+answer_small : small model scores the question
+answer_small --> verify
+verify : policy.accepts(confidence)?
+verify --> finalize : accepted
+verify --> escalate : deferred
+escalate : large model scores the question
+escalate --> finalize
+finalize : assemble the response\nwith the trace of steps
+finalize --> [*]
+@enduml

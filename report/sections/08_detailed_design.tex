@@ -1,0 +1,249 @@
+\section{Detailed design}\label{sec:detail}
+
+This section gives the mathematical model, then the algorithm of each module with the alternatives considered, the choice, and
+pseudocode with its inputs and outputs. Table~\ref{tab:candidates} lists the candidates for every algorithmic decision; the sections after it work through the ones with real content.
+
+\subsection{Candidate algorithms and selection}
+\begingroup\small\begin{longtable}{L{2.6cm}L{5.8cm}L{2.5cm}L{2.4cm}}
+\caption{Algorithms considered for each module, and the one selected.}\label{tab:candidates}\\
+\toprule
+Module & Candidates & Selected & Section \\
+\midrule
+\endfirsthead
+\toprule
+Module & Candidates & Selected & Section \\
+\midrule
+\endhead
+Confidence signal & Highest answer probability; margin between the top two; normalised entropy; mean token log-probability; agreement over sampled answers \cite{cc2026}; learned difficulty predictor & Highest answer probability & \ref{sec:signal} \\
+Threshold rule & Fixed threshold; plug-in empirical risk; temperature or Platt scaling \cite{guo2017} then threshold; isotonic regression \cite{kotte2026ucci}; conformal set size \cite{cc2026}; Learn-then-Test \cite{lt2021} & Learn-then-Test & \ref{sec:rules} \\
+Threshold grid & Grid from calibration scores; fixed uniform grid; grid from a separate pilot sample & Pilot-sample quantiles & \ref{sec:grid} \\
+Routing decision & Router trained on preferences; cascade with a verifier; cascade on a calibrated confidence & Cascade on a calibrated confidence & \ref{sec:cascade} \\
+Question sampling & Simple random; stratified random; nested stratified & Nested stratified & \ref{sec:collect} \\
+Collection loop & One full prompt per question; few-shot prefix computed once per subject and reused & Prefix reuse & \ref{sec:collect} \\
+Outside-connection check & Socket-table polling; process library; traffic statistics tool; packet capture; default-deny firewall & Polling plus capture & \ref{sec:monitor} \\
+Percentile & Nearest rank; linear interpolation & Linear interpolation & \ref{sec:harness} \\
+Integrity check & File size only; SHA-256; digital signature & Size and SHA-256 & Section~\ref{sec:impl} \\
+Inference engine, workflow, logs, web framework & See Tables~\ref{tab:dm-engine}, \ref{tab:dm-workflow}, \ref{tab:dm-logs}, \ref{tab:dm-web} & MLX, LangGraph, JSON Lines, FastAPI & \ref{sec:principles} \\
+\bottomrule
+\end{longtable}\endgroup
+
+\subsection{Mathematical model}\label{sec:model}
+For one four-option question, a model assigns to each answer letter $k\in\{A,B,C,D\}$ a log-probability $\ell_k$ (its probability
+of that letter at the answer position, summed over the two ways the letter can be tokenised). Renormalising over the four letters,
+\begin{equation}
+p_k=\frac{e^{\ell_k}}{\sum_{j}e^{\ell_j}},\qquad \hat y=\arg\max_k p_k .\label{eq:probs}
+\end{equation}
+Three confidence signals are computed from $p$, with $p_{(1)}\ge p_{(2)}\ge\dots$ the sorted probabilities and $H(p)=-\sum_k p_k\ln p_k$:
+\begin{equation}
+\mathrm{msp}=p_{(1)},\qquad \mathrm{margin}=p_{(1)}-p_{(2)},\qquad \mathrm{ent}=1-\frac{H(p)}{\ln 4}.\label{eq:signals}
+\end{equation}
+Let $s$ be the chosen signal. For a threshold $\theta$ the small model keeps its answer when $s\ge\theta$. Two quantities describe
+a threshold: the share of questions kept and the error among those kept (the \emph{selective risk}),
+\begin{equation}
+a(\theta)=\Pr(s\ge\theta),\qquad R(\theta)=\Pr(\hat y\ne y\mid s\ge\theta).\label{eq:risk}
+\end{equation}
+The calibration procedure sees a labelled sample $D$ and returns $\hat\theta$. The \emph{guarantee} for a target error rate
+$\alpha$ and miss probability $\delta$ is
+\begin{equation}
+\Pr_{D}\big[\,R(\hat\theta)\le\alpha\,\big]\ \ge\ 1-\delta,\label{eq:guarantee}
+\end{equation}
+valid if the calibration sample and the future questions are exchangeable and the model, prompt and numeric precision are the same
+in both. When they are not, the guarantee can fail; measuring by how much is objective O3.
+
+Escalating only the questions the small model gives up costs, relative to always asking the large model,
+\begin{equation}
+\frac{\mathbb{E}[\text{cost}]}{c_L}=\frac{c_S}{c_L}+\big(1-a(\theta)\big),\label{eq:cost}
+\end{equation}
+with $c_S$ and $c_L$ the cost of one question on each model. Finally, to certify a threshold whose true risk is $r<\alpha$, about
+\begin{equation}
+n^{*}\approx\frac{\ln(1/\delta)}{\mathrm{KL}(r\,\|\,\alpha)},\qquad \mathrm{KL}(r\|\alpha)=r\ln\frac{r}{\alpha}+(1-r)\ln\frac{1-r}{1-\alpha}\label{eq:labels}
+\end{equation}
+accepted calibration answers are needed (for $r=0.20$, $\alpha=0.30$, $\delta=0.10$ this gives roughly 90), which is why the certified
+rule needs hundreds of labelled questions.
+
+\subsection{Confidence signal}\label{sec:signal}
+\textbf{Candidates.} The highest answer probability, the margin and the entropy are free once the answer-letter probabilities are known. Mean
+token log-probability would serve free-form answers. Agreement over sampled answers needs many passes per question, sixteen in the work we
+reviewed \cite{cc2026}, which breaks the speed requirement (NFR-3). A learned difficulty predictor is planned (M10).
+\textbf{Selected:} the highest answer probability. On \realN{} real questions the three single-pass signals
+separate right from wrong answers almost equally well (area under the ROC curve 0.770, 0.764 and 0.772), so we take the simplest and most
+interpretable; the others stay selectable in the policy.
+
+\begin{algorithm}[ht]
+\caption{Confidence signals from answer-letter log-probabilities}\label{alg:signals}
+\begin{algorithmic}[1]
+\Require $\ell_A,\ell_B,\ell_C,\ell_D$: log-probability of each answer letter
+\Ensure predicted letter $\hat y$; signals \textit{msp}, \textit{margin}, \textit{ent}
+\State $m \gets \mathrm{logsumexp}(\ell_A,\ell_B,\ell_C,\ell_D)$ \Comment{stable normalisation, Eq.~\eqref{eq:probs}}
+\State $p_k \gets \exp(\ell_k - m)$ for each letter $k$
+\State $\hat y \gets \arg\max_k p_k$
+\State sort $p$ in descending order as $p_{(1)}\ge p_{(2)}\ge p_{(3)}\ge p_{(4)}$
+\State $\textit{msp} \gets p_{(1)}$;\quad $\textit{margin} \gets p_{(1)}-p_{(2)}$
+\State $H \gets -\sum_{k:\,p_k>0} p_k\ln p_k$;\quad $\textit{ent} \gets 1 - H/\ln 4$
+\State \Return $\hat y,\ \textit{msp},\ \textit{margin},\ \textit{ent}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Threshold grid}\label{sec:grid}
+The certified rule tests a list of candidate thresholds one after another. Its guarantee holds only if that list was fixed \emph{before}
+the calibration data were seen, and it must start where calibration data exist: our first implementation put the first threshold above every
+calibration score, so every rule stopped at once and accepted nothing. The grid is therefore built from a separate pilot sample.
+
+\begin{algorithm}[ht]
+\caption{Threshold grid from a pilot sample}\label{alg:grid}
+\begin{algorithmic}[1]
+\Require pilot scores $S$ (disjoint from the calibration and test data); top acceptance $a_{\mathrm{top}}$ (default 0.10);
+         bottom acceptance $a_{\mathrm{bot}}$ (default 0.95); number of points $m$
+\Ensure ascending thresholds $\theta_1<\dots<\theta_{m'}$, $m'\le m$
+\State $u_i \gets (1-a_{\mathrm{bot}}) + i\,\dfrac{a_{\mathrm{bot}}-a_{\mathrm{top}}}{m-1}$ for $i=0,\dots,m-1$
+\State $\theta \gets \mathrm{unique}\big(\mathrm{quantile}(S,\,u_0),\dots,\mathrm{quantile}(S,\,u_{m-1})\big)$
+\State \Return $\theta$ \Comment{$\theta_{m'}$ keeps about $a_{\mathrm{top}}$ of questions, $\theta_1$ about $a_{\mathrm{bot}}$}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Threshold rules}\label{sec:rules}
+\textbf{Candidates.} A fixed threshold needs no data and gives no guarantee. The plug-in rule walks down from the most conservative threshold while the \emph{observed} error stays within $\alpha$;
+it ignores sampling noise, so it is optimistic. Temperature or Platt scaling \cite{guo2017} makes the probabilities more honest but still gives no bound. Isotonic
+regression \cite{kotte2026ucci} fits a monotone map from confidence to error probability and then proceeds like the plug-in rule, so it inherits
+its optimism. Conformal set size \cite{cc2026} gives a coverage guarantee but needs a finite answer set and many samples per query.
+Learn-then-Test \cite{lt2021} treats each threshold as a statistical hypothesis and certifies it with an exact test. \textbf{Selected:} Learn-then-Test
+(R2), with the fixed threshold as the uncalibrated default and the plug-in and isotonic rules as baselines. A Bonferroni variant (R2b) is kept as a robustness check on its starting point.
+
+For threshold $\theta_j$ let $n_j$ be the number of calibration questions with $s\ge\theta_j$ and $e_j$ how many of them the model got wrong. The hypothesis
+``the true risk exceeds $\alpha$'' is rejected when the exact binomial tail
+\begin{equation}
+p_j=\Pr\big[\mathrm{Bin}(n_j,\alpha)\le e_j\big]=\sum_{k=0}^{e_j}\binom{n_j}{k}\alpha^{k}(1-\alpha)^{n_j-k}\label{eq:binom}
+\end{equation}
+is at most $\delta$. Walking from the most conservative threshold downwards and stopping at the first one that cannot be rejected controls the
+error without correcting for the many thresholds tried (a fixed-sequence test), which is why the grid order must be fixed in advance.
+
+\begin{algorithm}[ht]
+\caption{Learn-then-Test threshold (rule R2)}\label{alg:ltt}
+\begin{algorithmic}[1]
+\Require calibration scores $s_1..s_n$ and correctness $c_i\in\{0,1\}$; ascending grid $\theta_1<\dots<\theta_m$ fixed in advance;
+         target error rate $\alpha$; miss probability $\delta$
+\Ensure threshold $\hat\theta$ (or $\infty$, meaning ``accept nothing'')
+\State $\hat\theta \gets \infty$
+\For{$j \gets m$ \textbf{down to} $1$} \Comment{most conservative first}
+  \State $A \gets \{\,i : s_i \ge \theta_j\,\}$;\quad $n_j \gets |A|$;\quad $e_j \gets \sum_{i\in A}(1-c_i)$
+  \If{$n_j = 0$} \State \textbf{break} \EndIf
+  \State $p_j \gets \Pr[\mathrm{Bin}(n_j,\alpha)\le e_j]$ \Comment{Eq.~\eqref{eq:binom}}
+  \If{$p_j > \delta$} \State \textbf{break} \Comment{cannot certify; stop}\EndIf
+  \State $\hat\theta \gets \theta_j$
+\EndFor
+\State \Return $\hat\theta$
+\end{algorithmic}
+\end{algorithm}
+
+Sorting the scores once and using suffix sums makes the whole scan $O(n\log n+m)$. If no threshold can be certified the policy accepts nothing, so every
+question is escalated: the safe failure.
+
+\begin{algorithm}[ht]
+\caption{Isotonic plug-in threshold (rule R1)}\label{alg:iso}
+\begin{algorithmic}[1]
+\Require as in Algorithm~\ref{alg:ltt}
+\Ensure threshold $\hat\theta$ (or $\infty$)
+\State fit a non-decreasing function $g$ to the points $(s_i,c_i)$ by isotonic regression (pool-adjacent-violators)
+\State $\hat e_i \gets 1-g(s_i)$ for every $i$ \Comment{estimated error probability}
+\State $\hat\theta \gets \infty$
+\For{$j \gets m$ \textbf{down to} $1$}
+  \State $A \gets \{\,i : s_i \ge \theta_j\,\}$
+  \If{$A=\emptyset$ \textbf{or} $\frac{1}{|A|}\sum_{i\in A}\hat e_i > \alpha$} \State \textbf{break} \EndIf
+  \State $\hat\theta \gets \theta_j$
+\EndFor
+\State \Return $\hat\theta$
+\end{algorithmic}
+\end{algorithm}
+
+The fixed rule returns a constant; the plug-in rule is Algorithm~\ref{alg:iso} with $\hat e_i=1-c_i$; the Bonferroni variant accepts every threshold with $p_j\le\delta/m$ and returns the lowest.
+
+\subsection{Cascade decision and workflow}\label{sec:cascade}
+\textbf{Candidates.} A router trained on preference data chooses the model before answering but needs such data and cannot say how
+sure it is; a cascade with a separate verifier needs a second model call; a cascade on the small model's own calibrated confidence needs neither.
+\textbf{Selected:} the cascade on a calibrated confidence. The workflow of Figure~\ref{fig:state} performs the same steps as a state machine, and a test holds the two to the same decisions.
+
+\begin{algorithm}[ht]
+\caption{Cascade answer}\label{alg:cascade}
+\begin{algorithmic}[1]
+\Require question $q$ (subject, text, four choices); small model $S$; large model $L$; policy $(\text{signal},\theta)$
+\Ensure answer letter, tier that gave it, whether it escalated, the small model's confidence
+\State $\ell \gets S.\mathrm{score}(q)$;\quad $(\hat y_S,\textit{msp},\textit{margin},\textit{ent}) \gets \text{Algorithm~\ref{alg:signals}}(\ell)$
+\State $s \gets$ the policy's signal among \textit{msp}, \textit{margin}, \textit{ent}
+\If{$\theta \ne \infty$ \textbf{and} $s \ge \theta$}
+  \State \Return $(\hat y_S,\ \text{small},\ \text{false},\ s)$
+\EndIf
+\State $\ell' \gets L.\mathrm{score}(q)$;\quad $\hat y_L \gets \arg\max_k \mathrm{softmax}(\ell')_k$
+\State \Return $(\hat y_L,\ \text{large},\ \text{true},\ s)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Collection loop and question sampling}\label{sec:collect}
+\textbf{Candidates for the loop.} Computing the full prompt (five worked examples plus the question, about 850 tokens) for every question is simple but slow. The five examples depend
+only on the subject, so the loop computes them once per subject, keeps the model's attention cache, and for each question computes only the question's tokens and then trims the cache back. We checked that this gives the same
+probabilities as one full pass (largest difference 0.03 in log-probability, which is consistent with 16-bit rounding). \textbf{Candidates for sampling.} Simple random sampling can leave a subject with no questions; stratified sampling fixes that but a larger sample
+is not a superset of a smaller one, so a pilot cannot be extended. The nested stratified sample below is both: a sample of 500 is contained in the sample of 3\,000 with the same seed.
+
+\begin{algorithm}[ht]
+\caption{Resumable collection with prefix reuse}\label{alg:collect}
+\begin{algorithmic}[1]
+\Require engine $E$; questions grouped by subject; few-shot examples per subject; log file $F$; duty $d\in(0,1]$; pause file $P$
+\Ensure $F$ holds exactly one record per question
+\State drop a half-written last line of $F$; $\mathit{done}\gets$ identifiers in $F$
+\For{each question $x$ not in $\mathit{done}$, in order}
+  \While{$P$ exists} \State wait one second \EndWhile
+  \State $t_0 \gets$ now
+  \If{subject$(x)\ne$ current subject} \State $E.\mathrm{start\_subject}(\text{subject},\ \text{examples})$ \Comment{computes and caches the prefix} \EndIf
+  \State $\ell \gets E.\mathrm{letter\_logprobs}(x)$ \Comment{query tokens only; the cache is then trimmed to the prefix}
+  \State append the record $(x,\ell)$ to $F$ and flush
+  \If{$d<1$} \State sleep $(\text{now}-t_0)\,(1/d-1)$ \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{Nested stratified sample}\label{alg:sample}
+\begin{algorithmic}[1]
+\Require questions grouped by subject; sample size $n$; seed
+\Ensure $n$ questions; the sample for $n$ is contained in the sample for any larger $n$ with the same seed
+\For{each subject $g$ in sorted order}
+  \State shuffle its questions with the seeded generator; draw $o_g\sim U[0,1)$
+  \State give the question of rank $r$ the key $(r+o_g)/|g|$
+\EndFor
+\State sort all questions by (key, identifier); keep the first $n$; return them ordered by (subject, identifier)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Sovereignty monitor}\label{sec:monitor}
+\textbf{Candidates} are compared in Table~\ref{tab:dm-monitor}. Polling the socket table is selected for continuous automated checks, with a packet capture on the final run. Only loopback is allowed by default; a private
+network address is still another machine and is flagged unless listed.
+
+\begin{algorithm}[ht]
+\caption{Outside-connection watch}\label{alg:watch}
+\begin{algorithmic}[1]
+\Require watched process identifiers $P$; allow-list $A$ (addresses or ranges); duration $T$; interval $\Delta$
+\Ensure report: offending connections, listeners reachable from the network, polls made
+\State $\mathit{start}\gets$ now;\quad $\mathit{bad}\gets\emptyset$
+\Repeat
+  \State $W \gets$ $P$ and all its descendants, from the process table
+  \State $C \gets$ the sockets of $W$ parsed from the socket-table listing
+  \For{each $c\in C$ with a peer and a state other than LISTEN or CLOSED}
+    \If{host$(c.\mathrm{peer})$ is not loopback \textbf{and} not in $A$} \State add $c$ to $\mathit{bad}$ (once per distinct connection) \EndIf
+  \EndFor
+  \State sleep $\Delta$
+\Until{now $-\ \mathit{start}\ge T$}
+\State \Return the report
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Evaluation harness}\label{sec:harness}
+The harness reports the 50th and 95th percentile of latency by linear interpolation. For $n$ sorted values $x_{(1)}\le\dots\le x_{(n)}$ and $q\in[0,100]$,
+\begin{equation}
+r=\frac{(n-1)\,q}{100},\qquad \mathrm{pct}_q=x_{(\lfloor r\rfloor+1)}+\big(x_{(\lceil r\rceil+1)}-x_{(\lfloor r\rfloor+1)}\big)(r-\lfloor r\rfloor).\label{eq:pct}
+\end{equation}
+Our first scaffold used a wrong interpolation weight and could report a 95th percentile below the median; the function is now tested against NumPy's for eight percentiles and
+against the property $\mathrm{pct}_{95}\ge\mathrm{pct}_{50}$ on fifty random samples. It also reports the estimated speed-up over always asking the large model, mean large-model latency divided by mean cascade latency, an estimate and not a measurement.
+
+\subsection{Resource model}\label{sec:resources}
+A model's memory is its weights plus the attention cache. The cache grows by $2\,L\,h_{kv}\,d\,b$ bytes per token for $L$ layers, $h_{kv}$ key--value heads of width $d$ and $b$ bytes per number.
+For the small model ($L=28$, $h_{kv}=8$, $d=128$, 16-bit cache) that is about 112\,KiB per token, so an 850-token prefix needs roughly 100\,MB. Weights, measured from the downloaded files, are 1.8\,GB (small, 4-bit) and 4.5\,GB (large, 4-bit):
+6.3\,GB resident together against the 12.7\,GB the GPU may use.

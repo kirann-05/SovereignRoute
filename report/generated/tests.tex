@@ -1,0 +1,36 @@
+\begingroup\small
+\begin{longtable}{L{4.9cm}rL{8.0cm}}
+\caption{Automated tests by file.}\label{tab:tests}\\
+\toprule
+Test file & Tests & What it checks \\
+\midrule
+\endfirsthead
+\toprule
+Test file & Tests & What it checks \\
+\midrule
+\endhead
+\code{test_analyze.py} & 9 & Precision-transfer, subject-shift and label-budget tables \\
+\code{test_api.py} & 21 & Every endpoint, validation, error codes, policy loading, generated contract \\
+\code{test_archive.py} & 10 & Project packaging and verification, tamper detection \\
+\code{test_backend.py} & 12 & Adapter, factory, subject handling, thread confinement \\
+\code{test_calibrate_cli.py} & 3 & The calibration command line \\
+\code{test_collect.py} & 14 & Collector: resume, crash recovery, pause, duty cycle, mock-to-replay chain \\
+\code{test_egress_monitor.py} & 26 & Parser, loopback rules, allow-list, process tree, a live loopback connection \\
+\code{test_harness.py} & 17 & Percentiles, metrics, failure handling, end-to-end against the app \\
+\code{test_ltt_validity.py} & 10 & Statistics: the certified rule keeps its promise, plug-in rules do not, a shift breaks it \\
+\code{test_mmlu.py} & 9 & Dataset loader, 57-subject group table, nested stratified sampler \\
+\code{test_models_lock.py} & 4 & Model revision pinning \\
+\code{test_policy.py} & 19 & Policy object, repository, calibration, safe failure \\
+\code{test_prompts.py} & 5 & Exact prompt text; the query ends exactly where the answer token begins \\
+\code{test_records.py} & 12 & Log record validation, resumable log repair, atomic writes \\
+\code{test_router.py} & 14 & Cascade logic; workflow makes the same decisions as the cascade \\
+\code{test_rules.py} & 14 & Hand-checkable cases of every deferral rule and the threshold grid \\
+\code{test_setup_tools.py} & 9 & Checksum refusal, safe archive extraction, tool checks \\
+\code{test_signals.py} & 13 & Confidence signals, correctness, alignment across configurations \\
+\code{test_synthetic.py} & 5 & The synthetic data generator reproduces the effects it is used to test \\
+\code{test_verify_model.py} & 4 & Model integrity check: missing, truncated and corrupted files \\
+\midrule
+Total & 230 & \\
+\bottomrule
+\end{longtable}
+\endgroup

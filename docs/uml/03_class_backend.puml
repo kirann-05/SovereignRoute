@@ -1,0 +1,77 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+
+abstract class ModelBackend <<abstract>> {
+  +tier : Tier
+  +name : str
+  {abstract} +score(question) : BackendScore
+  {abstract} +describe() : dict
+  +close()
+}
+
+class EngineBackend <<Adapter>> {
+  -engine : McEngine
+  -shots : ShotProvider
+  -worker : ThreadPoolExecutor
+  {static} +create(tier, name, factory, shots) : EngineBackend
+  +score(question) : BackendScore
+  +describe() : dict
+  +close()
+}
+
+interface McEngine <<Strategy>> {
+  +start_subject(subject, shots)
+  +letter_logprobs(question) : (dict, int)
+  +describe() : dict
+  +close()
+}
+
+class MockEngine {
+  +config_id : str
+}
+
+class MlxMcEngine {
+  -model
+  -cache
+  +letter_logprobs_uncached(question, shots)
+}
+
+interface ShotProvider <<Strategy>> {
+  +has(subject) : bool
+  +shots(subject) : list
+}
+
+class NoShots
+class MmluDevShots
+
+class BackendScore <<value object>> {
+  +letter_logprobs : dict
+  +n_query_tokens : int
+  +latency_ms : float
+}
+
+class Settings <<dataclass>> {
+  +backend : str
+  +small_repo : str
+  +large_repo : str
+  +policy_path : Path
+  +mmlu_dir : Path
+  {static} +from_env() : Settings
+}
+
+class BackendFactory <<Factory>> {
+  +create_backends(settings) : (ModelBackend, ModelBackend)
+}
+
+ModelBackend <|-- EngineBackend
+EngineBackend o-- McEngine
+EngineBackend o-- ShotProvider
+McEngine <|.. MockEngine
+McEngine <|.. MlxMcEngine
+ShotProvider <|.. NoShots
+ShotProvider <|.. MmluDevShots
+ModelBackend ..> BackendScore : returns
+BackendFactory ..> Settings : reads
+BackendFactory ..> EngineBackend : creates
+@enduml

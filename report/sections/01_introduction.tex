@@ -1,0 +1,54 @@
+\section{Introduction}\label{sec:intro}
+
+\subsection{Problem and motivation}
+The problem statement SIH26117, set by MRPL, asks for an AI workbench that runs entirely on the organisation's own
+machines, using open-weight models. Three facts shape any such system.
+
+\begin{itemize}
+\item \textbf{Sovereignty.} Queries and answers must not leave the premises. Every component, including the
+      models, has to work with no outside connection once it is installed.
+\item \textbf{Limited hardware.} A site has one machine, not a data centre. Large models are accurate but slow and
+      occupy most of the memory; small models are fast but wrong more often.
+\item \textbf{Trust.} A user needs to know how much to rely on a cheap answer. A system that is ``usually right'' without
+      saying how often is hard to deploy where errors cost money.
+\end{itemize}
+
+A \emph{cascade} addresses the first two: the small model answers, and the large model is consulted only when the small
+model is unsure. It leaves the third open. Deciding when the small model is ``unsure'' is normally a threshold on its
+confidence, picked by hand, and models are known to be over-confident, so a confidence of 0.9 does not mean
+the answer is right nine times in ten. We measured this directly (Section~\ref{sec:results}): the small model's
+average confidence is \realMeanConfidence{} while its accuracy is \realAccuracy{}.
+
+\subsection{Objectives}
+\begin{enumerate}[label=\textbf{O\arabic*.}]
+\item Serve a small and a large open-weight model locally behind one HTTP interface, escalating from the small to the large
+      only when a stated policy says so.
+\item Choose the escalation threshold by a procedure with a \emph{finite-sample guarantee}: with probability at least
+      $1-\delta$ the error rate of the answers the small model keeps is at most $\alpha$.
+\item Show, with measurements, how that guarantee behaves when the deployment differs from the calibration
+      (a quantized model, a different subject area), because on-premise deployments always differ.
+\item Prove, with a check that can be repeated, that the service makes no connection to anything but the machine it runs on.
+\end{enumerate}
+
+\subsection{Scope}
+The first version of the problem statement was judged too broad for the time available. The team therefore fixed a narrow
+scope, and the exclusions are deliberate:
+\begin{itemize}
+\item \textbf{In scope:} calibrated escalation between two local models; a sovereignty check; a thin agent workflow with
+      one task and two models; an evaluation harness; packaging of the service.
+\item \textbf{Out of scope, named as future work:} retrieval-augmented generation, multimodal input, agents with several
+      tools, and a vector database. The one addition beyond the narrow scope is the workflow built with LangGraph, agreed
+      explicitly because it adds control flow and not capability.
+\end{itemize}
+
+\subsection{Contributions of this report}
+\begin{enumerate}[label=\textbf{C\arabic*.}]
+\item Requirements derived from a review of ten recent papers (Section~\ref{sec:lit}, Section~\ref{sec:req}).
+\item An architecture, seven applied design patterns and an API, drawn in UML (Sections~\ref{sec:arch}--\ref{sec:api}).
+\item Eight algorithms with pseudocode and written inputs and outputs, and a weighted decision analysis for six design
+      choices (Sections~\ref{sec:principles}, \ref{sec:detail}).
+\item An implementation of \modulesDone{} of the \modulesTotal{} designed modules with \testsPassed{} passing tests and a
+      measured demonstration on real models (Sections~\ref{sec:impl}, \ref{sec:results}).
+\end{enumerate}
+Section~\ref{sec:plan} lists what remains for the final review. Appendix~\ref{app:rubric} maps each assessment criterion to the
+place in this report where it is addressed.

@@ -1,0 +1,56 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+skinparam componentStyle rectangle
+
+actor Client
+
+package "Interface layer" {
+  component "FastAPI app\n(orchestration.main)" as API
+}
+
+package "Application layer" {
+  component "Cascade\n(router.py)" as Cascade
+  component "GraphAgent\n(LangGraph workflow)" as Agent
+  component "DeferralPolicy\n(policy.py)" as Policy
+}
+
+package "Infrastructure layer" {
+  component "ModelBackend x 2\n(small and large)" as Backend
+  component "McEngine\n(MLX or mock)" as Engine
+  component "ShotProvider\n(few-shot examples)" as Shots
+  component "PolicyRepository\n(policy.json)" as Repo
+}
+
+package "Offline study" {
+  component "Collector\n(study.collect)" as Collector
+  component "Log store\n(runs/*.jsonl)" as Logs
+  component "Signals and analysis" as Analysis
+  component "Calibrate CLI" as Calibrate
+  component "Model verifier" as Verify
+}
+
+package "Assurance" {
+  component "Evaluation harness" as Harness
+  component "Sovereignty monitor\n(lsof)" as Monitor
+}
+
+Client --> API : HTTP / JSON
+API --> Cascade
+API --> Agent
+Cascade --> Policy
+Agent --> Policy
+Cascade --> Backend
+Agent --> Backend
+Backend --> Engine
+Backend --> Shots
+Policy ..> Repo : loaded at start-up
+Collector --> Engine
+Collector --> Logs
+Analysis --> Logs
+Calibrate --> Analysis
+Calibrate --> Repo : writes
+Verify ..> Engine : checks weights
+Harness --> API : drives
+Monitor ..> API : watches its processes
+@enduml

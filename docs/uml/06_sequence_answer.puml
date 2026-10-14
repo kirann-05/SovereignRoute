@@ -1,0 +1,40 @@
+@startuml
+!include _style.puml
+
+actor Client
+participant "FastAPI app" as API
+participant Cascade
+participant "Small\nEngineBackend" as Small
+participant "Engine thread\n(small model)" as Thread
+participant DeferralPolicy as Policy
+participant "Large\nEngineBackend" as Large
+
+Client -> API : POST /answer {subject, question, choices}
+activate API
+API -> API : validate QuestionRequest\n(422 if malformed)
+API -> Cascade : answer(question)
+activate Cascade
+Cascade -> Small : score(question)
+activate Small
+Small -> Small : refuse an unknown subject (400)
+Small -> Thread : submit(score on worker)
+activate Thread
+Thread --> Small : log-probability of A, B, C, D
+deactivate Thread
+Small --> Cascade : BackendScore
+deactivate Small
+Cascade -> Cascade : probabilities, then confidence\nunder the policy's signal
+Cascade -> Policy : accepts(confidence)
+alt confidence at or above the threshold
+  Policy --> Cascade : true
+  Cascade --> API : AnswerResponse (small model's answer)
+else the policy defers
+  Policy --> Cascade : false
+  Cascade -> Large : score(question)
+  Large --> Cascade : BackendScore
+  Cascade --> API : AnswerResponse (large model's answer,\nescalated = true)
+end
+deactivate Cascade
+API --> Client : 200 AnswerResponse
+deactivate API
+@enduml

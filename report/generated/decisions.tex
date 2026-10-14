@@ -1,0 +1,116 @@
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Inference engine for an Apple Silicon laptop that must expose full answer-letter probabilities. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-engine}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccrr}
+\toprule
+Alternative & \shortstack{Perf.\\\scriptsize 0.25} & \shortstack{Probs\\\scriptsize 0.20} & \shortstack{Reliab.\\\scriptsize 0.15} & \shortstack{Maint.\\\scriptsize 0.15} & \shortstack{Sovereign\\\scriptsize 0.15} & \shortstack{Scale\\\scriptsize 0.10} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{MLX (mlx-lm)} & 5 & 5 & 4 & 4 & 5 & 2 & \textbf{4.40} & 4.17 \\
+llama.cpp & 4 & 3 & 4 & 3 & 5 & 4 & 3.80 & 3.83 \\
+Ollama & 4 & 2 & 4 & 5 & 4 & 3 & 3.65 & 3.67 \\
+vLLM & 1 & 4 & 4 & 4 & 4 & 5 & 3.35 & 3.67 \\
+Transformers on MPS & 2 & 5 & 3 & 4 & 4 & 3 & 3.45 & 3.50 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Perf.: performance on the target hardware; Probs: access to full output probabilities; Reliab.: reliability; Maint.: maintainability and ecosystem; Sovereign: sovereignty fit (offline, no telemetry); Scale: scalability to larger hardware. vLLM scores 1 on performance because it targets NVIDIA GPUs and cannot use the Apple GPU of the target machine.}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Deferral rule: how the escalation threshold is chosen. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-rule}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccrr}
+\toprule
+Alternative & \shortstack{Guarantee\\\scriptsize 0.30} & \shortstack{Labels\\\scriptsize 0.15} & \shortstack{Simple\\\scriptsize 0.15} & \shortstack{Generality\\\scriptsize 0.15} & \shortstack{Evidence\\\scriptsize 0.10} & \shortstack{Serve cost\\\scriptsize 0.15} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+Fixed threshold (R0) & 1 & 5 & 5 & 5 & 3 & 5 & 3.60 & 4.00 \\
+Plug-in empirical risk & 1 & 3 & 5 & 5 & 2 & 5 & 3.20 & 3.50 \\
+Isotonic calibration (R1) & 2 & 3 & 3 & 5 & 4 & 5 & 3.40 & 3.67 \\
+Conformal set size & 4 & 3 & 3 & 2 & 4 & 2 & 3.10 & 3.00 \\
+\textbf{Learn-then-Test (R2)} & 5 & 2 & 3 & 5 & 4 & 5 & \textbf{4.15} & 4.00 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Guarantee: statistical guarantee on accepted answers; Labels: label efficiency; Simple: simplicity; Generality: works for any confidence signal; Evidence: evidence in the literature; Serve cost: cost at serving time. With equal weights R2 and the fixed threshold tie: the choice rests on how much the guarantee matters, which is the central requirement of the project (NFR-1).}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Web framework for the service interface. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-web}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccrr}
+\toprule
+Alternative & \shortstack{Perf.\\\scriptsize 0.15} & \shortstack{Contract\\\scriptsize 0.25} & \shortstack{Docs\\\scriptsize 0.20} & \shortstack{Footprint\\\scriptsize 0.15} & \shortstack{Ecosystem\\\scriptsize 0.15} & \shortstack{Threading\\\scriptsize 0.10} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{FastAPI} & 4 & 5 & 5 & 4 & 4 & 4 & \textbf{4.45} & 4.33 \\
+Flask & 3 & 2 & 2 & 5 & 5 & 3 & 3.15 & 3.33 \\
+Django REST Framework & 3 & 4 & 3 & 2 & 4 & 3 & 3.25 & 3.17 \\
+gRPC (Python) & 5 & 5 & 3 & 2 & 3 & 4 & 3.75 & 3.67 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Perf.: performance overhead; Contract: request validation and contract; Docs: automatic documentation; Footprint: learning curve and footprint; Ecosystem: ecosystem and testing support; Threading: fit with a threaded model backend.}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Control flow for the agent workflow. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-workflow}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lcccccrr}
+\toprule
+Alternative & \shortstack{Clarity\\\scriptsize 0.25} & \shortstack{Testable\\\scriptsize 0.20} & \shortstack{Footprint\\\scriptsize 0.20} & \shortstack{Extend\\\scriptsize 0.20} & \shortstack{Maturity\\\scriptsize 0.15} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{LangGraph} & 5 & 4 & 3 & 5 & 4 & \textbf{4.25} & 4.20 \\
+Plain Python state machine & 3 & 5 & 5 & 3 & 5 & 4.10 & 4.20 \\
+LangChain AgentExecutor & 2 & 3 & 2 & 3 & 4 & 2.70 & 2.80 \\
+Temporal or Prefect & 4 & 3 & 1 & 4 & 4 & 3.20 & 3.20 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Clarity: clarity and traceability of the steps; Testable: testability; Footprint: dependency footprint and offline operation; Extend: extensibility; Maturity: maturity and support. The margin over plain Python is small, which is why the plain cascade is kept as a baseline and a test requires both to reach the same decisions.}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Storage format for the collection logs. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-logs}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lcccccrr}
+\toprule
+Alternative & \shortstack{Crash safe\\\scriptsize 0.30} & \shortstack{Readable\\\scriptsize 0.20} & \shortstack{Analysis\\\scriptsize 0.15} & \shortstack{Size\\\scriptsize 0.15} & \shortstack{Schema\\\scriptsize 0.20} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{JSON Lines} & 5 & 5 & 4 & 3 & 4 & \textbf{4.35} & 4.20 \\
+SQLite & 4 & 2 & 4 & 4 & 4 & 3.60 & 3.60 \\
+Parquet & 2 & 1 & 5 & 5 & 4 & 3.10 & 3.40 \\
+CSV & 3 & 4 & 4 & 3 & 1 & 2.95 & 3.00 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Crash safe: crash safety and appendability; Readable: human readability and diffing; Analysis: ease of analysis; Size: size and speed at this scale; Schema: schema validation.}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Decision matrix: Technique for checking that the service makes no outside connection. Scores run from 1 (poor) to 5 (excellent); weights are in small type.}
+\label{tab:dm-monitor}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lcccccrr}
+\toprule
+Alternative & \shortstack{Coverage\\\scriptsize 0.25} & \shortstack{No root\\\scriptsize 0.20} & \shortstack{Automate\\\scriptsize 0.20} & \shortstack{Reliab.\\\scriptsize 0.15} & \shortstack{Evidence\\\scriptsize 0.20} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{lsof polling} & 2 & 5 & 5 & 4 & 3 & \textbf{3.70} & 3.80 \\
+psutil & 2 & 2 & 4 & 3 & 3 & 2.75 & 2.80 \\
+nettop & 3 & 4 & 2 & 3 & 3 & 3.00 & 3.00 \\
+tcpdump capture & 5 & 1 & 3 & 4 & 5 & 3.65 & 3.60 \\
+pf default-deny firewall & 5 & 1 & 2 & 4 & 4 & 3.25 & 3.20 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Coverage: coverage (short connections, dns); No root: works without administrator rights; Automate: ease of automation and testing; Reliab.: reliability on macos; Evidence: strength of the evidence. The two leaders are complementary, so the design uses both: lsof polling for continuous automated checks and a tcpdump capture as ground truth on the final run.}
+\end{table}

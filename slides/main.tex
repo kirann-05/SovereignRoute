@@ -1,0 +1,303 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{graphicx,xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\graphicspath{{../report/figures/}}
+\definecolor{accent}{RGB}{22,92,140}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\insertframenumber/\inserttotalframenumber\hspace{0.5em}\vspace{0.4em}}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+\renewcommand{\arraystretch}{1.15}
+
+\input{../report/generated/macros}
+
+\title{SovereignRoute}
+\subtitle{Calibrated model escalation for on-premise language-model serving}
+\author{Kiran Patil \and Udita B \and Laxmi B}
+\institute{KLE Technological University, Hubballi\\Senior Design Project, Review 2}
+\date{15 October 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+\titlepage
+\centering\small Guide: \todo{guide's name}
+\end{frame}
+
+\begin{frame}{The problem}
+\begin{itemize}
+\item MRPL (SIH26117): an AI workbench that runs \textbf{entirely on site}, with open-weight models
+\item One machine, not a data centre: small models are fast but wrong more often, large ones are accurate but heavy
+\item A \textbf{cascade} asks the small model first and the large one only when the small is unsure
+\item But ``unsure'' is a hand-tuned threshold, and models are \textbf{over-confident}:\\
+      confidence \realMeanConfidence{} against accuracy \realAccuracy{} on \realN{} real questions
+\end{itemize}
+\vspace{0.6em}
+\begin{block}{Our idea}
+Set the threshold by a procedure with a \textbf{finite-sample guarantee}: with probability $\ge 1-\delta$, the small model's kept answers have error $\le\alpha$.
+\end{block}
+\end{frame}
+
+\begin{frame}{Literature gap, and what it requires}
+\small
+\begin{tabular}{p{3.6cm}p{5.4cm}p{3.8cm}}
+\toprule
+Work & Does & Leaves open \\
+\midrule
+UCCI, Conformal Cascade & Calibrated cascades with cost or coverage guarantees & Tested on exchangeable data, full precision \\
+Proskurina; Cacioli & 4-bit quantization shifts confidence & No cascade \\
+DS-CP & Conformal under domain shift & No cascade \\
+Zellinger and Thomson & 50--100 labels halve calibration error & No certified bound \\
+\bottomrule
+\end{tabular}
+\vspace{0.8em}
+\begin{itemize}
+\item Calibrate on the model \textbf{as deployed}; make $(\alpha,\delta)$ part of the interface
+\item Be able to \textbf{measure} how the guarantee degrades under quantization and shift
+\item Collect our own data from local models; keep the signal to one forward pass
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Requirements}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Functional (12)}
+\begin{itemize}\small
+\item Answer a question over HTTP with tier, confidence, timing
+\item Small model first; large only when the policy defers
+\item Selectable rule sets the threshold; calibrate from logs
+\item Mock or real models by configuration
+\item Collect logs (resumable), analyse shift, verify models
+\item LangGraph workflow, sovereignty monitor, evaluation harness
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Non-functional, with targets}
+\begin{itemize}\small
+\item \textbf{Guarantee:} violation rate $\le\delta$ on exchangeable data
+\item \textbf{Sovereignty:} zero outside connections
+\item \textbf{Speed:} small tier under 1\,s (0.16\,s measured)
+\item \textbf{Safe failure:} unreachable target $\Rightarrow$ escalate all
+\item \textbf{Quality:} lint-clean, at least 80\% coverage overall
+\item \textbf{Portable:} 16\,GB laptop; 5\,MB archive
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\small Constraints: 16\,GB fanless laptop, open weights, no outside call, six weeks, fixed scope. Assumptions: four-option questions; calibration data match deployment.
+\end{frame}
+
+\begin{frame}{Design decisions: weighted decision matrices}
+\small
+\begin{tabular}{llp{5.6cm}}
+\toprule
+Decision & Chosen & Why \\
+\midrule
+Inference engine & MLX (4.40) & Fastest on the Apple GPU; exact answer probabilities; vLLM cannot use this GPU \\
+Deferral rule & Learn-then-Test (4.15) & Only rule whose guarantee is a bound, not an estimate \\
+Web framework & FastAPI (4.45) & Validation, generated documentation \\
+Workflow & LangGraph (4.25) & Clear traceable steps; narrowly ahead of plain Python \\
+Log format & JSON Lines (4.35) & Crash-safe append, readable \\
+Sovereignty check & lsof polling (3.70) + packet capture & Complementary: continuous plus ground truth \\
+\bottomrule
+\end{tabular}
+\vspace{0.5em}
+
+\footnotesize Criteria include performance, scalability, reliability, maintainability and sovereignty fit; weights shown in the report; an equal-weight column tests sensitivity.
+\end{frame}
+
+\begin{frame}{Architecture}
+\centering
+\includegraphics[height=0.84\textheight]{02_architecture.png}
+\end{frame}
+
+\begin{frame}{Seven design patterns, in UML}
+\begin{columns}[T]
+\column{0.40\textwidth}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}
+\toprule
+Pattern & Where \\
+\midrule
+Strategy & rules, engines \\
+Adapter & \code{EngineBackend} \\
+Factory & \code{create_backends} \\
+Facade & \code{create_app} \\
+Repository & \code{PolicyRepository} \\
+Injection & app, collector \\
+State machine & LangGraph flow \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\small Plus \textbf{thread confinement}: one thread per model, found necessary by a real failure.
+\column{0.60\textwidth}
+\includegraphics[width=\linewidth]{03_class_backend.png}
+\end{columns}
+\end{frame}
+
+\begin{frame}{One request, end to end}
+\centering
+\includegraphics[height=0.80\textheight]{06_sequence_answer.png}
+\end{frame}
+
+\begin{frame}{Detailed design: the mathematics}
+\small
+Answer-letter probabilities and confidence signals:
+\[
+p_k=\frac{e^{\ell_k}}{\sum_j e^{\ell_j}},\quad \mathrm{msp}=\max_k p_k,\quad \mathrm{margin}=p_{(1)}-p_{(2)},\quad \mathrm{ent}=1-\tfrac{H(p)}{\ln 4}
+\]
+Selective risk and the guarantee we want:
+\[
+R(\theta)=\Pr(\hat y\ne y\mid s\ge\theta),\qquad \Pr_D\big[R(\hat\theta)\le\alpha\big]\ge 1-\delta
+\]
+Certify a threshold with an exact binomial test on the $n_j$ calibration answers it keeps, $e_j$ of them wrong:
+\[
+p_j=\Pr\big[\mathrm{Bin}(n_j,\alpha)\le e_j\big]\le\delta
+\]
+Cost relative to always asking the large model: $\;c_S/c_L+\big(1-a(\theta)\big)$.
+\end{frame}
+
+\begin{frame}{Detailed design: Learn-then-Test (pseudocode)}
+\small
+\begin{algorithmic}[1]
+\Require scores $s_i$, correctness $c_i$; grid $\theta_1<\dots<\theta_m$ fixed in advance; $\alpha$, $\delta$
+\Ensure threshold $\hat\theta$ (or $\infty$: accept nothing)
+\State $\hat\theta \gets \infty$
+\For{$j \gets m$ \textbf{down to} $1$} \Comment{most conservative first}
+  \State $n_j \gets |\{i: s_i\ge\theta_j\}|$;\quad $e_j \gets$ wrong among them
+  \If{$n_j=0$ \textbf{or} $\Pr[\mathrm{Bin}(n_j,\alpha)\le e_j]>\delta$} \State \textbf{break} \EndIf
+  \State $\hat\theta \gets \theta_j$
+\EndFor
+\State \Return $\hat\theta$
+\end{algorithmic}
+\vspace{0.6em}
+Eight algorithms with written inputs and outputs in the report: signals, grid, two rules, cascade, collection loop, nested sample, sovereignty watch.
+\end{frame}
+
+\begin{frame}{Implementation status}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\small
+\begin{tabular}{llr}
+\toprule
+ & Module & Status \\
+\midrule
+M1 & API facade (FastAPI) & built \\
+M2 & Cascade router & built \\
+M3 & Policy and calibration & built \\
+M4 & Model backends & built \\
+M5 & Agent workflow (LangGraph) & built \\
+M6 & Study pipeline & built \\
+M7 & Sovereignty monitor & built \\
+M8 & Evaluation harness & built \\
+M9 & Packaging (Docker) & planned \\
+M10 & Difficulty predictor & planned \\
+\bottomrule
+\end{tabular}
+\column{0.42\textwidth}
+\large\textbf{\modulesDone{} of \modulesTotal{} modules}\\[4pt]
+\normalsize
+\slocImplemented{} source lines, \classCount{} classes\\
+\testsPassed{} automated tests\\
+\coveragePercent{} line coverage (95--100\% on the service)\\
+Lint-clean, formatted
+\end{columns}
+\end{frame}
+
+\begin{frame}{Testing: do the tests catch faults?}
+\begin{itemize}
+\item \textbf{Unit} tests for every rule, signal and parser
+\item \textbf{Statistical validity:} the certified rule must keep its promise, the plug-in rules must not
+\item \textbf{Integration:} collector $\to$ logs $\to$ calibration $\to$ running app $\to$ harness
+\item \textbf{Concurrency, live runs on real models}
+\item \textbf{Fault injection:} \textbf{22} deliberate bugs put in one at a time, \textbf{all 22} detected
+\end{itemize}
+\vspace{0.6em}
+\begin{block}{A bug only the real models could show}
+Every request failed on the first live run (MLX binds GPU streams to the creating thread). Mock tests had passed. Fixed by giving each model its own thread; a new test fails if the bug returns.
+\end{block}
+\end{frame}
+
+\begin{frame}{Results on real data: \realN{} questions, 3B 4-bit model}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\centering
+\resizebox{\linewidth}{!}{\input{../report/generated/riskcov_plot}}
+
+\small The more selective the model, the fewer wrong answers it keeps: error \realRiskAtQuarter{} for its top quarter, \realErrorAll{} overall.
+\column{0.45\textwidth}
+\small\textbf{Does each rule keep its promise?}\\
+Target error 0.25, allowed miss 10\%, \realDraws{} trials.
+\vspace{0.4em}
+
+\begin{tabular}{lrr}
+\toprule
+Rule & Broke it & Small kept \\
+\midrule
+Fixed threshold & \realViolFixed & \realKeptFixed \\
+Plug-in & \realViolPlugin & \realKeptPlugin \\
+Isotonic & \realViolIso & \realKeptIso \\
+\textbf{Certified} & \textbf{\realViolLtt} & \textbf{\realKeptLtt} \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Live demonstration}
+\begin{enumerate}
+\item \code{uv run pytest}: the suite, no model needed
+\item Start the service: \code{/docs}, \code{/policy} (calibrated, with provenance)
+\item Ask a question: see the tier, confidence, threshold; then one that escalates
+\item \code{/agent/run}: the workflow trace
+\item Real 3B and 8B models, 30 held-out questions: 25 right, 8 escalated
+\item Sovereignty monitor: no connection to anything but this machine
+\end{enumerate}
+\vspace{0.5em}
+\small Not yet measured: the effect of changing precision or subject on the guarantee. The machinery is built and tested; the real data is next.
+\end{frame}
+
+\begin{frame}{Tools, and the plan to the final review}
+\begin{columns}[T]
+\column{0.45\textwidth}
+\textbf{Tools}\small
+\begin{itemize}
+\item UML: PlantUML (9 diagrams)
+\item Report and slides: LaTeX
+\item Testing: pytest, coverage, fault injection
+\item Standards: ruff; environment: uv
+\item Runtime: MLX, FastAPI, LangGraph
+\end{itemize}
+\column{0.55\textwidth}
+\textbf{Next three to four weeks}\small
+\begin{itemize}
+\item Precision-transfer results (BF16, 8-bit, 4-bit)
+\item Domain question set and shift experiments
+\item Controlled latency, packet-capture proof
+\item Docker packaging; difficulty predictor
+\item Final report, slides, archive
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[plain]
+\centering
+\vspace{3cm}
+{\Huge Questions}\\[1em]
+\large Report, diagrams, code and logs are in the project repository
+\end{frame}
+
+\end{document}

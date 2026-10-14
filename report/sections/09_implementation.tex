@@ -1,0 +1,132 @@
+\section{Implementation, testing and results}\label{sec:impl}
+
+\subsection{Technology and environment}
+\begin{table}[ht]
+\centering\small
+\caption{Environment and versions (pinned in \code{uv.lock}, \code{models.lock.json} and \code{scripts/setup_tools.py}).}
+\label{tab:stack}
+\begin{tabular}{L{3.8cm}L{10.2cm}}
+\toprule
+Item & Version or detail \\
+\midrule
+Hardware and system & MacBook Air, Apple M5, 16\,GB shared memory, macOS 27.0.1 \\
+Language and environment & Python 3.12.15 managed by \code{uv} 0.12.22 \\
+Model runtime & MLX 0.32.3 and mlx-lm 0.32.0 (Apple GPU through Metal) \\
+Models & Llama~3.2~3B Instruct (BF16, 4-bit) and Llama~3.1~8B Instruct (8-bit, 4-bit), MLX builds, group size 64 \\
+Service & FastAPI 0.143.0, uvicorn 0.54.0, Pydantic 2.14.1, LangGraph 1.2.14 \\
+Numerics & NumPy 2.5.3, SciPy 1.18.1, scikit-learn 1.9.1, PyArrow 26.0.0 \\
+Quality tools & pytest 9.1.1, pytest-cov 7.1.0, ruff 0.17.0 \\
+Documents & tectonic 0.17.0 (LaTeX), PlantUML 1.2026.8 on Eclipse Temurin Java 21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Repository structure}
+\begin{lstlisting}
+orchestration/   service: schemas, config, backend, policy, calibrate, router,
+                 graph_agent, main                                     (M1-M5)
+study/           records, prompts, mmlu, engines, mlx_engine, collect, signals,
+                 analyze, verify_model, bench, check_engine, synthetic,
+                 replay/{rules, metrics, experiment}                   (M3, M4, M6)
+sovereignty/     egress_monitor                                        (M7)
+evaluation/      harness                                               (M8)
+tests/           automated tests, one file per area
+scripts/         setup_tools, models, archive, build_report, gen_report_tables
+runs/            collection logs and manifests (the evidence behind the tables)
+docs/uml/        UML sources;  report/, slides/  LaTeX sources and figures
+\end{lstlisting}
+
+\subsection{Implementation status}
+\modulesDone{} of the \modulesTotal{} designed modules are implemented (Table~\ref{tab:modules}): \slocImplemented{} source lines in \classCount{} classes
+and a set of functions. The paradigm is object-oriented where state or substitution matters (backends, policy, repository, workflow, monitor), with immutable value objects and
+interfaces written as protocols, and procedural for numerical routines, which take arrays and return a threshold or a table. The two missing modules are the container packaging (M9) and the
+learned difficulty predictor (M10).
+
+\subsection{Coding standards}
+\begin{itemize}
+\item \textbf{Naming:} lower-case names with underscores for functions and variables, capitalised names for classes, names that say what a thing is (\code{letter_logprobs}, \code{repair_truncated_tail}).
+\item \textbf{Layout and lint:} one formatter and one linter (ruff, rules for style, imports, naming, bug patterns, simplification and modern syntax; line limit 130). The project is lint-clean and every file is formatted.
+\item \textbf{Documentation in code:} every module opens with a docstring stating purpose and limits; comments give the reason for a choice, not a restatement of the line.
+\item \textbf{Types and contracts:} type hints throughout; messages and records are validated models; value objects are frozen.
+\item \textbf{No dead code:} helpers that nothing used were removed when found.
+\item \textbf{Errors:} explicit messages that name the offending value, file or line.
+\end{itemize}
+
+\subsection{Testing}\label{sec:testing}
+Every module is tested at the level that fits it. Table~\ref{tab:tests} lists the \testsPassed{} tests (\testSloc{} lines of test code) by file. Overall line coverage is \coveragePercent{} and
+that of the implemented module files is \moduleCoverage{}; the service modules are at 95--100\%. The files with no automated coverage need a real model and a GPU: the MLX engine, the benchmark and the smoke test. They were
+exercised directly (below).
+
+\input{generated/tests}
+
+\textbf{Kinds of test.}
+\begin{itemize}
+\item \emph{Unit:} hand-checkable cases for every rule, signal and parser.
+\item \emph{Statistical validity:} on synthetic data where the truth is known, the certified rule must violate its target in at most a fraction $\delta$ of 1\,000 trials (within three standard errors) while the plug-in rules must not, so the check has the power to fail.
+\item \emph{Integration:} collector to log to analysis to calibration to a running application to the harness, all on the mock; the workflow against the plain cascade; real files through the loader.
+\item \emph{Concurrency:} an engine called from many threads never has two calls inside it at once, and never leaves its own thread.
+\item \emph{Live:} the complete system on the real models (Section~\ref{sec:results}).
+\end{itemize}
+
+\textbf{Do the tests detect faults?} A passing suite proves little if its tests are weak, so we injected faults on purpose, one at a time, into a copy of the project and required the suite to fail. All \textbf{22} faults were detected. Examples: the accept/defer decision inverted;
+the escalated answer discarded; the threshold boundary excluded; the workflow routing reversed; the few-shot prefix recomputed on every request; the model's thread confinement removed; every address treated as loopback; the percentile weight wrong; an unknown subject crashing the server;
+any number of choices accepted; a trailing space added to the prompt; a p-value made lenient; the scan started from the liberal end of the grid; resumption redoing finished work.
+
+\textbf{A fault the mock could not show.} The first live run on real models failed on every request, because MLX binds its GPU streams to the thread that created a model while the web server answers on other threads. All mock tests had passed. We fixed the design (Section~\ref{sec:arch}) and added a test that fails if the
+bug returns. This is the reason the live run is part of the test strategy.
+
+\subsection{Integration}
+The modules are integrated through files and interfaces rather than shared state. Figure~\ref{fig:seqcal} shows the path from a model to a served decision. Collection writes logs; calibration reads them and writes a policy; the service loads the policy at start-up and stores no queries. Tests exercise each hand-over, and the live run exercises all of them together.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.97\linewidth]{08_sequence_calibration.png}
+\caption{From a model to a served decision (UML sequence diagram): collection, calibration and start-up.}
+\label{fig:seqcal}
+\end{figure}
+
+\subsection{Results and demonstration}\label{sec:results}
+\textbf{Setup.} The small model is Llama~3.2~3B Instruct in 4-bit. The prompt is a five-shot multiple-choice prompt (template \code{mmlu_5shot_v1}); the answer is read from the probability of the four answer letters. \realN{} questions were sampled from the MMLU test split \cite{hendrycks2021} and logged offline with network
+access disabled. The prompt works for this model: the lowest total probability on the four valid letters over all questions is \realValidMass{}.
+
+\begin{table}[ht]
+\centering\small
+\caption{The 3B 4-bit model on \realN{} real questions.}
+\label{tab:real}
+\begin{tabular}{lr}
+\toprule
+Measure & Value \\
+\midrule
+Accuracy & \realAccuracy \\
+Average confidence (highest answer probability) & \realMeanConfidence \\
+Over-confidence (confidence minus accuracy) & \realOverconfidence \\
+Expected calibration error & \realECE \\
+Area under the ROC curve (confidence ranks right above wrong) & \realAUROC \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{generated/realdata}
+
+\textbf{What the results say.}
+\begin{itemize}
+\item The model is \emph{over-confident}: its average confidence exceeds its accuracy by \realOverconfidence{} (Table~\ref{tab:real}). A fixed threshold on raw confidence therefore cannot be read as a probability of being right.
+\item Its confidence \emph{ranks} answers well (area under the curve \realAUROC{}), so being selective works: the error among the answers it is most sure of is \realRiskAtQuarter{} for the top quarter and \realRiskAtHalf{} for the top half, against \realErrorAll{} overall (Figure~\ref{fig:riskcov}).
+\item Accuracy and confidence differ by subject group (Table~\ref{tab:groups}); a policy calibrated on some groups meets questions from others, which is the shift the study measures.
+\item The rules differ sharply in whether they keep their promise (Table~\ref{tab:realguarantee}). On real data with no shift, the certified rule broke its target in \realViolLtt{} of \realDraws{} trials and still kept \realKeptLtt{} of questions on the small model. The plug-in rule broke it in \realViolPlugin{} and the isotonic rule in \realViolIso{}, against a promised 10\%. The fixed threshold never broke it but kept only \realKeptFixed{} on the small model, because it is cautious by accident and not by calculation.
+\end{itemize}
+
+\textbf{The whole system, live.} A policy was calibrated from 2\,000 logged answers (certified rule, target error rate 0.25, miss probability 0.10; threshold 0.648 on the highest answer probability). The service was started with the real 3B and 8B models, and the harness sent 30 held-out
+questions that were in no log. Results: 25 of 30 answers right; 8 of 30 questions escalated to the large model; the small model was right on 18 of the 22 answers it kept (81.8\%, an error rate of 18.2\% against the 25\% target) and the large model on 7 of the 8 it was asked. During the run the monitor made 114 polls of the service's processes over 75 seconds, saw at most two sockets open at once,
+and found no connection to anything but this machine. A \texttt{/agent/run} request returned the workflow trace \code{classify, answer_small, verify, finalize}.
+
+Thirty questions is a very small sample (a 95\% interval for 25 of 30 is roughly 66\% to 93\%), so this run demonstrates that the parts work together, not the system's accuracy. Its latency (mean 9.1\,s) is not a performance figure: every question had a different subject, so each paid for a fresh few-shot prefix on both models, the process ran at
+background priority on a fanless laptop, and a video was playing. Controlled latency measurement is planned (Section~\ref{sec:plan}).
+
+\subsection{Limitations}
+\begin{itemize}
+\item One model family and one prompt style; multiple-choice questions only.
+\item The results above are for the 3B 4-bit model without any shift. The effect of changing precision or subject, the central research question, has the machinery built and tested but not yet measured on real data.
+\item Quantization is the publisher's MLX scheme (group size 64); its exact conversion recipe is not recorded in the model files, and results may differ for other schemes.
+\item Apple-only runtime; a laptop without a fan throttles under long runs.
+\end{itemize}

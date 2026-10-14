@@ -1,0 +1,153 @@
+{
+  "coverage_percent": 80.4,
+  "created": "2026-10-14T19:01:31",
+  "files": {
+    "evaluation/__init__.py": {
+      "covered": 0,
+      "statements": 0
+    },
+    "evaluation/harness.py": {
+      "covered": 97,
+      "statements": 105
+    },
+    "orchestration/__init__.py": {
+      "covered": 0,
+      "statements": 0
+    },
+    "orchestration/backend.py": {
+      "covered": 74,
+      "statements": 78
+    },
+    "orchestration/calibrate.py": {
+      "covered": 31,
+      "statements": 32
+    },
+    "orchestration/config.py": {
+      "covered": 17,
+      "statements": 17
+    },
+    "orchestration/graph_agent.py": {
+      "covered": 56,
+      "statements": 56
+    },
+    "orchestration/main.py": {
+      "covered": 45,
+      "statements": 45
+    },
+    "orchestration/policy.py": {
+      "covered": 51,
+      "statements": 51
+    },
+    "orchestration/router.py": {
+      "covered": 25,
+      "statements": 25
+    },
+    "orchestration/schemas.py": {
+      "covered": 69,
+      "statements": 69
+    },
+    "sovereignty/__init__.py": {
+      "covered": 0,
+      "statements": 0
+    },
+    "sovereignty/egress_monitor.py": {
+      "covered": 138,
+      "statements": 158
+    },
+    "study/__init__.py": {
+      "covered": 0,
+      "statements": 0
+    },
+    "study/analyze.py": {
+      "covered": 156,
+      "statements": 165
+    },
+    "study/bench.py": {
+      "covered": 0,
+      "statements": 61
+    },
+    "study/check_engine.py": {
+      "covered": 0,
+      "statements": 44
+    },
+    "study/collect.py": {
+      "covered": 86,
+      "statements": 90
+    },
+    "study/demo.py": {
+      "covered": 0,
+      "statements": 42
+    },
+    "study/engines.py": {
+      "covered": 43,
+      "statements": 43
+    },
+    "study/mlx_engine.py": {
+      "covered": 0,
+      "statements": 90
+    },
+    "study/mmlu.py": {
+      "covered": 43,
+      "statements": 44
+    },
+    "study/prompts.py": {
+      "covered": 23,
+      "statements": 23
+    },
+    "study/records.py": {
+      "covered": 79,
+      "statements": 80
+    },
+    "study/replay/__init__.py": {
+      "covered": 0,
+      "statements": 0
+    },
+    "study/replay/experiment.py": {
+      "covered": 37,
+      "statements": 38
+    },
+    "study/replay/metrics.py": {
+      "covered": 19,
+      "statements": 19
+    },
+    "study/replay/rules.py": {
+      "covered": 69,
+      "statements": 69
+    },
+    "study/signals.py": {
+      "covered": 70,
+      "statements": 71
+    },
+    "study/synthetic.py": {
+      "covered": 49,
+      "statements": 49
+    },
+    "study/verify_model.py": {
+      "covered": 35,
+      "statements": 67
+    }
+  },
+  "tests_by_file": {
+    "test_analyze.py": 9,
+    "test_api.py": 21,
+    "test_archive.py": 10,
+    "test_backend.py": 12,
+    "test_calibrate_cli.py": 3,
+    "test_collect.py": 14,
+    "test_egress_monitor.py": 26,
+    "test_harness.py": 17,
+    "test_ltt_validity.py": 10,
+    "test_mmlu.py": 9,
+    "test_models_lock.py": 4,
+    "test_policy.py": 19,
+    "test_prompts.py": 5,
+    "test_records.py": 12,
+    "test_router.py": 14,
+    "test_rules.py": 14,
+    "test_setup_tools.py": 9,
+    "test_signals.py": 13,
+    "test_synthetic.py": 5,
+    "test_verify_model.py": 4
+  },
+  "tests_passed": 230
+}

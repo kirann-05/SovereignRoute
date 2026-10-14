@@ -1,0 +1,62 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+
+interface Rule <<Strategy>> {
+  +fit(score, correct, alpha, delta) : float
+}
+
+class FixedThreshold <<R0>> {
+  +theta : float
+}
+class EmpiricalRisk <<plug-in>>
+class IsotonicPlugIn <<R1, isotonic>>
+class LearnThenTest <<R2, certified>>
+class LearnThenTestBonferroni <<R2b>>
+
+class PolicyInfo <<API model>> {
+  +rule : str
+  +signal : str
+  +threshold : float
+  +alpha : float
+  +delta : float
+  +n_calibration : int
+  +calibrated_on : str
+  +created : str
+  +calibrated : bool
+}
+
+class DeferralPolicy {
+  +accepts(confidence) : bool
+  +info() : PolicyInfo
+}
+
+class PolicyRepository <<Repository>> {
+  +path : Path
+  +load() : DeferralPolicy
+  +save(policy)
+}
+
+class Calibrator <<function calibrate()>> {
+  +calibrate(scored, rule, signal, alpha, delta, source) : DeferralPolicy
+}
+
+class Scored {
+  +correct : array
+  +msp : array
+  +margin : array
+  +ent : array
+  +itemset(signal) : ItemSet
+}
+
+Rule <|.. FixedThreshold
+Rule <|.. EmpiricalRisk
+Rule <|.. IsotonicPlugIn
+Rule <|.. LearnThenTest
+Rule <|.. LearnThenTestBonferroni
+PolicyInfo <|-- DeferralPolicy
+Calibrator ..> Rule : selects one
+Calibrator ..> Scored : reads
+Calibrator ..> DeferralPolicy : produces
+PolicyRepository ..> DeferralPolicy : persists
+@enduml

@@ -1,0 +1,37 @@
+@startuml
+!include _style.puml
+!pragma layout smetana
+left to right direction
+
+actor "Client\napplication" as Client
+actor "Operator" as Operator
+actor "Auditor" as Auditor
+
+rectangle "SovereignRoute" {
+  usecase "Ask a multiple-choice\nquestion" as UC1
+  usecase "Apply the deferral\npolicy" as UC2
+  usecase "Escalate to the\nlarge model" as UC3
+  usecase "View the active policy\nand its provenance" as UC4
+  usecase "Check service health" as UC5
+  usecase "Collect evaluation logs\nfrom a model" as UC6
+  usecase "Verify model integrity" as UC7
+  usecase "Calibrate a deferral policy\nfrom the logs" as UC8
+  usecase "Measure the guarantee under\nquantization and domain shift" as UC9
+  usecase "Evaluate the running\nservice end to end" as UC10
+  usecase "Check that nothing leaves\nthe machine" as UC11
+}
+
+Client --> UC1
+Client --> UC4
+Operator --> UC5
+Operator --> UC6
+Operator --> UC8
+Operator --> UC9
+Operator --> UC10
+Auditor --> UC4
+Auditor --> UC11
+
+UC1 ..> UC2 : <<include>>
+UC3 ..> UC1 : <<extend>>\n(policy defers)
+UC6 ..> UC7 : <<include>>
+@enduml

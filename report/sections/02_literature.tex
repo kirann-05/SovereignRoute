@@ -1,0 +1,45 @@
+\section{Literature review and the gap}\label{sec:lit}
+
+We reviewed recent work on routing between language models, on making the routing decision reliable, and on how
+quantization and a change of domain affect that reliability. Table~\ref{tab:lit} summarises what each paper does and, in the last column,
+the requirement it gave us (identifiers refer to Section~\ref{sec:req}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Literature reviewed and the requirements it produced.}
+\label{tab:lit}
+\begin{tabular}{L{2.7cm}L{5.0cm}L{4.5cm}L{2.2cm}}
+\toprule
+Work & What it does & What it leaves open & Requirement \\
+\midrule
+UCCI \cite{kotte2026ucci} & Maps token-margin uncertainty to an error probability with isotonic regression; picks the threshold by constrained cost minimisation. & One task, one domain; no quantization or shift tested; names recalibration as future need. & FR-4, FR-8 \\
+Conformal Cascade \cite{cc2026} & Defers when a conformal prediction set is not a single answer; distribution-free coverage guarantee. & Calibration and test data are exchangeable by construction; needs a finite answer set and many samples per query. & NFR-1, FR-8 \\
+RACER \cite{racer2026} & Controls the risk of choosing the wrong model, with distribution-free guarantees. & Guarantee assumes calibration data match deployment. & FR-3 \\
+RouteNLP \cite{routenlp2026} & Uses conformal prediction to set initial thresholds in a production router with an eight-week pilot. & Thresholds are a starting point that needs monitoring. & FR-5 \\
+Calibrate-Then-Delegate \cite{ctd2026} & Multiple-testing calibration gives risk and budget guarantees for a cascade. & Safety-monitoring setting, probes on internal states. & FR-3 \\
+Zellinger and Thomson \cite{zellinger2024} & Abstention chains; 50--100 labels halve calibration error compared with Platt scaling. & No certified bound on accepted-answer error; no shift. & FR-8 \\
+Dekoninck et al. \cite{dekoninck2024} & Optimal combination of routing and cascading; the quality estimator is the critical part. & Estimators evaluated on API models. & FR-2 \\
+RouterBench \cite{routerbench2024} & A benchmark of more than 400\,000 outcomes from hosted models. & Contains no outputs of small local models. & FR-7 \\
+Proskurina et al. \cite{proskurina2024} & 4-bit GPTQ lowers confidence, most on questions the full model was already unsure about. & No routing or cascade. & NFR-1, FR-4 \\
+Cacioli \cite{cacioli2026} & Quantization reshapes how confidence tracks accuracy by domain while ranking power is preserved. & No routing or cascade. & FR-4 \\
+DS-CP \cite{dscp2025} & Re-weights calibration samples by closeness to the test prompt to keep conformal coverage under domain shift. & Not applied to cascades. & FR-8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The gap}
+The calibrated cascades \cite{kotte2026ucci,cc2026} are evaluated where their guarantees are easiest to meet:
+calibration and test data are drawn from the same source, and the models run at full precision. An on-premise
+deployment violates both: the model is quantized to fit the hardware, and the questions come from the site's own
+domain. Work on quantization shows that confidence changes \cite{proskurina2024,cacioli2026}; work on shift shows that
+conformal guarantees can fail \cite{dscp2025}. The papers we reviewed do not connect the two for a cascade, and none states how
+many in-domain labels are needed to restore a guarantee. We state this as the result of a bounded literature search, not as a proof that no such work exists.
+
+\subsection{What the review requires of the design}
+\begin{enumerate}[label=\textbf{L\arabic*.}]
+\item The threshold must come from labelled data of the model \emph{as deployed}, since quantization changes confidence (FR-4).
+\item A formal error target $(\alpha,\delta)$ must be part of the interface, not an internal constant (FR-3, FR-5).
+\item The system must be able to measure how the guarantee degrades, because the literature assumes it holds (FR-8, NFR-1).
+\item It needs its own data from local models, because public routing benchmarks contain none (FR-7).
+\item The confidence signal must be cheap: one forward pass, not sixteen samples per query (FR-2, NFR-3).
+\end{enumerate}
