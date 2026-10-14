@@ -51,7 +51,7 @@ const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "SovereignRoute: Review 2";
-pres.author = "Kiran Patil, Udita B, Laxmi B";
+pres.author = "Kiran Patil, Udita B, Laxmi B, Pramod";
 // Scheme colors when the theme can be written into the file (the pptx skill's apply_theme.js); plain hex otherwise,
 // so the deck looks the same when rebuilt anywhere with only `npm ci`.
 const C = THEME_JS ? pres.SchemeColor : { text1: H.dk1, text2: H.dk2, accent1: H.accent1, accent2: H.accent2 };
@@ -107,7 +107,8 @@ s.addText([
   { text: "Calibrated model escalation for on-premise language-model serving", options: { breakLine: true } },
   { text: " ", options: { breakLine: true } },
   { text: "Problem statement SIH26117 (MRPL): Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs", options: { fontSize: 16, color: H.lt1, breakLine: true } },
-  { text: "Kiran Patil (01FE24BCI407) · Udita B · Laxmi B · Guide: [guide's name]", options: { fontSize: 16, color: H.lt1, breakLine: true } },
+  { text: "Kiran Patil (01FE24BCI407) · Udita B (01FE23BCS095) · Laxmi B (01FE23BCS146) · Pramod (01FE21BCS056)", options: { fontSize: 16, color: H.lt1, breakLine: true } },
+  { text: "Guide: Ms. Nirmala Patil", options: { fontSize: 16, color: H.lt1, breakLine: true } },
   { text: "KLE Technological University, Hubballi · Senior Design Project Review 2 · 15 October 2026", options: { fontSize: 14, color: H.accent5 } },
 ], { placeholder: "body" });
 s.addNotes("Open by naming the problem statement number and title. Everything in this deck is a deeper treatment of that same statement.");

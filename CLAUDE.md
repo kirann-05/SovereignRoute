@@ -7,8 +7,10 @@ Read this before doing anything else in this repo.
 Smart India Hackathon 2026 problem statement **SIH26117**, "Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs" (sponsor: MRPL). Also the Senior Design Project (7th semester, BE CSAIE, KLE Technological University, Hubballi) for:
 
 - **Kiran Patil** (01FE24BCI407): routing/calibration, deployment
-- **Udita B**: orchestration API, Docker packaging
-- **Laxmi B**: evaluation harness, task taxonomy, sovereignty monitor
+- **Udita B** (01FE23BCS095): orchestration API, Docker packaging
+- **Laxmi B** (01FE23BCS146): evaluation harness, task taxonomy, sovereignty monitor
+- **Pramod** (01FE21BCS056): role to confirm
+- Guide: **Ms. Nirmala Patil**
 
 The team also owes the mentor a **research paper**. The mentor let the team pick this PS on that promise, and expects a draft (framing + methodology, no results needed) around the halfway point.
 
