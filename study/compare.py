@@ -200,12 +200,11 @@ def throughput(run_dir: Path, config_id: str) -> float:
     return m["items_new"] / m["seconds"]
 
 
-def cascade_rows(run_dir: Path, alphas, delta, seed) -> list[dict]:
-    """End-to-end on the questions logged for all three configurations, one split: always-3B, always-8B,
-    and the cascade under each method. Relative compute is time per question against always-8B, with
-    the 3B model always run first and the 8B model only for deferred questions."""
-    full, quant, large = align_probs(*(load_probs(run_dir, c) for c in ("S_bf16", "S_4bit", "L_4bit")))
-    t_s, t_l = 1 / throughput(run_dir, "S_4bit"), 1 / throughput(run_dir, "L_4bit")
+N_SPLITS = 20
+
+
+def _cascade_split(full, quant, large, t_s, t_l, alphas, delta, seed) -> list[dict]:
+    """One random pilot/calibration/test split: always-8B, always-3B, and the cascade under each method."""
     split = three_way_split(len(quant), seed)
     t = split.test
     out = [
@@ -215,10 +214,10 @@ def cascade_rows(run_dir: Path, alphas, delta, seed) -> list[dict]:
          "kept_error": float((~quant.correct[t]).mean()), "compute": t_s / t_l},
     ]  # fmt: skip
     test_q, test_l = quant.take(t), large.take(t)
+    grid_full = grid_from_pilot(full.p1[split.pilot], top_acceptance=0.2)
+    grid_quant = grid_from_pilot(quant.p1[split.pilot], top_acceptance=0.2)
+    pool_full, pool_quant = full.take(split.pool), quant.take(split.pool)
     for alpha in alphas:
-        grid_full = grid_from_pilot(full.p1[split.pilot], top_acceptance=0.2)
-        grid_quant = grid_from_pilot(quant.p1[split.pilot], top_acceptance=0.2)
-        pool_full, pool_quant = full.take(split.pool), quant.take(split.pool)
         accepts = {
             "UCCI-style isotonic, calibrated at BF16": test_q.p1
             >= IsotonicPlugIn(grid_full).fit(pool_full.p1, pool_full.correct, alpha, delta),
@@ -235,6 +234,38 @@ def cascade_rows(run_dir: Path, alphas, delta, seed) -> list[dict]:
             )  # fmt: skip
     for r in out:
         r["n_test"] = len(t)
+    return out
+
+
+def cascade_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS) -> list[dict]:
+    """End-to-end on the questions logged for all three configurations, averaged over n_splits random
+    pilot/calibration/test splits (seeds seed .. seed + n_splits - 1), so one lucky split cannot set the
+    headline. Relative compute is time per question against always-8B, with the 3B model always run first
+    and the 8B model only for deferred questions. `kept_error` is the error of the kept answers pooled over
+    splits; `accuracy_sd` is the spread of the cascade accuracy across splits."""
+    full, quant, large = align_probs(*(load_probs(run_dir, c) for c in ("S_bf16", "S_4bit", "L_4bit")))
+    t_s, t_l = 1 / throughput(run_dir, "S_4bit"), 1 / throughput(run_dir, "L_4bit")
+    per_split = [_cascade_split(full, quant, large, t_s, t_l, alphas, delta, seed + i) for i in range(n_splits)]
+    out = []
+    for k, first in enumerate(per_split[0]):
+        rows = [split[k] for split in per_split]
+        kept_n = np.array([r["kept"] * r["n_test"] for r in rows])
+        errs = [r["kept_error"] for r in rows]
+        out.append(
+            {
+                "method": first["method"],
+                "alpha": first["alpha"],
+                "accuracy": float(np.mean([r["accuracy"] for r in rows])),
+                "accuracy_sd": float(np.std([r["accuracy"] for r in rows])),
+                "kept": float(np.mean([r["kept"] for r in rows])),
+                "kept_error": None
+                if errs[0] is None
+                else float(sum(e * n for e, n in zip(errs, kept_n, strict=True)) / max(kept_n.sum(), 1)),
+                "compute": float(np.mean([r["compute"] for r in rows])),
+                "n_test": first["n_test"],
+                "n_splits": n_splits,
+            }
+        )
     return out
 
 

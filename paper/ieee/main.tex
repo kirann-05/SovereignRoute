@@ -61,8 +61,9 @@ Deployed at 4-bit with a target error of 0.25, the base methods as published kep
 \cmpErrOursPrecReATwentyFive{} and broke it in \cmpViolOursPrecReATwentyFive{}, within the allowed 10\%. Under a
 shift to STEM subjects the base methods broke it in \cmpViolIsoSubjPubATwentyFive{} and
 \cmpViolConfSubjPubATwentyFive{} of calibrations and the protocol in \cmpViolOursSubjReATwentyFive{}. End to end, the
-protocol's cascade matched the accuracy of the 8B model (\ccAccOursATwentyFive{} against \ccAccLarge{}) with
-\ccSavingOursATwentyFive{} less compute, whereas the base methods lost 2.3 to 2.5 points of accuracy. The guarantee
+protocol's cascade came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{},
+averaged over \ccSplits{} splits) with \ccSavingOursATwentyFive{} less compute, whereas the base methods lost more
+than two points and broke their error promise. The guarantee
 costs labels: restoring it under subject shift needed about 150 to 200 in-domain labels, more than the 50 to 100 often
 assumed to suffice for calibration.
 \end{abstract}
@@ -384,14 +385,15 @@ conditions (\cmpViolOursPrecReATwentyFive{} and \cmpViolOursSubjReATwentyFive{})
 recalibrated base methods). The price is acceptance: the protocol keeps fewer questions on the small model, most of all
 under subject shift, where only \cmpKeptOursSubjReATwentyFive{} of STEM questions are kept.
 
-Table~\ref{tab:comparecascade} turns these thresholds into a full cascade with the 8B 4-bit model on the
-\ccNtest{} test questions logged for every configuration. Relative compute is time per question against always using
+Table~\ref{tab:comparecascade} turns these thresholds into a full cascade with the 8B 4-bit model, averaged over
+\ccSplits{} random pilot/calibration/test splits of the questions logged for every configuration (\ccNtest{} test
+questions each). Relative compute is time per question against always using
 the 8B model, from the measured collection throughput of each model (3B 4-bit: one question costs
 \ccComputeSmall{} of an 8B question).
 
 \begin{table}[H]
 \centering
-\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (one split). Acc.: cascade accuracy;
+\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (mean of \ccSplits{} splits). Acc.: cascade accuracy;
 Kept: share answered by the 3B model; Kept err.: error of those answers; Compute: time relative to always 8B.}
 \label{tab:comparecascade}
 \setlength{\tabcolsep}{3.5pt}
@@ -404,13 +406,13 @@ Kept: share answered by the 3B model; Kept err.: error of those answers; Compute
 \end{tabular}
 \end{table}
 
-The protocol's cascade reaches the accuracy of the 8B model alone (\ccAccOursATwentyFive{}) at
-\ccComputeOursATwentyFive{} of its compute, and its kept answers are wrong \ccErrOursATwentyFive{} of the time, within
+The protocol's cascade reaches \ccAccOursATwentyFive{}, within one point of the 8B model alone
+(\ccAccLarge{}; the split-to-split spread of either is about two points), at \ccComputeOursATwentyFive{} of its
+compute, and its kept answers are wrong \ccErrOursATwentyFive{} of the time, within
 the target. The base methods save more compute (\ccComputeIsoATwentyFive{} and \ccComputeConfATwentyFive{}) by keeping
 more answers, but those answers are wrong \ccErrIsoATwentyFive{} and \ccErrConfATwentyFive{} of the time, above the
 promised 0.25, and the cascade loses accuracy (\ccAccIsoATwentyFive{} and \ccAccConfATwentyFive{}). At $\alpha=0.30$
-the protocol saves \ccSavingOursAThirty{} of compute at \ccAccOursAThirty{}. These cascade figures come from a single
-split and indicate rather than establish the trade-off.
+the protocol saves \ccSavingOursAThirty{} of compute at \ccAccOursAThirty{}.
 
 \subsection{Signal Quality Across Precisions}
 Table~\ref{tab:signals} summarises how well the confidence of each configuration tracks correctness. Both 3B
@@ -559,12 +561,12 @@ certificate is not required, at the cost of the violation rates seen in Table~\r
 
 \subsection{End-to-End Cascade}
 Table~\ref{tab:cascade} applies an LTT threshold, fitted on the 3B 4-bit calibration part, to the test part of the
-questions logged for both tiers, and reports the accuracy of the cascade against each model alone on one split. The
-end-to-end accuracy is reported, not controlled.
+questions logged for both tiers, and reports the accuracy of the cascade against each model alone, averaged over
+\cascSplits{} random splits. The end-to-end accuracy is reported, not controlled.
 
 \begin{table}[H]
 \centering
-\caption{Cascade accuracy on the shared test part (one split). Acc.\,\%: accuracy of the small model alone, the
+\caption{Cascade accuracy on the shared test part (mean of \cascSplits{} splits). Acc.\,\%: accuracy of the small model alone, the
 large model alone and the cascade; Kept: share answered by the small model.}
 \label{tab:cascade}
 \setlength{\tabcolsep}{3pt}
@@ -577,12 +579,12 @@ large model alone and the cascade; Kept: share answered by the small model.}
 \end{tabular}
 \end{table}
 
-With the 8B 4-bit tier and $\alpha=0.25$, the cascade reached \cascAccFourbitTwentyFive{} on the
-\cascNtestFourbitTwentyFive{} test questions, the same as the 8B model alone (\cascLFourbitTwentyFive{}) and above the
-3B model alone (\cascSFourbitTwentyFive{}), while the 3B model answered a share of \cascKeepFourbitTwentyFive{} of
+With the 8B 4-bit tier and $\alpha=0.25$, the cascade reached \cascAccFourbitTwentyFive{} on average over
+\cascSplits{} splits of \cascNtestFourbitTwentyFive{} test questions, within one point of the 8B model alone
+(\cascLFourbitTwentyFive{}) and well above the 3B model alone (\cascSFourbitTwentyFive{}), while the 3B model answered a share of \cascKeepFourbitTwentyFive{} of
 the questions itself, with \cascSkeptFourbitTwentyFive{} accuracy on those it kept. The kept answers are the easy
-ones by construction, so the large model handles a harder remainder. This is a single split and indicates rather than
-establishes the trade-off.
+ones by construction, so the large model handles a harder remainder. With the 8B 8-bit tier the same threshold gives
+a higher end-to-end accuracy, since the deferred questions go to a stronger model.
 
 \pending{latency and relative cost of the cascade against the 8B model alone, measured in a controlled run with cold
 and sustained (thermally loaded) conditions}
@@ -609,7 +611,7 @@ when the deployed model is quantized and the queries shift. On a Llama 3B/8B cas
 isotonic and conformal rules of the two closest systems, deployed as published, broke their error target in
 \cmpViolIsoSubjPubATwentyFive{} to \cmpViolConfSubjPubATwentyFive{} of calibrations, while a certified threshold
 recalibrated on the deployed model and on in-domain labels broke it in at most \cmpViolOursPrecReATwentyFive{}, and its
-cascade matched the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute. The Learn-then-Test rule held its
+cascade came within one point of the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute. The Learn-then-Test rule held its
 nominal violation rate when calibration matched deployment, while plug-in rules did not.
 Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLTTQuantQuantAThirty{} to
 \gvrLTTFullQuantAThirty{} at a target risk of 0.30, and a shift to STEM subjects raised it from \gvrLTTNoneThirty{} to

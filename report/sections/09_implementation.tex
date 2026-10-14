@@ -125,7 +125,8 @@ Deployed as published, both base methods broke the target in \cmpViolIsoSubjPubA
 \cmpViolConfSubjPubATwentyFive{} of calibrations, even on average (their kept answers were wrong up to
 \cmpErrConfSubjPubATwentyFive{} of the time); the protocol broke it in \cmpViolOursSubjReATwentyFive{} to
 \cmpViolOursPrecReATwentyFive{}, inside the 10\% allowed. End to end with the 8B model (Table~\ref{tab:comparecascade}),
-the protocol matched the 8B model's accuracy (\ccAccOursATwentyFive{}) with \ccSavingOursATwentyFive{} less compute,
+the protocol came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{}, averaged over
+\ccSplits{} random splits) with \ccSavingOursATwentyFive{} less compute,
 while the base methods saved more compute but lost accuracy and broke their error promise. The price of the guarantee is
 that fewer questions stay on the small model.
 
@@ -145,7 +146,7 @@ Method & Calibrated on & Err. & Broken (\%) & Kept \\
 
 \begin{table}[ht]
 \centering\small
-\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (one split of \ccNtest{} questions). Compute:
+\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (mean of \ccSplits{} random splits, \ccNtest{} test questions each). Compute:
 measured time per question relative to always using the 8B model.}
 \label{tab:comparecascade}
 \begin{tabular}{lrrrr}

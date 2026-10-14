@@ -37,7 +37,7 @@ deck `slides/main.pdf` has the same content in a slightly different order.
 | 5:00 | Decisions, detailed design: Learn-then-Test | 9, 10 |
 | 7:00 | Implementation, testing | 11, 12 |
 | 8:00 | Results on real data | 13 |
-| 8:45 | **Head-to-head with the base papers** (the improvement: 84-100% broken vs our 1-6%; 8B accuracy at 14% less compute) | 14 |
+| 8:45 | **Head-to-head with the base papers** (the improvement: 84-100% broken vs our 1-6%; within 1 point of the 8B at 18% less compute) | 14 |
 | 9:45 | **Live demo** | 15 |
 | 13:30 | Tools, plan, questions | 16, 17 |
 

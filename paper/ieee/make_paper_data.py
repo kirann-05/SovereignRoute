@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from study.analyze import descriptive, label_budget, load, precision_transfer, subject_shift, three_way_split  # noqa: E402
-from study.compare import comparison  # noqa: E402
+from study.compare import N_SPLITS, comparison  # noqa: E402
 from study.replay.rules import LearnThenTest, grid_from_pilot  # noqa: E402
 from study.signals import align  # noqa: E402
 
@@ -170,35 +170,45 @@ def budget(s) -> tuple[str, list[str], list[dict]]:
 
 
 def cascade_table(cfgs: dict) -> tuple[str, list[str]]:
-    """One split of the items logged for both tiers: LTT threshold from the small model's calibration
-    part, applied to the test part. End-to-end accuracy is reported, not controlled."""
+    """Items logged for both tiers, averaged over N_SPLITS random pilot/calibration/test splits: LTT threshold
+    from the small model's calibration part, applied to the test part. End-to-end accuracy is reported, not
+    controlled."""
     out, macros = [], []
     for lcfg in ("L_4bit", "L_8bit"):
         if lcfg not in cfgs or "S_4bit" not in cfgs:
             out.append(rf"3B 4-bit $\rightarrow$ {LABEL[lcfg]} & \multicolumn{{5}}{{c}}{{\textit{{collection pending}}}} \\")
             continue
         s, l_ = align(cfgs["S_4bit"], cfgs[lcfg])
-        split = three_way_split(len(s), SEED)
-        grid = grid_from_pilot(s.msp[split.pilot], top_acceptance=0.2)
-        t = split.test
         for alpha in ALPHAS:
-            theta = LearnThenTest(grid).fit(s.msp[split.pool], s.correct[split.pool], alpha, DELTA)
-            keep = s.msp[t] >= theta
-            casc = np.where(keep, s.correct[t], l_.correct[t])
+            acc_s, acc_l, casc, kept, kept_right, kept_n, n_test = [], [], [], [], 0, 0, 0
+            for i in range(N_SPLITS):
+                split = three_way_split(len(s), SEED + i)
+                grid = grid_from_pilot(s.msp[split.pilot], top_acceptance=0.2)
+                t = split.test
+                theta = LearnThenTest(grid).fit(s.msp[split.pool], s.correct[split.pool], alpha, DELTA)
+                keep = s.msp[t] >= theta
+                acc_s.append(s.correct[t].mean())
+                acc_l.append(l_.correct[t].mean())
+                casc.append(np.where(keep, s.correct[t], l_.correct[t]).mean())
+                kept.append(keep.mean())
+                kept_right += int(s.correct[t][keep].sum())
+                kept_n += int(keep.sum())
+                n_test = len(t)
+            a_s, a_l, a_c, k = (float(np.mean(x)) for x in (acc_s, acc_l, casc, kept))
             out.append(
                 rf"3B 4-bit $\rightarrow$ {LABEL[lcfg]} & {alpha:.2f} & "
-                rf"{pct(s.correct[t].mean())} & {pct(l_.correct[t].mean())} & "
-                rf"{pct(casc.mean())} & {keep.mean():.2f} \\"
+                rf"{pct(a_s)} & {pct(a_l)} & {pct(a_c)} & {k:.2f} \\"
             )
             tag = f"{lcfg[2:]}{int(round(alpha * 100))}"
             macros += [
-                macro(f"cascAcc{tag}", pct(casc.mean()) + r"\%"),
-                macro(f"cascKeep{tag}", f"{keep.mean():.2f}"),
-                macro(f"cascS{tag}", pct(s.correct[t].mean()) + r"\%"),
-                macro(f"cascL{tag}", pct(l_.correct[t].mean()) + r"\%"),
-                macro(f"cascSkept{tag}", pct(s.correct[t][keep].mean()) + r"\%"),
-                macro(f"cascNtest{tag}", len(t)),
+                macro(f"cascAcc{tag}", pct(a_c) + r"\%"),
+                macro(f"cascKeep{tag}", f"{k:.2f}"),
+                macro(f"cascS{tag}", pct(a_s) + r"\%"),
+                macro(f"cascL{tag}", pct(a_l) + r"\%"),
+                macro(f"cascSkept{tag}", pct(kept_right / max(kept_n, 1)) + r"\%"),
+                macro(f"cascNtest{tag}", n_test),
             ]
+    macros.append(macro("cascSplits", N_SPLITS))
     return "\n".join(out), macros
 
 
@@ -306,6 +316,12 @@ def compare_tables() -> tuple[str, str, list[str]]:
             err = "--" if r["kept_error"] is None else f"{r['kept_error']:.3f}"
             ctab.append(f"{name} & {pct(r['accuracy'])} & {r['kept']:.2f} & {err} & {r['compute']:.2f} \\\\")
     macros.append(macro("ccNtest", res["cascade"][0]["n_test"]))
+    macros.append(macro("ccSplits", res["cascade"][0]["n_splits"]))
+    for r in res["cascade"]:
+        if r["method"].startswith("Ours") or r["method"].startswith("Always 8B"):
+            tag = "Ours" if r["method"].startswith("Ours") else "Large"
+            a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
+            macros.append(macro(f"ccSd{tag}{a}", f"{100 * r['accuracy_sd']:.1f}"))
     return "\n".join(body), "\n".join(ctab), macros
 
 

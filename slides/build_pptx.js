@@ -263,24 +263,26 @@ s.addText(`Only the certified rule keeps its 10% promise (${macros.realViolLtt} 
 s = content("Head-to-head with the base papers", "Implementation and results");
 s.addImage(fit(path.join(ROOT, "slides", "figures", "head_to_head.png"), 0.5, 1.3, 6.6, 4.9));
 const cmp = JSON.parse(fs.readFileSync(path.join(ROOT, "runs", "main", "analysis", "comparison.json"), "utf8"));
+// Percent to one decimal with halves rounded up, as in the paper and report (63.85 -> 63.9).
+const pct1 = (x) => (Math.round(1000 * x + 1e-6) / 10).toFixed(1);
 const cas = cmp.cascade.filter((r) => r.alpha === null || Math.abs(r.alpha - 0.25) < 1e-9);
 const casName = { "Always 8B (4-bit)": "Always 8B", "Always 3B (4-bit)": "Always 3B", "UCCI-style isotonic, calibrated at BF16": "UCCI-style",
   "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Ours: LTT, recalibrated at 4-bit": "Ours" };
 const casRows = cas.map((r) => {
   const ours = r.method.startsWith("Ours");
   const o = ours ? { bold: true, color: H.accent1 } : {};
-  return [casName[r.method], `${(100 * r.accuracy).toFixed(1)}%`, r.kept_error === null ? "\u2013" : `${(100 * r.kept_error).toFixed(0)}%`,
+  return [casName[r.method], `${pct1(r.accuracy)}%`, r.kept_error === null ? "\u2013" : `${(100 * r.kept_error).toFixed(0)}%`,
     `${(100 * r.compute).toFixed(0)}%`].map((t) => ({ text: t, options: o }));
 });
 s.addText("End to end with the 8B model", { x: 7.3, y: 1.35, w: 5.4, h: 0.45, fontFace: "Cambria", fontSize: 18, bold: true, color: C.text2, margin: 0, isTextBox: true });
 s.addTable([[hdr("Method"), hdr("Accuracy"), hdr("3B wrong"), hdr("Compute")], ...casRows],
   { x: 7.3, y: 1.9, w: 5.4, colW: [2.2, 1.1, 1.1, 1.0], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.45 });
 const ours = cas.find((r) => r.method.startsWith("Ours"));
-s.addText(`Ours matches the 8B model's accuracy with ${(100 * (1 - ours.compute)).toFixed(0)}% less compute, and keeps its error promise. The base methods save more compute but their kept answers break the 25% promise.`,
+s.addText(`Ours is within ${(pct1(cas[0].accuracy) - pct1(ours.accuracy)).toFixed(1)} points of the 8B model's accuracy with ${(100 * (1 - ours.compute)).toFixed(0)}% less compute, and keeps its error promise. The base methods save more compute, but lose more accuracy and their kept answers break the 25% promise.`,
   { x: 7.3, y: 4.85, w: 5.4, h: 1.3, fontSize: 14, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
-s.addText("Base methods re-implemented on the same logs and splits (single-pass scores; not the authors' code). 3B wrong: error of the answers the 3B model kept. Compute: measured time vs always 8B. One split of 400 questions.",
+s.addText("Base methods re-implemented on the same logs and splits (single-pass scores; not the authors' code). 3B wrong: error of the answers the 3B model kept. Compute: measured time vs always 8B. Averaged over 20 random splits (400 test questions each).",
   { x: 0.6, y: 6.35, w: 12.1, h: 0.5, fontSize: 11, color: C.text2, isTextBox: true, margin: 0 });
-s.addNotes("This is the improvement over the base papers. UCCI and Conformal Cascade calibrate once, at full precision and in-distribution, and both say recalibration under shift is future work. Deployed that way on a quantized model or new subjects, their kept answers break the promised error in 84-100% of calibrations. Our protocol (certified threshold, recalibrated on the deployed model and on in-domain labels) breaks it in 1-6%, inside the 10% allowed, and its cascade matches the 8B model's accuracy at 14% less compute. Honest trade-off: we keep fewer answers on the small model.");
+s.addNotes("This is the improvement over the base papers. UCCI and Conformal Cascade calibrate once, at full precision and in-distribution, and both say recalibration under shift is future work. Deployed that way on a quantized model or new subjects, their kept answers break the promised error in 84-100% of calibrations. Our protocol (certified threshold, recalibrated on the deployed model and on in-domain labels) breaks it in 1-6%, inside the 10% allowed, and its cascade comes within about 1 point of the 8B model's accuracy at 18% less compute (average of 20 splits). Honest trade-off: we keep fewer answers on the small model.");
 
 // ================================================================ 14. demo
 s = content("Live demonstration", "Implementation and results");

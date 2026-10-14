@@ -216,74 +216,90 @@
     {
       "method": "Always 8B (4-bit)",
       "alpha": null,
-      "accuracy": 0.6125,
+      "accuracy": 0.6385,
+      "accuracy_sd": 0.015839034061457147,
       "kept": 0.0,
       "kept_error": null,
       "compute": 1.0,
-      "n_test": 400
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "Always 3B (4-bit)",
       "alpha": null,
-      "accuracy": 0.5725,
+      "accuracy": 0.58225,
+      "accuracy_sd": 0.01665645520511493,
       "kept": 1.0,
-      "kept_error": 0.4275,
+      "kept_error": 0.41775,
       "compute": 0.30111412225233364,
-      "n_test": 400
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "UCCI-style isotonic, calibrated at BF16",
       "alpha": 0.25,
-      "accuracy": 0.5875,
-      "kept": 0.685,
-      "kept_error": 0.3102189781021898,
-      "compute": 0.6161141222523336,
-      "n_test": 400
+      "accuracy": 0.6136250000000001,
+      "accuracy_sd": 0.02037883399510383,
+      "kept": 0.7,
+      "kept_error": 0.30660714285714286,
+      "compute": 0.6011141222523336,
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "Conformal-Cascade-style, calibrated at BF16",
       "alpha": 0.25,
-      "accuracy": 0.59,
-      "kept": 0.5525,
-      "kept_error": 0.28054298642533937,
-      "compute": 0.7486141222523336,
-      "n_test": 400
+      "accuracy": 0.6155,
+      "accuracy_sd": 0.020820662813657013,
+      "kept": 0.5912499999999999,
+      "kept_error": 0.2828752642706131,
+      "compute": 0.7098641222523336,
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "Ours: LTT, recalibrated at 4-bit",
       "alpha": 0.25,
-      "accuracy": 0.6125,
-      "kept": 0.445,
-      "kept_error": 0.19662921348314608,
-      "compute": 0.8561141222523335,
-      "n_test": 400
+      "accuracy": 0.6300000000000001,
+      "accuracy_sd": 0.020811655388267406,
+      "kept": 0.48275000000000007,
+      "kept_error": 0.21284308648368722,
+      "compute": 0.8183641222523337,
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "UCCI-style isotonic, calibrated at BF16",
       "alpha": 0.3,
-      "accuracy": 0.5675,
-      "kept": 0.8175,
-      "kept_error": 0.3761467889908257,
-      "compute": 0.48361412225233363,
-      "n_test": 400
+      "accuracy": 0.598625,
+      "accuracy_sd": 0.022367317116721887,
+      "kept": 0.82025,
+      "kept_error": 0.35614142029868945,
+      "compute": 0.48086412225233366,
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "Conformal-Cascade-style, calibrated at BF16",
       "alpha": 0.3,
-      "accuracy": 0.5825,
-      "kept": 0.6825,
-      "kept_error": 0.3443223443223443,
-      "compute": 0.6186141222523337,
-      "n_test": 400
+      "accuracy": 0.605625,
+      "accuracy_sd": 0.018872516392892606,
+      "kept": 0.682375,
+      "kept_error": 0.3284484337790804,
+      "compute": 0.6187391222523337,
+      "n_test": 400,
+      "n_splits": 20
     },
     {
       "method": "Ours: LTT, recalibrated at 4-bit",
       "alpha": 0.3,
-      "accuracy": 0.61,
-      "kept": 0.525,
-      "kept_error": 0.23333333333333334,
-      "compute": 0.7761141222523336,
-      "n_test": 400
+      "accuracy": 0.6235,
+      "accuracy_sd": 0.01948396776839871,
+      "kept": 0.5731249999999999,
+      "kept_error": 0.25430752453653216,
+      "compute": 0.7279891222523337,
+      "n_test": 400,
+      "n_splits": 20
     }
   ]
 }
