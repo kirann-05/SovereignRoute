@@ -81,8 +81,43 @@ def violations(m: dict[str, str]) -> None:
     plt.close(fig)
 
 
+def head_to_head() -> None:
+    """How often each method broke its error promise, as published and ours (target 0.25)."""
+    import json
+
+    res = json.loads((ROOT / "runs" / "main" / "analysis" / "comparison.json").read_text())
+    rows = [r for r in res["guarantee"] if abs(r["alpha"] - 0.25) < 1e-9]
+
+    def pick(method: str, cond: str) -> float:
+        return next(100 * r["violation"] for r in rows if r["method"].startswith(method) and r["condition"].startswith(cond))
+
+    groups = ["Model quantized\n(BF16 → 4-bit)", "Subjects changed\n(→ STEM)"]
+    prec, subj = ("precision shift, calibrated at BF16", "subject shift, calibrated on source")
+    series = [
+        ("UCCI-style (as published)", "#9AA9AD", [pick("UCCI", prec), pick("UCCI", subj)]),
+        ("Conformal Cascade-style (as published)", GREY, [pick("Conformal", prec), pick("Conformal", subj)]),
+        ("Ours (certified, recalibrated)", TEAL, [pick("Ours", "precision"), pick("Ours", "subject")]),
+    ]
+    fig, ax = plt.subplots(figsize=(6.4, 4.6), dpi=200)
+    w = 0.26
+    for i, (name, color, vals) in enumerate(series):
+        bars = ax.bar([g + (i - 1) * w for g in range(len(groups))], vals, w, color=color, label=name)
+        ax.bar_label(bars, fmt="%.0f%%", fontsize=11, color=INK, padding=2)
+    ax.axhline(10, color=RED, linestyle="--", linewidth=1.2, label="Allowed: 10%")
+    ax.set_xticks(range(len(groups)), groups, fontsize=12)
+    ax.set_ylim(0, 125)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.set_title("Calibrations where the error promise broke (target 0.25)", color=INK, fontsize=14, loc="left")
+    ax.legend(frameon=False, fontsize=10, loc="upper center", ncol=2)
+    style(ax)
+    fig.tight_layout()
+    fig.savefig(OUT / "head_to_head.png")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     risk_coverage()
     violations(macros())
+    head_to_head()
     print("wrote", OUT.relative_to(ROOT))

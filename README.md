@@ -45,6 +45,7 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 | `study/collect.py`, `mlx_engine.py`, `engines.py` | Resumable collector, the real MLX engine, and a deterministic mock engine |
 | `study/records.py`, `prompts.py`, `mmlu.py`, `signals.py` | Log format, prompt template, MMLU loader and sampler, confidence-signal maths |
 | `study/analyze.py` | Tables for precision transfer, subject shift and label budget |
+| `study/compare.py` | Head-to-head with the base papers' rules (UCCI-style, Conformal-Cascade-style) and the end-to-end cascade cost |
 | `study/replay/` | Deferral rules, selective-risk metrics and the repeated-draw experiments |
 | `study/synthetic.py`, `demo.py` | Synthetic data with a known ground truth, and the demo built on it |
 | `orchestration/` | The service: API contract, model backends, deferral policy and its calibration, the cascade, the LangGraph workflow, the FastAPI app |
@@ -54,7 +55,7 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 | `policies/` | Calibrated policy files the service loads |
 | `docs/review2_demo_script.md`, `docs/review2_qa.md` | Run of show with fallbacks, and likely questions with answers |
 | `docs/team_update_2026-10-14.md` | What is done, and what each of us does next |
-| `tests/` | 230 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
+| `tests/` | 236 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
 | `runs/` | Collection logs (small JSONL files) and manifests: the evidence behind every table |
 
 Not in the repo yet: Docker packaging and the process-industry question set.

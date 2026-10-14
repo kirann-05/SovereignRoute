@@ -40,7 +40,8 @@
 \newcommand{\uditausn}{\todo{USN}}
 \newcommand{\laxmiusn}{\todo{USN}}
 
-\input{../paper/ieee/generated/numbers}  % first precision and shift results, written by paper/ieee/make_paper_data.py
+\input{../paper/ieee/generated/numbers}
+\makeatletter\newcommand{\papertable}[1]{\@@input ../paper/ieee/generated/#1.tex }\makeatother  % primitive input keeps \bottomrule legal  % first precision and shift results, written by paper/ieee/make_paper_data.py
 \input{generated/macros}  % \testsPassed, \coveragePercent, \modulesDone, \realViolLtt, ... computed by scripts/gen_report_tables.py
 
 \begin{document}

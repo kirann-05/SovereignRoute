@@ -24,6 +24,7 @@
 \renewcommand{\arraystretch}{1.15}
 
 \input{../paper/ieee/generated/numbers}
+\makeatletter\newcommand{\papertable}[1]{\@@input ../paper/ieee/generated/#1.tex }\makeatother
 \input{../report/generated/macros}
 
 \title{SovereignRoute}
@@ -272,6 +273,37 @@ Isotonic & \realViolIso & \realKeptIso \\
 \textbf{Certified} & \textbf{\realViolLtt} & \textbf{\realKeptLtt} \\
 \bottomrule
 \end{tabular}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Head-to-head with the base papers}
+\begin{columns}[T]
+\begin{column}{0.53\linewidth}
+\tiny
+\begin{tabular}{llrrr}
+\toprule
+Method & Calibrated on & Err. & Broken\,\% & Kept \\
+\midrule
+\papertable{tab_compare}
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.45\linewidth}
+\tiny
+\begin{tabular}{lrrrr}
+\toprule
+End to end & Acc.\,\% & Kept & Err. & Compute \\
+\midrule
+\papertable{tab_compare_cascade}
+\bottomrule
+\end{tabular}
+
+\vspace{1em}\footnotesize
+Target error 0.25, 10\% allowed. As published, UCCI-style and Conformal-Cascade-style rules break the promise in
+\cmpViolIsoSubjPubATwentyFive{}--\cmpViolConfSubjPubATwentyFive{} of calibrations; ours in
+\cmpViolOursSubjReATwentyFive{}--\cmpViolOursPrecReATwentyFive{}, and matches the 8B model's accuracy with
+\ccSavingOursATwentyFive{} less compute. Re-implemented on our logs (single-pass scores).
+\end{column}
 \end{columns}
 \end{frame}
 

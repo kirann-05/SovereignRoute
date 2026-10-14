@@ -26,7 +26,7 @@ uv run uvicorn --factory orchestration.main:create_app --port 8000
 
 ## Run of show (about 12 minutes of slides, 4 of demo)
 
-Slide numbers are for the PowerPoint deck, `slides/SovereignRoute_Review2.pptx` (a PDF copy sits next to it). The Beamer
+Slide numbers are for the PowerPoint deck (17 slides), `slides/SovereignRoute_Review2.pptx` (a PDF copy sits next to it). The Beamer
 deck `slides/main.pdf` has the same content in a slightly different order.
 
 | Time | What | Slides |
@@ -36,9 +36,10 @@ deck `slides/main.pdf` has the same content in a slightly different order.
 | 3:00 | Requirements, architecture, patterns | 6 to 8 |
 | 5:00 | Decisions, detailed design: Learn-then-Test | 9, 10 |
 | 7:00 | Implementation, testing | 11, 12 |
-| 8:30 | Results on real data | 13 |
-| 9:30 | **Live demo**, then first precision and shift results (bottom of the slide) | 14 |
-| 13:30 | Tools, plan, questions | 15, 16 |
+| 8:00 | Results on real data | 13 |
+| 8:45 | **Head-to-head with the base papers** (the improvement: 84-100% broken vs our 1-6%; 8B accuracy at 14% less compute) | 14 |
+| 9:45 | **Live demo** | 15 |
+| 13:30 | Tools, plan, questions | 16, 17 |
 
 ## The demo, step by step
 

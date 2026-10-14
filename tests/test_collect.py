@@ -61,9 +61,12 @@ def test_the_mock_is_deterministic_and_configs_share_item_difficulty(tmp_path):
     run("S_bf16", items, tmp_path / "a.jsonl")
     run("S_bf16", items, tmp_path / "a2.jsonl")
     run("S_4bit", items, tmp_path / "b.jsonl")
-    assert (tmp_path / "a.jsonl").read_text().replace('"run_id":"t"', "") == (tmp_path / "a2.jsonl").read_text().replace(
-        '"run_id":"t"', ""
-    )
+
+    # Everything but the wall-clock timestamp must match (under load two runs can straddle a second).
+    def content(path):
+        return [{k: v for k, v in json.loads(line).items() if k != "ts"} for line in path.read_text().splitlines()]
+
+    assert content(tmp_path / "a.jsonl") == content(tmp_path / "a2.jsonl")
     bf16, four = derive(read_records(tmp_path / "a.jsonl")), derive(read_records(tmp_path / "b.jsonl"))
     # 4-bit can lose answers the full-precision model got right, never gain new ones
     assert not np.any(four.correct & ~bf16.correct) and four.accuracy < bf16.accuracy

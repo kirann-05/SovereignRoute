@@ -1,0 +1,289 @@
+{
+  "settings": {
+    "alphas": [
+      0.25,
+      0.3
+    ],
+    "delta": 0.1,
+    "n_cal": 300,
+    "k": 200,
+    "draws": 300,
+    "seed": 0
+  },
+  "guarantee": [
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "precision shift, calibrated at BF16",
+      "alpha": 0.25,
+      "mean_risk": 0.31657244860266187,
+      "violation": 0.98,
+      "acceptance": 0.7161708333333333,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.25,
+      "mean_risk": 0.26492431871170324,
+      "violation": 0.74,
+      "acceptance": 0.599625,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "precision shift, calibrated at BF16",
+      "alpha": 0.25,
+      "mean_risk": 0.28381270901170474,
+      "violation": 0.9833333333333333,
+      "acceptance": 0.6176583333333334,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.25,
+      "mean_risk": 0.2664963445062718,
+      "violation": 0.7633333333333333,
+      "acceptance": 0.5833541666666667,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Ours: certified threshold (LTT)",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.25,
+      "mean_risk": 0.21510696341381647,
+      "violation": 0.06333333333333334,
+      "acceptance": 0.4887625000000001,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "precision shift, calibrated at BF16",
+      "alpha": 0.3,
+      "mean_risk": 0.3504468881679265,
+      "violation": 0.9966666666666667,
+      "acceptance": 0.8150416666666667,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.3,
+      "mean_risk": 0.3105576556255848,
+      "violation": 0.73,
+      "acceptance": 0.7005500000000001,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "precision shift, calibrated at BF16",
+      "alpha": 0.3,
+      "mean_risk": 0.32727693911533606,
+      "violation": 0.9566666666666667,
+      "acceptance": 0.7120958333333334,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.3,
+      "mean_risk": 0.31314121385487875,
+      "violation": 0.7866666666666666,
+      "acceptance": 0.6793208333333334,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "Ours: certified threshold (LTT)",
+      "condition": "precision shift, recalibrated at 4-bit",
+      "alpha": 0.3,
+      "mean_risk": 0.2569197784930611,
+      "violation": 0.05,
+      "acceptance": 0.5819708333333333,
+      "n_test": 800,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "subject shift, calibrated on source subjects",
+      "alpha": 0.25,
+      "mean_risk": 0.3005031515178925,
+      "violation": 0.84,
+      "acceptance": 0.3856275720164609,
+      "n_test": 324,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.25,
+      "mean_risk": 0.2558047751694736,
+      "violation": 0.41333333333333333,
+      "acceptance": 0.3312860082304527,
+      "n_test": 324,
+      "n_cal": 200
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "subject shift, calibrated on source subjects",
+      "alpha": 0.25,
+      "mean_risk": 0.34650163389266186,
+      "violation": 1.0,
+      "acceptance": 0.41588477366255144,
+      "n_test": 324,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.25,
+      "mean_risk": 0.2857006786005054,
+      "violation": 1.0,
+      "acceptance": 0.3359979423868313,
+      "n_test": 324,
+      "n_cal": 200
+    },
+    {
+      "method": "Ours: certified threshold (LTT)",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.25,
+      "mean_risk": 0.13665841156047834,
+      "violation": 0.006666666666666667,
+      "acceptance": 0.14968106995884775,
+      "n_test": 324,
+      "n_cal": 200
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "subject shift, calibrated on source subjects",
+      "alpha": 0.3,
+      "mean_risk": 0.3870954823788476,
+      "violation": 0.9866666666666667,
+      "acceptance": 0.5208127572016461,
+      "n_test": 324,
+      "n_cal": 300
+    },
+    {
+      "method": "UCCI-style isotonic",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.3,
+      "mean_risk": 0.30720800778430785,
+      "violation": 0.6333333333333333,
+      "acceptance": 0.3933641975308641,
+      "n_test": 324,
+      "n_cal": 200
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "subject shift, calibrated on source subjects",
+      "alpha": 0.3,
+      "mean_risk": 0.43160825195747426,
+      "violation": 1.0,
+      "acceptance": 0.5796810699588477,
+      "n_test": 324,
+      "n_cal": 300
+    },
+    {
+      "method": "Conformal-Cascade-style set size",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.3,
+      "mean_risk": 0.3374712900747041,
+      "violation": 0.9366666666666666,
+      "acceptance": 0.3945576131687243,
+      "n_test": 324,
+      "n_cal": 200
+    },
+    {
+      "method": "Ours: certified threshold (LTT)",
+      "condition": "subject shift, recalibrated on 200 STEM labels",
+      "alpha": 0.3,
+      "mean_risk": 0.2088451889608784,
+      "violation": 0.006666666666666667,
+      "acceptance": 0.2489711934156379,
+      "n_test": 324,
+      "n_cal": 200
+    }
+  ],
+  "cascade": [
+    {
+      "method": "Always 8B (4-bit)",
+      "alpha": null,
+      "accuracy": 0.6125,
+      "kept": 0.0,
+      "kept_error": null,
+      "compute": 1.0,
+      "n_test": 400
+    },
+    {
+      "method": "Always 3B (4-bit)",
+      "alpha": null,
+      "accuracy": 0.5725,
+      "kept": 1.0,
+      "kept_error": 0.4275,
+      "compute": 0.30111412225233364,
+      "n_test": 400
+    },
+    {
+      "method": "UCCI-style isotonic, calibrated at BF16",
+      "alpha": 0.25,
+      "accuracy": 0.5875,
+      "kept": 0.685,
+      "kept_error": 0.3102189781021898,
+      "compute": 0.6161141222523336,
+      "n_test": 400
+    },
+    {
+      "method": "Conformal-Cascade-style, calibrated at BF16",
+      "alpha": 0.25,
+      "accuracy": 0.59,
+      "kept": 0.5525,
+      "kept_error": 0.28054298642533937,
+      "compute": 0.7486141222523336,
+      "n_test": 400
+    },
+    {
+      "method": "Ours: LTT, recalibrated at 4-bit",
+      "alpha": 0.25,
+      "accuracy": 0.6125,
+      "kept": 0.445,
+      "kept_error": 0.19662921348314608,
+      "compute": 0.8561141222523335,
+      "n_test": 400
+    },
+    {
+      "method": "UCCI-style isotonic, calibrated at BF16",
+      "alpha": 0.3,
+      "accuracy": 0.5675,
+      "kept": 0.8175,
+      "kept_error": 0.3761467889908257,
+      "compute": 0.48361412225233363,
+      "n_test": 400
+    },
+    {
+      "method": "Conformal-Cascade-style, calibrated at BF16",
+      "alpha": 0.3,
+      "accuracy": 0.5825,
+      "kept": 0.6825,
+      "kept_error": 0.3443223443223443,
+      "compute": 0.6186141222523337,
+      "n_test": 400
+    },
+    {
+      "method": "Ours: LTT, recalibrated at 4-bit",
+      "alpha": 0.3,
+      "accuracy": 0.61,
+      "kept": 0.525,
+      "kept_error": 0.23333333333333334,
+      "compute": 0.7761141222523336,
+      "n_test": 400
+    }
+  ]
+}

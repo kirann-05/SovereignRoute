@@ -1,6 +1,6 @@
 {
-  "coverage_percent": 80.4,
-  "created": "2026-10-14T19:13:11",
+  "coverage_percent": 82.1,
+  "created": "2026-10-15T01:11:53",
   "files": {
     "evaluation/__init__.py": {
       "covered": 0,
@@ -74,6 +74,10 @@
       "covered": 86,
       "statements": 90
     },
+    "study/compare.py": {
+      "covered": 156,
+      "statements": 157
+    },
     "study/demo.py": {
       "covered": 0,
       "statements": 42
@@ -134,6 +138,7 @@
     "test_backend.py": 12,
     "test_calibrate_cli.py": 3,
     "test_collect.py": 14,
+    "test_compare.py": 6,
     "test_egress_monitor.py": 26,
     "test_harness.py": 17,
     "test_ltt_validity.py": 10,
@@ -149,5 +154,5 @@
     "test_synthetic.py": 5,
     "test_verify_model.py": 4
   },
-  "tests_passed": 230
+  "tests_passed": 236
 }

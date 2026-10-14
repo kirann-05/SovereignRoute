@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from study.analyze import descriptive, label_budget, load, precision_transfer, subject_shift, three_way_split  # noqa: E402
+from study.compare import comparison  # noqa: E402
 from study.replay.rules import LearnThenTest, grid_from_pilot  # noqa: E402
 from study.signals import align  # noqa: E402
 
@@ -48,7 +50,8 @@ def available() -> dict:
 
 
 def pct(x: float) -> str:
-    return f"{100 * x:.1f}"
+    """Percentage to one decimal, halves rounded up (57.25 -> 57.3), as the slides round them."""
+    return str(Decimal(f"{100 * x:.6f}").quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
 WORDS = {0: "Zero", 4: "Four", 8: "Eight", 16: "Sixteen", 25: "TwentyFive", 30: "Thirty", 50: "Fifty", 100: "Hundred",
@@ -256,6 +259,56 @@ def figures(cfgs: dict, budget_rows: list[dict]) -> None:
         plt.close(fig)
 
 
+CMP_METHOD = {"UCCI-style isotonic": ("Iso", "UCCI-style"), "Conformal-Cascade-style set size": ("Conf", "CC-style"),
+              "Ours: certified threshold (LTT)": ("Ours", r"\textbf{Ours}")}  # fmt: skip
+
+
+def compare_tables() -> tuple[str, str, list[str]]:
+    """Base papers' rules (as published, and recalibrated) against our protocol; see study/compare.py."""
+    res = comparison(RUN, ALPHAS, DELTA, N_CAL, 200, DRAWS, SEED)
+    macros, rows = [], []
+    for r in res["guarantee"]:
+        mtag, mname = CMP_METHOD[r["method"]]
+        ctag = "Prec" if r["condition"].startswith("precision") else "Subj"
+        published = "calibrated at BF16" in r["condition"] or "source subjects" in r["condition"]
+        tag = f"{mtag}{ctag}{'Pub' if published else 'Re'}A{int(round(r['alpha'] * 100))}"
+        macros += [
+            macro(f"cmpViol{tag}", f"{100 * r['violation']:.0f}\\%"),
+            macro(f"cmpErr{tag}", f"{r['mean_risk']:.3f}"),
+            macro(f"cmpKept{tag}", f"{r['acceptance']:.2f}"),
+        ]
+        if abs(r["alpha"] - 0.25) < 1e-9:
+            cal = ("BF16" if ctag == "Prec" else "source") if published else ("4-bit" if ctag == "Prec" else "200 STEM")
+            rows.append(
+                (ctag, f"{mname} & {cal} & {r['mean_risk']:.3f} & {100 * r['violation']:.0f} & {r['acceptance']:.2f} \\\\")
+            )
+    body = [r"\multicolumn{5}{l}{\textit{Precision shift: deployed at 4-bit}} \\"]
+    body += [b for c, b in rows if c == "Prec"]
+    body += [r"\midrule", r"\multicolumn{5}{l}{\textit{Subject shift: deployed on STEM}} \\"]
+    body += [b for c, b in rows if c == "Subj"]
+    ctab = []
+    names = {"Always 8B (4-bit)": ("Large", "Always 8B"), "Always 3B (4-bit)": ("Small", "Always 3B"),
+             "UCCI-style isotonic, calibrated at BF16": ("Iso", "UCCI-style (BF16)"),
+             "Conformal-Cascade-style, calibrated at BF16": ("Conf", "CC-style (BF16)"),
+             "Ours: LTT, recalibrated at 4-bit": ("Ours", r"\textbf{Ours} (4-bit)")}  # fmt: skip
+    for r in res["cascade"]:
+        tag, name = names[r["method"]]
+        a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
+        macros += [
+            macro(f"ccAcc{tag}{a}", pct(r["accuracy"]) + "\\%"),
+            macro(f"ccKept{tag}{a}", f"{r['kept']:.2f}"),
+            macro(f"ccCompute{tag}{a}", f"{r['compute']:.2f}"),
+            macro(f"ccSaving{tag}{a}", f"{100 * (1 - r['compute']):.0f}\\%"),
+        ]
+        if r["kept_error"] is not None:
+            macros.append(macro(f"ccErr{tag}{a}", f"{r['kept_error']:.3f}"))
+        if r["alpha"] in (None, 0.25):
+            err = "--" if r["kept_error"] is None else f"{r['kept_error']:.3f}"
+            ctab.append(f"{name} & {pct(r['accuracy'])} & {r['kept']:.2f} & {err} & {r['compute']:.2f} \\\\")
+    macros.append(macro("ccNtest", res["cascade"][0]["n_test"]))
+    return "\n".join(body), "\n".join(ctab), macros
+
+
 def main() -> int:
     GEN.mkdir(parents=True, exist_ok=True)
     cfgs = available()
@@ -271,12 +324,16 @@ def main() -> int:
     macros += m
     casc, m = cascade_table(cfgs)
     macros += m
+    cmp_body, cmp_casc, m = compare_tables()
+    macros += m
     for name, body in (
         ("tab_signals", sig),
         ("tab_precision", prec),
         ("tab_shift", shift),
         ("tab_budget", bud),
         ("tab_cascade", casc),
+        ("tab_compare", cmp_body),
+        ("tab_compare_cascade", cmp_casc),
     ):
         (GEN / f"{name}.tex").write_text(body + "\n", encoding="utf-8")
     (GEN / "numbers.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")

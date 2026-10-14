@@ -16,6 +16,12 @@ single "right" string, so they need a judging step, which is future work. This i
 **Why no RAG, multimodal input, multiple tools or vector database?** [Laxmi]
 They were excluded deliberately to fit about six weeks, and are named future work. The one addition beyond the narrow scope is the LangGraph workflow, agreed explicitly because it adds control flow, not capability.
 
+**What is your improvement over the base paper?** [Kiran]
+The base papers are UCCI and Conformal Cascade. Both calibrate once, at full precision and on the same kind of questions they are tested on, and both say recalibration under shift is future work. We re-ran their rules on our own logs, same splits, and deployed them the way a site would: on a 4-bit model, or on new subjects (STEM). At a target error of 25% they broke their promise in 84-100% of calibrations; our protocol (certified threshold, recalibrated on the deployed model and on in-domain labels) broke it in 1-6%, inside the 10% allowed (deck slide 14). End to end with the 8B model, ours matched the 8B model's accuracy (61.3%) with 14% less compute; theirs saved more compute but lost 2-2.5 accuracy points and their kept answers were wrong 28-31% of the time against a 25% promise.
+
+**Isn't that unfair to them? You re-implemented their methods.** [Kiran]
+We say so on the slide. We used the same single-pass scores for every method, not Conformal Cascade's 16-sample score, and set UCCI's threshold by the error target, not their cost rule. We also gave both base methods our recalibration: they improve but still break the promise in 41-100% of calibrations, so the gain comes from the certified rule plus recalibration together. Honest trade-off: ours keeps fewer questions on the small model, so it saves less compute than they do.
+
 **What is actually new here?** [Kiran]
 Not a new calibration algorithm. Calibrated cascades exist (UCCI, Conformal Cascade). Both are tested on exchangeable data at full precision. An on-premise deployment is neither: the model is quantized and the questions come from the site's own domain. We
 build the system and the tooling to measure how the guarantee degrades under those two changes. The claim of a gap is from a bounded literature search, not proof that nothing exists.

@@ -49,20 +49,22 @@ Hubballi, India\\
 
 \begin{abstract}
 Model cascades answer easy queries with a small language model and escalate the rest to a larger one. Calibrated
-cascades attach a statistical promise to that decision: with high probability, the error among the answers the small
-model keeps stays below a chosen level. The promise is established on full-precision models with calibration data drawn
-from the test distribution, whereas on-premise deployments quantize models to fit local hardware and serve queries from
-their own domain. This work measures how far the promise degrades under both changes and how many in-domain labels
-restore it. A Llama-3.2-3B/Llama-3.1-8B cascade is run on one 16\,GB laptop, its answer probabilities on MMLU are
-logged once, and every calibration experiment is replayed offline. With matched precision, a Learn-then-Test (LTT)
-threshold broke a target risk of 0.30 in \gvrLTTQuantQuantAThirty{} of \paperDraws{} calibration draws (nominal 0.10),
-against \gvrPluginQuantQuantAThirty{} and \gvrIsotonicQuantQuantAThirty{} for plug-in and isotonic rules. Calibrating
-at BF16 and deploying at 4-bit raised the LTT violation rate to \gvrLTTFullQuantAThirty{}, and a shift to STEM
-subjects raised it from \gvrLTTNoneThirty{} to \gvrLTTShiftThirty{}. Recalibrating on target labels alone restored
-the guarantee but became useful only from about 150 to 200 labels, and pooling those labels with source data did not
-restore it. On a held-out split the cascade matched the accuracy of the 8B model (\cascAccFourbitTwentyFive{}) while
-the 3B model answered \cascKeepFourbitTwentyFive{} of the questions. The results suggest recalibrating at the deployed
-precision and on in-domain labels, with a label cost in the hundreds.
+cascades such as UCCI and Conformal Cascade promise that the error among the answers the small model keeps stays below
+a chosen level, but they calibrate once, at full precision and in-distribution. On-premise deployments break both
+conditions: models are quantized to fit local hardware and queries come from the organization's own domain. This work
+evaluates a deployment protocol that recalibrates a certified Learn-then-Test (LTT) threshold on the deployed model and
+on in-domain labels, against both base methods re-implemented on the same data. A Llama-3.2-3B/Llama-3.1-8B cascade is
+run on one 16\,GB laptop, its answer probabilities on MMLU are logged once, and every experiment is replayed offline.
+Deployed at 4-bit with a target error of 0.25, the base methods as published kept answers with mean error
+\cmpErrIsoPrecPubATwentyFive{} and \cmpErrConfPrecPubATwentyFive{} and broke the target in
+\cmpViolIsoPrecPubATwentyFive{} and \cmpViolConfPrecPubATwentyFive{} of calibrations; the protocol kept mean error at
+\cmpErrOursPrecReATwentyFive{} and broke it in \cmpViolOursPrecReATwentyFive{}, within the allowed 10\%. Under a
+shift to STEM subjects the base methods broke it in \cmpViolIsoSubjPubATwentyFive{} and
+\cmpViolConfSubjPubATwentyFive{} of calibrations and the protocol in \cmpViolOursSubjReATwentyFive{}. End to end, the
+protocol's cascade matched the accuracy of the 8B model (\ccAccOursATwentyFive{} against \ccAccLarge{}) with
+\ccSavingOursATwentyFive{} less compute, whereas the base methods lost 2.3 to 2.5 points of accuracy. The guarantee
+costs labels: restoring it under subject shift needed about 150 to 200 in-domain labels, more than the 50 to 100 often
+assumed to suffice for calibration.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -102,7 +104,10 @@ labels halve calibration error without shift \cite{zellinger}; whether that budg
 under shift is not established.
 
 This work asks whether calibrated escalation guarantees survive quantization and domain shift, and what it costs to
-restore them. No new calibration algorithm is proposed; the contributions are empirical and protocol-level. A
+restore them. No new calibration algorithm is proposed; the contributions are empirical and protocol-level. The central
+one is a deployment protocol, recalibrating a certified threshold on the deployed model and on in-domain labels, that
+is compared head to head with the isotonic and conformal rules of the two closest systems, re-implemented on the same
+logged outputs. A
 precision-transfer study calibrates the small model at one numeric precision and deploys it at another. A
 subject-shift study on MMLU \cite{hendrycks} calibrates on one group of subjects and tests on another. A label-budget
 study measures how many in-domain labels bring the violation rate back to its nominal level, with labels used alone or
@@ -334,13 +339,78 @@ the 8B model does not fit the memory that the laptop GPU may use (about 12.7\,GB
 publicly released MLX conversions with group-wise affine quantization (group size 64), pinned by repository revision
 and verified by SHA-256 before every run. Questions are drawn from the MMLU test split with a nested, seeded sample
 that keeps subject proportions, with five fixed development-split examples per subject as shots. The 3B 4-bit model
-was logged on \nSFourbit{} questions and the 3B BF16 model on the first \nSbfSixteen{} of them; the 8B 4-bit model is
-logged on the first 1\,000, and the 8B 8-bit collection is still in progress. Subjects are grouped into STEM, humanities, social sciences and other. Every experiment
+was logged on \nSFourbit{} questions and the 3B BF16 model on the first \nSbfSixteen{} of them; both 8B configurations are
+logged on the first 1\,000. Subjects are grouped into STEM, humanities, social sciences and other. Every experiment
 uses $\delta=\paperDelta$, $n_{\mathrm{cal}}=\paperNcal$ and $B=\paperDraws$ draws, with a 20/40/40 split of items into
 pilot, calibration pool and test parts and fixed seeds. The target risks were fixed before any cross-precision or
 shifted condition was examined: $\alpha=0.25$ from the risk-coverage curve of a separate 500-question pilot run, and
 $\alpha=0.30$ from the pre-specified grid. A run of the precision experiment at $\alpha=0.20$ gives the same ordering
 of rules and conditions.
+
+\subsection{Comparison With the Base Methods}
+The two closest systems are re-implemented on the same logs, splits and calibration draws. The UCCI-style rule maps
+confidence to an error estimate by isotonic regression and keeps the most queries whose estimated error stays within
+$\alpha$. The Conformal-Cascade-style (CC-style) rule builds split-conformal prediction sets over the four options with
+score $1-p_{\mathrm{gold}}$ and keeps a query when its set is a single option; its promise is that the error of kept
+answers is at most $\alpha$ on average. Single-pass letter probabilities are used for both, rather than the 16-sample
+agreement score of the original CC, and the UCCI threshold is set by the risk target rather than by cost minimization,
+so both are faithful to the rule but not to every detail of the published systems. Each is evaluated as published
+(calibrated once at full precision, or on the source subjects) and with the same recalibration that the protocol uses.
+Table~\ref{tab:compare} reports the mean error of kept answers, the share of calibrations in which it exceeded
+$\alpha$, and the share of questions the small model kept, at $\alpha=0.25$.
+
+\begin{table}[H]
+\centering
+\caption{Base methods against the protocol at a target error of 0.25 (allowed violation rate 10\%). Err.: mean error of
+kept answers; Broken: \% of \paperDraws{} calibrations with error above 0.25; Kept: share answered by the 3B model.}
+\label{tab:compare}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Method} & \textbf{Calibrated on} & \textbf{Err.} & \textbf{Broken} & \textbf{Kept} \\
+\midrule
+\tablebody{tab_compare}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Deployed as published, both base methods break even their weaker, on-average promise: under the precision shift the
+kept answers are wrong \cmpErrIsoPrecPubATwentyFive{} and \cmpErrConfPrecPubATwentyFive{} of the time against a
+target of 0.25, and under the subject shift \cmpErrIsoSubjPubATwentyFive{} and \cmpErrConfSubjPubATwentyFive{}.
+Recalibration alone is not enough for them: with the same 4-bit or STEM data, their violation rates remain between
+\cmpViolIsoSubjReATwentyFive{} and \cmpViolConfSubjReATwentyFive{}. The protocol stays within its allowance in both
+conditions (\cmpViolOursPrecReATwentyFive{} and \cmpViolOursSubjReATwentyFive{}) and at $\alpha=0.30$ as well
+(\cmpViolOursPrecReAThirty{} and \cmpViolOursSubjReAThirty{}, against at least \cmpViolIsoSubjReAThirty{} for the
+recalibrated base methods). The price is acceptance: the protocol keeps fewer questions on the small model, most of all
+under subject shift, where only \cmpKeptOursSubjReATwentyFive{} of STEM questions are kept.
+
+Table~\ref{tab:comparecascade} turns these thresholds into a full cascade with the 8B 4-bit model on the
+\ccNtest{} test questions logged for every configuration. Relative compute is time per question against always using
+the 8B model, from the measured collection throughput of each model (3B 4-bit: one question costs
+\ccComputeSmall{} of an 8B question).
+
+\begin{table}[H]
+\centering
+\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (one split). Acc.: cascade accuracy;
+Kept: share answered by the 3B model; Kept err.: error of those answers; Compute: time relative to always 8B.}
+\label{tab:comparecascade}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Method} & \textbf{Acc.\,\%} & \textbf{Kept} & \textbf{Kept err.} & \textbf{Compute} \\
+\midrule
+\tablebody{tab_compare_cascade}
+\bottomrule
+\end{tabular}
+\end{table}
+
+The protocol's cascade reaches the accuracy of the 8B model alone (\ccAccOursATwentyFive{}) at
+\ccComputeOursATwentyFive{} of its compute, and its kept answers are wrong \ccErrOursATwentyFive{} of the time, within
+the target. The base methods save more compute (\ccComputeIsoATwentyFive{} and \ccComputeConfATwentyFive{}) by keeping
+more answers, but those answers are wrong \ccErrIsoATwentyFive{} and \ccErrConfATwentyFive{} of the time, above the
+promised 0.25, and the cascade loses accuracy (\ccAccIsoATwentyFive{} and \ccAccConfATwentyFive{}). At $\alpha=0.30$
+the protocol saves \ccSavingOursAThirty{} of compute at \ccAccOursAThirty{}. These cascade figures come from a single
+split and indicate rather than establish the trade-off.
 
 \subsection{Signal Quality Across Precisions}
 Table~\ref{tab:signals} summarises how well the confidence of each configuration tracks correctness. Both 3B
@@ -367,7 +437,10 @@ correctness from the top probability).}
 
 On the \pairN{} questions logged at both precisions, quantization to 4 bits cost \pairAccDrop{} points of
 accuracy, raised calibration error by \pairEceRise\% (from \pairEceFull{} to \pairEceQuant{}), and reduced AUROC by
-\pairAurocDrop{} (from \pairAurocFull{} to \pairAurocQuant{}). The risk-coverage curves in Fig.~\ref{fig:riskcov} show the consequence: at any acceptance rate the
+\pairAurocDrop{} (from \pairAurocFull{} to \pairAurocQuant{}). The 8B model, logged at both of its precisions on the same
+1\,000 questions, shows the same pattern: from 8-bit to 4-bit its accuracy falls from \accLEightbit{} to
+\accLFourbit{}, its calibration error rises from \eceLEightbit{} to \eceLFourbit{}, and its AUROC falls from
+\aurocLEightbit{} to \aurocLFourbit{}. The risk-coverage curves in Fig.~\ref{fig:riskcov} show the consequence: at any acceptance rate the
 4-bit model keeps answers with a higher error rate, so a threshold tuned on BF16 scores keeps more 4-bit errors than
 intended.
 
@@ -533,7 +606,11 @@ $\alpha$; excess risk is reported next to it for that reason.
 \section{Conclusion and Future Work}\label{sec:conclusion}
 This work examined whether a calibrated escalation rule for a small/large language-model cascade keeps its promise
 when the deployed model is quantized and the queries shift. On a Llama 3B/8B cascade run entirely on one laptop, the
-Learn-then-Test rule held its nominal violation rate when calibration matched deployment, while plug-in rules did not.
+isotonic and conformal rules of the two closest systems, deployed as published, broke their error target in
+\cmpViolIsoSubjPubATwentyFive{} to \cmpViolConfSubjPubATwentyFive{} of calibrations, while a certified threshold
+recalibrated on the deployed model and on in-domain labels broke it in at most \cmpViolOursPrecReATwentyFive{}, and its
+cascade matched the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute. The Learn-then-Test rule held its
+nominal violation rate when calibration matched deployment, while plug-in rules did not.
 Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLTTQuantQuantAThirty{} to
 \gvrLTTFullQuantAThirty{} at a target risk of 0.30, and a shift to STEM subjects raised it from \gvrLTTNoneThirty{} to
 \gvrLTTShiftThirty{}. Recalibrating on scores from the deployed precision removed the first effect; recalibrating on

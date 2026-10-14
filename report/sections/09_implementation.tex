@@ -116,6 +116,47 @@ Area under the ROC curve (confidence ranks right above wrong) & \realAUROC \\
 \item The rules differ sharply in whether they keep their promise (Table~\ref{tab:realguarantee}). On real data with no shift, the certified rule broke its target in \realViolLtt{} of \realDraws{} trials and still kept \realKeptLtt{} of questions on the small model. The plug-in rule broke it in \realViolPlugin{} and the isotonic rule in \realViolIso{}, against a promised 10\%. The fixed threshold never broke it but kept only \realKeptFixed{} on the small model, because it is cautious by accident and not by calculation.
 \end{itemize}
 
+\textbf{Comparison with the base papers.} The two closest systems, UCCI \cite{kotte2026ucci} and Conformal Cascade
+\cite{cc2026}, calibrate once, at full precision and on in-distribution data, and both name recalibration under shift as
+future work. Their rules were re-implemented on the same logs, splits and \paperDraws{} calibration draws (single-pass
+scores, not the authors' code) and compared with this project's protocol: the certified threshold, recalibrated on the
+deployed 4-bit model and on in-domain labels. Table~\ref{tab:compare} shows the result at a target error of 0.25.
+Deployed as published, both base methods broke the target in \cmpViolIsoSubjPubATwentyFive{} to
+\cmpViolConfSubjPubATwentyFive{} of calibrations, even on average (their kept answers were wrong up to
+\cmpErrConfSubjPubATwentyFive{} of the time); the protocol broke it in \cmpViolOursSubjReATwentyFive{} to
+\cmpViolOursPrecReATwentyFive{}, inside the 10\% allowed. End to end with the 8B model (Table~\ref{tab:comparecascade}),
+the protocol matched the 8B model's accuracy (\ccAccOursATwentyFive{}) with \ccSavingOursATwentyFive{} less compute,
+while the base methods saved more compute but lost accuracy and broke their error promise. The price of the guarantee is
+that fewer questions stay on the small model.
+
+\begin{table}[ht]
+\centering\small
+\caption{Base methods against this project's protocol at a target error of 0.25 (allowed violation rate 10\%). Err.: mean
+error of the answers the 3B model kept; Broken: \% of calibrations with that error above 0.25; Kept: share kept by the 3B model.}
+\label{tab:compare}
+\begin{tabular}{llrrr}
+\toprule
+Method & Calibrated on & Err. & Broken (\%) & Kept \\
+\midrule
+\papertable{tab_compare}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{End-to-end cascade with the 8B 4-bit model at a target error of 0.25 (one split of \ccNtest{} questions). Compute:
+measured time per question relative to always using the 8B model.}
+\label{tab:comparecascade}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Accuracy (\%) & Kept & Error of kept & Compute \\
+\midrule
+\papertable{tab_compare_cascade}
+\bottomrule
+\end{tabular}
+\end{table}
+
 \textbf{The whole system, live.} A policy was calibrated from 2\,000 logged answers (certified rule, target error rate 0.25, miss probability 0.10; threshold 0.648 on the highest answer probability). The service was started with the real 3B and 8B models, and the harness sent 30 held-out
 questions that were in no log. Results: 25 of 30 answers right; 8 of 30 questions escalated to the large model; the small model was right on 18 of the 22 answers it kept (81.8\%, an error rate of 18.2\% against the 25\% target) and the large model on 7 of the 8 it was asked. During the run the monitor made 114 polls of the service's processes over 75 seconds, saw at most two sockets open at once,
 and found no connection to anything but this machine. A \texttt{/agent/run} request returned the workflow trace \code{classify, answer_small, verify, finalize}.
