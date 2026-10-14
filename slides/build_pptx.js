@@ -181,15 +181,43 @@ s.addText("Gap: nobody tests whether a cascade's guarantee survives quantization
 
 // ================================================================ 6. requirements
 s = content("Requirements, traced to the problem statement", "Problem and requirements");
-card(s, 0.6, 1.5, 5.9, 4.9);
-s.addText("Functional (12)", { x: 0.85, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
-bullets(s, ["Answer a question over HTTP with tier, confidence and timing", "Small model first; large only when the policy defers", "Calibrate the policy from logs of the deployed model", "Agentic workflow with a trace (Agentic)", "Detect any outside connection (Sovereign)", "Collect, evaluate, verify models (Workbench)"], 0.85, 2.25, 5.4, 4.0, 17);
-card(s, 6.8, 1.5, 5.9, 4.9);
-s.addText("Non-functional, measurable", { x: 7.05, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
-bullets(s, ["Guarantee: violation rate at most δ", "Sovereignty: zero outside connections", "Speed: small tier under 1 s (0.16 s measured)", "Fails safe: unreachable target escalates all", "Quality: lint-clean, 80% coverage", "Portable: one 16 GB laptop"], 7.05, 2.25, 5.4, 4.0, 17);
+card(s, 0.6, 1.4, 5.9, 3.65);
+s.addText("Functional (12, each traced to a paper or need)", { x: 0.85, y: 1.5, w: 5.4, h: 0.45, fontFace: "Cambria", fontSize: 17, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["Answer a question over HTTP with tier, confidence, time", "Small model first; large only when the policy defers", "Calibrate the policy from logs of the deployed model", "Agentic workflow with a trace (Agentic)", "Detect any outside connection (Sovereign)", "Collect, evaluate, verify models (Workbench)"], 0.85, 2.0, 5.4, 3.0, 14);
+card(s, 6.8, 1.4, 5.9, 3.65);
+s.addText("Non-functional (10, each measurable)", { x: 7.05, y: 1.5, w: 5.4, h: 0.45, fontFace: "Cambria", fontSize: 17, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["Reliability: guarantee violated at most δ of the time", "Sovereignty: zero outside connections", "Performance: small tier under 1 s (0.16 s measured)", "Maintainability: lint-clean, at least 80% coverage", "Portability, reproducibility, security, usability", "Bounded scalability: one machine, queued requests"], 7.05, 2.0, 5.4, 3.0, 14);
+card(s, 0.6, 5.2, 5.9, 1.6, "FDF0E1");
+s.addText([
+  { text: "Constraints (7): ", options: { bold: true, color: H.accent2 } },
+  { text: "one fanless 16 GB laptop; open-weight models only; no network while answering; no GPU server; about six weeks; fixed scope exclusions; Python + MLX" },
+], { x: 0.8, y: 5.3, w: 5.5, h: 1.4, fontSize: 13, color: C.text1, valign: "top", isTextBox: true, margin: 0 });
+card(s, 6.8, 5.2, 5.9, 1.6, "FDF0E1");
+s.addText([
+  { text: "Assumptions (7): ", options: { bold: true, color: H.accent2 } },
+  { text: "four-option multiple choice; calibration data from the deployed model; labels available for calibration; one user at a time; weights trusted once checksummed; same few-shot examples; trusted machine" },
+], { x: 7.0, y: 5.3, w: 5.5, h: 1.4, fontSize: 13, color: C.text1, valign: "top", isTextBox: true, margin: 0 });
+s.addNotes("Requirements come from the review of ten papers (report Section 2-3); the report's tables give the source, the module and the test for each one.");
+
+// ================================================================ 6b. design principles
+pres.addSection({ title: "Design" });
+s = content("Design principles, each with evidence", "Design");
+const prin = [
+  ["Separation of concerns", "Interface, logic, infrastructure and offline study are separate layers", "The study imports nothing from the service"],
+  ["Single responsibility", "Each module has one reason to change", "Largest file 268 lines; no module mixes serving and calibration"],
+  ["Open / closed", "New rules or models added without editing callers", "Bonferroni rule added as one class"],
+  ["Dependency inversion", "High-level code receives its collaborators", "Every service test runs on the mock"],
+  ["Fail-safe defaults", "When in doubt, escalate or refuse", "Uncertifiable target escalates everything"],
+  ["Explicit contracts", "Every message has a validated shape", "Pydantic models; generated OpenAPI; 422 on bad input"],
+  ["Reproducibility", "Anything affecting a result is pinned", "Lock files, model revisions, seeds, run manifests"],
+  ["Sovereignty by design", "Nothing needs the network at run time", "Offline loading; loopback only; monitor report"],
+];
+s.addTable([[hdr("Principle"), hdr("Meaning here"), hdr("Evidence (checkable)")], ...prin.map((r) => r.map((t, k) => ({ text: t, options: k === 0 ? { bold: true } : {} })))],
+  { x: 0.6, y: 1.35, w: 12.1, colW: [2.7, 4.6, 4.8], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.52 });
+s.addText("Ten principles in the report (Section 4.1), with where each is applied; choices between designs use weighted decision matrices (slide 11).",
+  { x: 0.6, y: 6.35, w: 12.1, h: 0.45, fontSize: 12, color: C.text2, isTextBox: true, margin: 0 });
 
 // ================================================================ 7. architecture
-pres.addSection({ title: "Design" });
 s = content("Architecture", "Design");
 s.addImage(fit(FIG("02_architecture.png"), 0.6, 1.3, 7.0, 5.5));
 bullets(s, ["Serving path: API, cascade or workflow, policy, two model backends", "Study path: collect logs, analyse, calibrate, write the policy the service loads", "Layers point downward only; the study never imports the service"], 7.9, 1.6, 4.8, 4.8, 17);
@@ -202,6 +230,21 @@ s.addTable([[hdr("Pattern"), hdr("Where")], ...pats.map(([a, b]) => [{ text: a }
 s.addText("Plus thread confinement: one thread per model, found necessary by a real failure", { x: 0.6, y: 5.6, w: 4.8, h: 0.8, fontSize: 14, color: C.text2, isTextBox: true, margin: 0 });
 s.addImage(fit(FIG("03_class_backend.png"), 5.7, 1.3, 7.0, 5.5));
 
+// ================================================================ 8b. API structure
+s = content("API structure", "Design");
+const eps = [["GET /health", "Status, models, calibrated?"], ["GET /policy", "Rule, threshold, α, δ, provenance"], ["POST /answer", "Answer, tier, confidence, escalated, latency"], ["POST /agent/run", "Same, plus the workflow trace"]];
+s.addText("Web API (offered, FastAPI)", { x: 0.6, y: 1.3, w: 6.2, h: 0.4, fontFace: "Cambria", fontSize: 17, bold: true, color: C.text2, margin: 0, isTextBox: true });
+s.addTable([[hdr("Endpoint"), hdr("Returns")], ...eps.map(([a, b]) => [{ text: a, options: { fontFace: "Courier New" } }, { text: b }])],
+  { x: 0.6, y: 1.75, w: 6.2, colW: [2.2, 4.0], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.42 });
+s.addText([
+  { text: "Validated contract: ", options: { bold: true } }, { text: "Pydantic models → OpenAPI at /docs; 400 unknown subject, 422 malformed", options: { breakLine: true } },
+  { text: "Library APIs used: ", options: { bold: true } }, { text: "MLX, mlx-lm (models), LangGraph (workflow), SciPy, scikit-learn (statistics)", options: { breakLine: true } },
+  { text: "OS APIs used: ", options: { bold: true } }, { text: "lsof / sockets (monitor), threads (one per model)", options: { breakLine: true } },
+  { text: "Remote APIs: ", options: { bold: true } }, { text: "none at run time (sovereign); command-line tools for collect, calibrate, evaluate" },
+], { x: 0.6, y: 4.0, w: 6.2, h: 2.7, fontSize: 13, color: C.text1, valign: "top", paraSpaceAfter: 6, isTextBox: true, margin: 0 });
+s.addImage(fit(FIG("06_sequence_answer.png"), 7.0, 1.3, 5.7, 5.5));
+s.addNotes("The rubric asks for the structure of APIs: web, library and operating-system APIs. The UML sequence diagram on the right shows one /answer request end to end.");
+
 // ================================================================ 9. decisions
 s = content("Design decisions by weighted matrix", "Design");
 const dec = [["Inference engine", "MLX", "4.40", "Fastest on this GPU; exact answer probabilities"], ["Deferral rule", "Learn-then-Test", "4.15", "Only rule whose guarantee is a bound"], ["Web framework", "FastAPI", "4.45", "Validation and generated documentation"], ["Workflow", "LangGraph", "4.25", "Traceable steps (narrow win, plain baseline kept)"], ["Log format", "JSON Lines", "4.35", "Crash-safe append, readable"], ["Sovereignty check", "lsof + capture", "3.70", "Continuous checks plus ground truth"]];
@@ -211,10 +254,10 @@ s.addText("Criteria: performance, scalability, reliability, maintainability, sov
   { x: 0.6, y: 6.1, w: 12.1, h: 0.6, fontSize: 13, color: C.text2, isTextBox: true, margin: 0 });
 
 // ================================================================ 10. algorithm
-s = content("Detailed design: the certified threshold", "Design");
-card(s, 0.6, 1.5, 7.0, 4.9);
+s = content("Detailed design: candidates, choice and pseudocode", "Design");
+card(s, 0.6, 1.35, 6.0, 4.75);
 s.addText([
-  { text: "Learn-then-Test (pseudocode)", options: { bold: true, fontFace: "Cambria", fontSize: 18, color: H.dk2, breakLine: true } },
+  { text: "Learn-then-Test (pseudocode)", options: { bold: true, fontFace: "Cambria", fontSize: 17, color: H.dk2, breakLine: true } },
   { text: "Input:  scores s, correctness c, α, δ,", options: { breakLine: true } },
   { text: "        grid θ1 < … < θm fixed in advance", options: { breakLine: true } },
   { text: "Output: threshold θ (or ∞: accept nothing)", options: { breakLine: true } },
@@ -224,24 +267,39 @@ s.addText([
   { text: "    if n = 0 or P[Bin(n, α) ≤ e] > δ:  stop", options: { breakLine: true } },
   { text: "    θ = θj", options: { breakLine: true } },
   { text: "return θ" },
-], { x: 0.85, y: 1.65, w: 6.6, h: 4.6, fontFace: "Courier New", fontSize: 15, color: C.text1, valign: "top", paraSpaceAfter: 6, isTextBox: true });
-bullets(s, ["Exact binomial test per threshold; walking from the safest one down needs no multiplicity correction", "If no threshold can be certified, everything escalates: fails safe", "Eight algorithms with inputs and outputs in the report: signals, grid, two rules, cascade, collection, sampling, sovereignty watch"], 7.9, 1.6, 4.8, 4.8, 17);
+], { x: 0.8, y: 1.45, w: 5.7, h: 4.6, fontFace: "Courier New", fontSize: 13.5, color: C.text1, valign: "top", paraSpaceAfter: 5, isTextBox: true });
+const cands = [
+  ["Threshold rule", "fixed; plug-in; Platt scaling; isotonic (UCCI); conformal set (Conformal Cascade); Learn-then-Test", "Learn-then-Test"],
+  ["Confidence signal", "top probability; margin; entropy; token log-prob; sample agreement; learned predictor", "Top probability"],
+  ["Routing", "preference router; verifier cascade; calibrated cascade", "Calibrated cascade"],
+  ["Connection check", "socket polling; packet capture; firewall", "Polling + capture"],
+  ["Sampling, grid", "random / stratified / nested; grid from pilot", "Nested; pilot grid"],
+];
+s.addTable([[hdr("Module"), hdr("Candidates considered"), hdr("Selected")], ...cands.map((r) => r.map((t, k) => ({ text: t, options: k === 2 ? { bold: true, color: H.accent1 } : {} })))],
+  { x: 6.85, y: 1.35, w: 5.85, colW: [1.45, 2.95, 1.45], fontSize: 11, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.5 });
+s.addText("Why LTT: the only candidate whose guarantee is a bound, not an estimate; exact binomial test, fails safe. Report Section 8: candidates for 10 modules, the mathematical model, and 8 algorithms with inputs and outputs.",
+  { x: 0.6, y: 6.2, w: 12.1, h: 0.6, fontSize: 12, color: C.text2, isTextBox: true, margin: 0 });
 
 // ================================================================ 11. implementation
 pres.addSection({ title: "Implementation and results" });
 s = content("Implementation status", "Implementation and results");
-stat(s, 0.8, 1.6, 2.8, `${macros.modulesDone} / ${macros.modulesTotal}`, "designed modules built");
-stat(s, 3.8, 1.6, 2.8, macros.testsPassed, "automated tests, all passing");
-stat(s, 6.8, 1.6, 2.8, macros.coveragePercent, "line coverage (95-100% service)");
-stat(s, 9.8, 1.6, 2.8, "22 / 22", "injected faults caught", C.accent2);
+stat(s, 0.8, 1.35, 2.8, `${macros.modulesDone} / ${macros.modulesTotal}`, "modules built (80%; rubric asks 50-60%)");
+stat(s, 3.8, 1.35, 2.8, macros.testsPassed, "automated tests, all passing");
+stat(s, 6.8, 1.35, 2.8, macros.coveragePercent, "line coverage (95-100% service)");
+stat(s, 9.8, 1.35, 2.8, "22 / 22", "injected faults caught", C.accent2);
 const mods = [["M1 API facade", "built"], ["M2 Cascade router", "built"], ["M3 Policy and calibration", "built"], ["M4 Model backends", "built"], ["M5 Agent workflow", "built"], ["M6 Study pipeline", "built"], ["M7 Sovereignty monitor", "built"], ["M8 Evaluation harness", "built"], ["M9 Packaging (Docker)", "planned"], ["M10 Difficulty predictor", "planned"]];
 mods.forEach(([m, st], i) => {
   const col = i < 5 ? 0 : 1;
-  const y = 3.6 + (i % 5) * 0.6;
+  const y = 3.25 + (i % 5) * 0.52;
   const x = 0.6 + col * 6.2;
-  s.addText(m, { x, y, w: 4.3, h: 0.5, fontSize: 15, color: C.text1, valign: "middle", margin: 0, isTextBox: true });
-  chip(s, x + 4.4, y + 0.07, st, st === "built" ? H.accent1 : H.accent2);
+  s.addText(m, { x, y, w: 4.3, h: 0.45, fontSize: 15, color: C.text1, valign: "middle", margin: 0, isTextBox: true });
+  chip(s, x + 4.4, y + 0.05, st, st === "built" ? H.accent1 : H.accent2);
 });
+card(s, 0.6, 5.95, 12.1, 0.85);
+s.addText([
+  { text: "Coding standards: ", options: { bold: true, color: H.accent1 } },
+  { text: "object-oriented Python with type hints; PEP 8 naming; ruff lint and format with 0 issues; a docstring on every module; comments give reasons; frozen value objects; explicit error messages." },
+], { x: 0.8, y: 6.0, w: 11.7, h: 0.75, fontSize: 13, color: C.text1, valign: "middle", isTextBox: true, margin: 0 });
 
 // ================================================================ 12. testing
 s = content("Testing: proving the tests catch faults", "Implementation and results");
@@ -301,10 +359,31 @@ pres.addSection({ title: "Close" });
 s = content("Tools used, and the plan to Review 3", "Close");
 card(s, 0.6, 1.5, 5.9, 4.9);
 s.addText("Tools", { x: 0.85, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
-bullets(s, ["UML: PlantUML, nine diagrams", "Report: LaTeX; slides: this deck", "Testing: pytest, coverage, fault injection", "Standards: ruff; environment: uv", "Runtime: MLX, FastAPI, LangGraph"], 0.85, 2.25, 5.4, 4.0, 17);
+s.addText([
+  { text: "Design: ", options: { bold: true } }, { text: "PlantUML (9 UML diagrams); weighted decision matrices", options: { breakLine: true } },
+  { text: "Testing: ", options: { bold: true } }, { text: "pytest, pytest-cov, fault injection", options: { breakLine: true } },
+  { text: "Report: ", options: { bold: true } }, { text: "LaTeX (43-page report, IEEE paper draft)", options: { breakLine: true } },
+  { text: "Development: ", options: { bold: true } }, { text: "Python 3.12, uv, ruff, Git; IDE: " }, { text: "[fill in]", options: { color: "C00000", bold: true, breakLine: true } },
+  { text: "Runtime: ", options: { bold: true } }, { text: "MLX, FastAPI, LangGraph" },
+], { x: 0.85, y: 2.25, w: 5.4, h: 4.0, fontSize: 15, color: C.text1, valign: "top", paraSpaceAfter: 9, isTextBox: true, margin: 0 });
 card(s, 6.8, 1.5, 5.9, 4.9);
 s.addText("Next three to four weeks", { x: 7.05, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
 bullets(s, ["Head-to-head on the refinery question set", "Domain question set and shift experiments", "Controlled latency; packet-capture proof", "Docker packaging; difficulty predictor", "Research paper (IEEE format), final report"], 7.05, 2.25, 5.4, 4.0, 17);
+
+// ================================================================ 15b. expectations met and exceeded
+s = content("Review 2 expectations: met, and where we go further", "Close");
+const expRows = [
+  ["System requirements", "Functional and non-functional", "12 FR + 10 NFR, 7 constraints, 7 assumptions, traced to 10 papers"],
+  ["Architecture", "Architectural diagram", "Layered architecture + deployment diagram"],
+  ["Design principles", "More than 2 patterns / UX / APIs; UML", "7 patterns, 10 principles, web + library + OS APIs, 9 UML diagrams"],
+  ["Detailed design", "Algorithms, pseudocode with I/O", "Candidates for 10 modules; 8 algorithms with I/O; maths model"],
+  ["Tools", "UML tool, IDE, LaTeX", "PlantUML, pytest, ruff, LaTeX report + paper draft"],
+  ["Implementation", "50-60% of the design, module tests", "80% built, 236 tests, 82% coverage, live on real models"],
+  ["Beyond the rubric", "\u2013", "Real results on 7,000 logged model answers; keeps the guarantee where both base papers' rules break it"],
+];
+s.addTable([[hdr("Expectation"), hdr("Asked for"), hdr("What we show")], ...expRows.map((r, i) => r.map((t, k) => ({ text: t, options: (k === 2 || i === expRows.length - 1) ? { bold: k === 2, color: k === 2 ? H.accent1 : H.dk1 } : {} })))],
+  { x: 0.6, y: 1.35, w: 12.1, colW: [2.4, 3.5, 6.2], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.6 });
+s.addNotes("Use this as the closing summary: every Review 2 expectation is met, and implementation is at 80% against 50-60% asked. The report's appendix maps each rubric row to a section.");
 
 // ================================================================ 16. questions
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Close" });

@@ -21,14 +21,14 @@ advice, same statement".
 
 ## Done for Review 2
 
-- **PowerPoint deck:** `slides/SovereignRoute_Review2.pptx` (17 slides) and a PDF copy. A Beamer version is
+- **PowerPoint deck:** `slides/SovereignRoute_Review2.pptx` (20 slides) and a PDF copy. A Beamer version is
   `slides/main.pdf`.
 - **Report:** `report/main.pdf`, which covers every Review 2 rubric row (appendix maps each row to a section).
 - **Working system:** API, cascade, LangGraph workflow, calibration, sovereignty monitor and evaluation harness. Status
   is 8 of 10 modules built, 236 tests passing and 82% coverage.
 - **Real data:** 3B model logged on 3,000 MMLU questions (4-bit) and 2,000 (BF16); 8B on 1,000 at both 8-bit and 4-bit.
 - **End to end (average of 20 splits):** the cascade reached 63.0% against the 8B model's 63.9% while the 3B model answered 48% of questions itself.
-- **Improvement over the base papers (deck slide 14):** UCCI's and Conformal Cascade's rules, deployed as published on a
+- **Improvement over the base papers (deck slide 16):** UCCI's and Conformal Cascade's rules, deployed as published on a
   quantized model or new subjects, broke their error promise in 84-100% of calibrations; ours broke it in 1-6% (10%
   allowed). End to end, ours came within 1 point of the 8B model's accuracy (63.0% vs 63.9%, average of 20 splits) with 18% less compute.
 - **First research results:**

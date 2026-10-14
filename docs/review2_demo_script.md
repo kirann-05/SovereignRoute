@@ -24,22 +24,24 @@ uv run uvicorn --factory orchestration.main:create_app --port 8000
 - [ ] Open these in tabs: `http://127.0.0.1:8000/docs`, the report PDF (`report/main.pdf`), the slides (`slides/main.pdf`).
 - [ ] Optional and dramatic: **turn Wi-Fi off** before the demo. A service that keeps working with no network is the sovereignty claim made visible.
 
-## Run of show (about 12 minutes of slides, 4 of demo)
+## Run of show (about 13 minutes of slides, 4 of demo)
 
-Slide numbers are for the PowerPoint deck (17 slides), `slides/SovereignRoute_Review2.pptx` (a PDF copy sits next to it). The Beamer
-deck `slides/main.pdf` has the same content in a slightly different order.
+Slide numbers are for the PowerPoint deck (20 slides), `slides/SovereignRoute_Review2.pptx` (a PDF copy sits next to it). The Beamer
+deck `slides/main.pdf` is a backup with the same content in a slightly different order. Slides 7, 10 and 19 are there for
+the rubric (principles, API structure, expectations map): show each for about 20 seconds, do not read them out.
 
 | Time | What | Slides |
 |---|---|---|
 | 0:00 | **Same problem statement, studied in depth** (say this clearly) | 1 to 3 |
 | 2:00 | Problem, literature gap | 4, 5 |
-| 3:00 | Requirements, architecture, patterns | 6 to 8 |
-| 5:00 | Decisions, detailed design: Learn-then-Test | 9, 10 |
-| 7:00 | Implementation, testing | 11, 12 |
-| 8:00 | Results on real data | 13 |
-| 8:45 | **Head-to-head with the base papers** (the improvement: 84-100% broken vs our 1-6%; within 1 point of the 8B at 18% less compute) | 14 |
-| 9:45 | **Live demo** | 15 |
-| 13:30 | Tools, plan, questions | 16, 17 |
+| 3:00 | Requirements (with constraints and assumptions), design principles | 6, 7 |
+| 4:00 | Architecture, patterns in UML, API structure | 8 to 10 |
+| 5:30 | Decision matrices; candidate algorithms and the pseudocode | 11, 12 |
+| 7:00 | Implementation (80% vs 50-60% asked, coding standards), testing | 13, 14 |
+| 8:00 | Results on real data | 15 |
+| 8:45 | **Head-to-head with the base papers** (84-100% broken vs our 1-6%; within 1 point of the 8B at 18% less compute) | 16 |
+| 9:45 | **Live demo** | 17 |
+| 13:30 | Tools and plan; expectations met and exceeded; questions | 18 to 20 |
 
 ## The demo, step by step
 

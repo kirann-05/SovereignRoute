@@ -65,11 +65,11 @@ protocol (recalibrate on the deployed model and on in-domain labels).
 
 | Rubric item | Marks | Where we cover it |
 |---|---|---|
-| System requirements | 5 | Report Section 3; deck slide 6 |
-| Architecture, design patterns (more than 2), UML | 5 | Report Sections 5-7; 7 patterns; 9 UML diagrams; deck slides 7-8 |
-| Detailed design: candidate algorithms, pseudocode with inputs/outputs | 10 | Report Section 8 (8 algorithms); deck slide 10 |
-| Tools: UML tool, testing tool, LaTeX report | 5 | PlantUML, pytest, LaTeX; report Section 10 |
-| Implementation 50-60%, coding standards, module testing | 10 | 8 of 10 modules built, 236 tests, ruff-clean; deck slides 11-12 |
+| System requirements | 5 | Report Section 3; deck slides 6-7 (requirements, constraints, assumptions, principles) |
+| Architecture, design patterns (more than 2), UML | 5 | Report Sections 5-7; 7 patterns; 9 UML diagrams; deck slides 8-11 (incl. API structure) |
+| Detailed design: candidate algorithms, pseudocode with inputs/outputs | 10 | Report Section 8 (candidates for 10 modules, 8 algorithms); deck slide 12 |
+| Tools: UML tool, testing tool, LaTeX report | 5 | PlantUML, pytest, LaTeX; report Section 10; deck slide 18 |
+| Implementation 50-60%, coding standards, module testing | 10 | 8 of 10 modules built (80%), 236 tests, ruff-clean; deck slides 13-14 |
 | Report and presentation | 5 | The report PDF and the deck |
 
 **Review 3 (final):** about 3-4 weeks after Review 2 (date to confirm). **Mentor's paper draft:** around 17-24 Oct
@@ -81,8 +81,9 @@ SRW as a fallback.
 ## 4. Where we are now (all done and committed locally)
 
 **Review 2 material**
-- `slides/SovereignRoute_Review2.pptx`: **the deck to present**, 17 slides (PDF copy beside it). Slide 2 is the
-  "same problem statement" proof; slide 14 is the comparison with the base papers.
+- `slides/SovereignRoute_Review2.pptx`: **the deck to present**, 20 slides (PDF copy beside it). Slide 2 is the
+  "same problem statement" proof; slide 16 is the comparison with the base papers; slide 19 maps every Review 2
+  expectation to what we show.
 - `report/main.pdf`: the LaTeX report, 43 pages, covering every rubric row (appendix maps each row to a section).
 - `slides/main.pdf`: a backup Beamer version of the deck.
 - `docs/review2_demo_script.md`: run of show, demo steps, fallbacks, what not to say.
@@ -136,7 +137,7 @@ pattern (8-bit to 4-bit: calibration error 0.071 to 0.103).
 - Calibrated on non-STEM subjects, used on STEM: broke in 53% (vs 1% without the shift).
 - Fixing it with in-domain labels needs about 150-200 labelled questions, more than the 50-100 often assumed.
 
-**Head-to-head with the base papers** (slide 14; target error 0.25). Their rules re-implemented on our data, deployed
+**Head-to-head with the base papers** (slide 16; target error 0.25). Their rules re-implemented on our data, deployed
 the way they publish them:
 
 | Situation | UCCI-style | Conformal Cascade-style | Ours |
@@ -162,7 +163,7 @@ Trade-off: ours keeps fewer questions on the small model, so it saves less compu
 
 **Before the review (Kiran):** fill in the red placeholders (guide's name, Udita's and Laxmi's USNs and emails, the IDE
 used, the department's wording for the AI-use statement), rebuild the report (`uv run python scripts/build_report.py`),
-rehearse slides 2 and 14. For the demo: plugged in, other apps closed.
+rehearse slides 2 and 16. For the demo: plugged in, other apps closed.
 
 **By Review 3 (3-4 weeks):**
 
