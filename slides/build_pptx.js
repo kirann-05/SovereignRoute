@@ -363,7 +363,7 @@ s.addText([
   { text: "Design: ", options: { bold: true } }, { text: "PlantUML (9 UML diagrams); weighted decision matrices", options: { breakLine: true } },
   { text: "Testing: ", options: { bold: true } }, { text: "pytest, pytest-cov, fault injection", options: { breakLine: true } },
   { text: "Report: ", options: { bold: true } }, { text: "LaTeX (43-page report, IEEE paper draft)", options: { breakLine: true } },
-  { text: "Development: ", options: { bold: true } }, { text: "Python 3.12, uv, ruff, Git; IDE: " }, { text: "[fill in]", options: { color: "C00000", bold: true, breakLine: true } },
+  { text: "Development: ", options: { bold: true } }, { text: "terminal (zsh), Python 3.12, uv, Git, ruff; VS Code for code review", options: { breakLine: true } },
   { text: "Runtime: ", options: { bold: true } }, { text: "MLX, FastAPI, LangGraph" },
 ], { x: 0.85, y: 2.25, w: 5.4, h: 4.0, fontSize: 15, color: C.text1, valign: "top", paraSpaceAfter: 9, isTextBox: true, margin: 0 });
 card(s, 6.8, 1.5, 5.9, 4.9);

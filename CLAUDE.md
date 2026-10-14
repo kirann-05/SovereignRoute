@@ -125,7 +125,7 @@ Not built: Docker packaging (Docker CLI is installed but no daemon runs here), t
 
 ## Open items
 
-- **Placeholders to fill before the review** (shown in red in the report and slides): guide's name, Udita's and Laxmi's USNs, the IDE the team used, and the statement on AI assistance (check the department's wording). Each of you must be able to explain your own modules (see `docs/review2_qa.md`).
+- **Placeholders to fill before the review** (shown in red in the report and slides): guide's name, Udita's and Laxmi's USNs, and the statement on AI assistance (check the department's wording). Each of you must be able to explain your own modules (see `docs/review2_qa.md`).
 - **Heat:** the MacBook Air has no fan. Keep it on a hard surface, raised at the back, in a cool room, on AC power. Long jobs run with `--duty 0.6`, and anyone can pause one instantly with `touch runs/PAUSE` (delete the file to resume). Never run two model jobs at once. A model job and a video together stutter the video. For the demo: plug in, close other apps, start the real service before the review.
 - **Collection (complete, 15 Oct):** `runs/main` holds S_4bit 3,000, S_bf16 2,000, L_4bit 1,000, L_8bit 1,000. L_8bit needs the Mac with other heavy apps closed (with Chrome open it thrashed to swap at 2 questions/min; closed, 1.7/s). `runs/main/analysis/*.json` are the `study.analyze` and `study.compare` outputs at the paper settings.
 - **Report tools** are in `tools/` (pinned, checksum-verified): tectonic 0.17.0, PlantUML 1.2026.8, Temurin 21 Java. Restore with `uv run python scripts/setup_tools.py` (`--check` proves they work). To look at a PDF page without extra downloads, render it with the macOS PDFKit.
