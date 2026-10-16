@@ -7,7 +7,11 @@ __pycache__/
 # OS / editor
 .DS_Store
 .idea/
-.vscode/
+# VS Code: share the project settings, tasks and extension recommendations; keep personal editor state out
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
 
 # Secrets and local config (a committed .env.example is fine)
 .env

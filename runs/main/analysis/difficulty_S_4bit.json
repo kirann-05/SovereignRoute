@@ -1,0 +1,42 @@
+{
+  "config": "S_4bit",
+  "n_train": 2100,
+  "n_test": 900,
+  "auroc": {
+    "Top probability (no training)": 0.7650027086133906,
+    "Logistic regression": 0.7604933689131439,
+    "Gradient boosting": 0.7607115627696074
+  },
+  "learning_curve": [
+    {
+      "n_train": 100,
+      "auroc_mean": 0.6977388407793101,
+      "auroc_sd": 0.025832493290557194,
+      "baseline_mean": 0.767703158951774
+    },
+    {
+      "n_train": 250,
+      "auroc_mean": 0.7223237621347975,
+      "auroc_sd": 0.011682087087394245,
+      "baseline_mean": 0.767703158951774
+    },
+    {
+      "n_train": 500,
+      "auroc_mean": 0.7446728020666347,
+      "auroc_sd": 0.01208509384266223,
+      "baseline_mean": 0.767703158951774
+    },
+    {
+      "n_train": 1000,
+      "auroc_mean": 0.7528843002824847,
+      "auroc_sd": 0.009625412635612498,
+      "baseline_mean": 0.767703158951774
+    },
+    {
+      "n_train": 2000,
+      "auroc_mean": 0.7590801657662614,
+      "auroc_sd": 0.010145607078603255,
+      "baseline_mean": 0.767703158951774
+    }
+  ]
+}

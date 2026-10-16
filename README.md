@@ -34,6 +34,31 @@ uv run python -m study.bench --repo mlx-community/Llama-3.2-3B-Instruct-4bit
 
 Collection and analysis are described in [docs/collection-harness-spec.md](docs/collection-harness-spec.md).
 
+## The workbench (web page)
+
+```bash
+uv run uvicorn --factory orchestration.main:create_app --port 8000      # mock models: anywhere, on battery
+```
+
+Open http://localhost:8000/ to ask a question and see which model answers and why (confidence against the
+threshold, both models' probabilities, the agent workflow's trace), the policy in force, and a results dashboard. The
+page is self-contained and loads nothing from the internet. For the real models (on AC power, other apps closed):
+
+```bash
+SR_BACKEND=mlx SR_SMALL_REPO=mlx-community/Llama-3.2-3B-Instruct-4bit \
+SR_LARGE_REPO=mlx-community/Meta-Llama-3.1-8B-Instruct-4bit SR_MMLU_DIR=data/mmlu/all \
+SR_POLICY_PATH=policies/s4bit_r2_alpha025.json uv run uvicorn --factory orchestration.main:create_app --port 8000
+```
+
+## Training, evaluation and test results in VS Code
+
+`notebooks/results_walkthrough.ipynb` runs the whole study step by step from the logs: over-confidence, fitting and
+evaluating the threshold, the repeated-calibration check, the head-to-head with the base papers, training the
+difficulty predictor (M10) with ROC and learning curves, and the full test suite. Open it in VS Code with the Python and
+Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.venv` kernel. It is saved with its outputs;
+`uv run python scripts/build_notebook.py` rebuilds and re-runs it (about a minute, CPU only). VS Code tasks
+(*Terminal > Run Task*) run the tests, the workbench, the predictor and the comparison.
+
 ## Layout
 
 | Path | What it holds |
@@ -45,6 +70,9 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 | `study/collect.py`, `mlx_engine.py`, `engines.py` | Resumable collector, the real MLX engine, and a deterministic mock engine |
 | `study/records.py`, `prompts.py`, `mmlu.py`, `signals.py` | Log format, prompt template, MMLU loader and sampler, confidence-signal maths |
 | `study/analyze.py` | Tables for precision transfer, subject shift and label budget |
+| `study/difficulty.py` | M10: the difficulty predictor, trained and evaluated on held-out questions |
+| `notebooks/` | The results walkthrough notebook (training, evaluation, tests), built by `scripts/build_notebook.py` |
+| `orchestration/static/` | The workbench web page served at `/` |
 | `study/compare.py` | Head-to-head with the base papers' rules (UCCI-style, Conformal-Cascade-style) and the end-to-end cascade cost |
 | `study/replay/` | Deferral rules, selective-risk metrics and the repeated-draw experiments |
 | `study/synthetic.py`, `demo.py` | Synthetic data with a known ground truth, and the demo built on it |
@@ -55,7 +83,7 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 | `policies/` | Calibrated policy files the service loads |
 | `docs/review2_demo_script.md`, `docs/review2_qa.md` | Run of show with fallbacks, and likely questions with answers |
 | `docs/team_update_2026-10-14.md` | What is done, and what each of us does next |
-| `tests/` | 236 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
+| `tests/` | 244 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
 | `runs/` | Collection logs (small JSONL files) and manifests: the evidence behind every table |
 
 Not in the repo yet: Docker packaging and the process-industry question set.

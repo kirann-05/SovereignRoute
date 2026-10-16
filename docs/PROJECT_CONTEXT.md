@@ -103,7 +103,7 @@ SRW as a fallback.
 | M7 Sovereignty (egress) monitor | Built |
 | M8 Evaluation harness | Built |
 | M9 Docker packaging | Planned (Udita) |
-| M10 Difficulty predictor | Planned (Kiran) |
+| M10 Difficulty predictor | Built (trained and evaluated; does not beat raw confidence, so the design keeps raw confidence) |
 
 Quality: 236 automated tests passing, 82% line coverage (95-100% on the service), lint-clean, 22 deliberately
 injected bugs all caught by the tests. A live run on the real models worked end to end (30 questions, 25 right, 8
@@ -155,9 +155,24 @@ Trade-off: ours keeps fewer questions on the small model, so it saves less compu
 - The end-to-end numbers are averages over 20 random splits (switched from a single split, which happened to show a
   tie with the 8B model; the average is the honest figure).
 - Running more experiments to "improve" the numbers would be cherry-picking; the models are deterministic. Real
-  improvement needs a better confidence signal (the difficulty predictor, M10) and is planned for Review 3.
+  improvement needs a better confidence signal. The trained difficulty predictor (M10) matched but did not beat the
+  model's own confidence (held-out AUROC 0.760 vs 0.765); question-text features are the next step.
 
 ---
+
+## 5b. After Review 2 (15 Oct): what the reviewer asked for, and what now exists
+
+Review 2 went smoothly. The reviewer asked (1) whether there is a frontend, and (2) to see the training, evaluation and
+test results running in the code editor. Both are built (16 Oct), to show at Review 3:
+
+- **Workbench web page** at `http://localhost:8000/` (served by the same FastAPI app; self-contained, loads nothing from
+  the internet): ask a question, see which model answered and why (confidence against the threshold, both models'
+  probabilities, the agent workflow's trace), the session history, the policy in force, and a results dashboard.
+- **`notebooks/results_walkthrough.ipynb`** in VS Code: the data, over-confidence, fitting and evaluating the threshold,
+  the 300-calibration check, the head-to-head with the base papers, **training the difficulty predictor (M10)** with ROC
+  and learning curves, and the full test suite (244 passing). Saved with its outputs.
+- Note for the room: the language models are pretrained and are not retrained. What is trained and evaluated is the
+  decision layer: the calibrated threshold and the difficulty predictor.
 
 ## 6. What is still left
 
@@ -171,7 +186,7 @@ rehearse slides 2 and 16. For the demo: plugged in, other apps closed.
 |---|---|
 | Laxmi | Process-industry (refinery) question set: at least 500 multiple-choice questions, each checked by a second person. Biggest risk to the paper; start first. Also the packet-capture proof for sovereignty. |
 | Udita | Make the GitHub repo private (so the code can be pushed and shared); Docker packaging (M9); controlled latency test. |
-| Kiran | Difficulty predictor (M10); paper results and discussion; re-run the head-to-head on the refinery set. |
+| Kiran | Paper results and discussion; re-run the head-to-head on the refinery set; show the workbench page and the results notebook (reviewer requests from Review 2). |
 | Everyone | Check four references marked to verify in the report (Guo 2017, Hendrycks 2021, Gamma 1994, Fowler 2002). |
 
 **Waiting on a team decision** (proposals, not agreed yet): the five sign-off items in `CLAUDE.md` (classifier target,

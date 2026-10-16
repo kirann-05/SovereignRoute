@@ -26,6 +26,19 @@
     "valid_mass_min": 0.907396157621057
   },
   {
+    "config": "L_8bit",
+    "n": 1000,
+    "accuracy": 0.671,
+    "mean_msp": 0.741870619156756,
+    "overconfidence": 0.07087061915675597,
+    "ece_msp": 0.07125650035366947,
+    "auroc_msp": 0.82783487875919,
+    "auroc_margin": 0.8277986401460417,
+    "auroc_ent": 0.82310573974334,
+    "valid_mass_mean": 0.9992704207878434,
+    "valid_mass_min": 0.8181926509245656
+  },
+  {
     "config": "L_4bit",
     "n": 1000,
     "accuracy": 0.641,

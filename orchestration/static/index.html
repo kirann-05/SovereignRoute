@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SovereignRoute Workbench</title>
+<!-- Self-contained on purpose: no CDN, no web fonts, no analytics. The page loads nothing from the internet. -->
+<style>
+:root {
+  --bg: #f4f7f6; --panel: #ffffff; --ink: #1b2a2f; --muted: #5b6f75; --line: #d9e3e1;
+  --brand: #0f766e; --brand-soft: #e3f1ef; --deep: #0e3b43; --warn: #b45309; --warn-soft: #fdf0e1;
+  --bad: #b91c1c; --bad-soft: #fde8e8; --good: #15803d; --bar: #c9d9d6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1719; --panel: #142226; --ink: #e5eeec; --muted: #9db1b5; --line: #26393d;
+    --brand: #2bb3a5; --brand-soft: #173a37; --deep: #0a2a30; --warn: #f0a24a; --warn-soft: #3a2a17;
+    --bad: #f07070; --bad-soft: #3a1c1c; --good: #4ade80; --bar: #2c4448;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+header { background: var(--deep); color: #fff; padding: 18px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+header h1 { margin: 0; font: 600 22px Georgia, "Times New Roman", serif; letter-spacing: .2px; }
+header .sub { color: #b9d3cf; font-size: 13px; }
+.pills { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); white-space: nowrap; }
+.pill.ok { background: #15803d; } .pill.no { background: #b45309; }
+nav { display: flex; gap: 4px; padding: 0 28px; background: var(--panel); border-bottom: 1px solid var(--line); }
+nav button { border: 0; background: none; padding: 12px 16px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+nav button.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; }
+.grid { display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; gap: 20px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } header .pills { margin-left: 0; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.card + .card { margin-top: 20px; }
+.card h2 { margin: 0 0 12px; font: 600 16px Georgia, "Times New Roman", serif; color: var(--deep); }
+@media (prefers-color-scheme: dark) { .card h2 { color: var(--brand); } }
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .4px; }
+input[type=text], textarea, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+textarea { min-height: 72px; resize: vertical; }
+.choices { display: grid; grid-template-columns: 26px 1fr; gap: 6px 8px; align-items: center; }
+.choices b { color: var(--brand); text-align: center; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+button.primary { background: var(--brand); color: #fff; border: 0; padding: 9px 18px; border-radius: 8px; font: 600 14px inherit; cursor: pointer; }
+button.primary:disabled { opacity: .55; cursor: wait; }
+button.ghost { background: var(--brand-soft); color: var(--brand); border: 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg label { margin: 0; padding: 6px 12px; text-transform: none; letter-spacing: 0; font-size: 13px; cursor: pointer; color: var(--ink); font-weight: 500; }
+.seg input { display: none; }
+.seg input:checked + span { color: var(--brand); font-weight: 700; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+.answer { display: flex; gap: 16px; align-items: center; }
+.letter { width: 64px; height: 64px; flex: none; border-radius: 14px; background: var(--brand); color: #fff; font: 700 34px Georgia, serif; display: grid; place-items: center; }
+.letter.esc { background: var(--warn); }
+.answer .text { font-size: 18px; font-weight: 600; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-top: 4px; }
+.badge.small { background: var(--brand-soft); color: var(--brand); } .badge.large { background: var(--warn-soft); color: var(--warn); }
+.why { margin: 14px 0 6px; font-size: 14px; }
+.meter { position: relative; height: 16px; border-radius: 8px; background: var(--bar); overflow: visible; }
+.meter .fill { height: 100%; border-radius: 8px; background: var(--brand); }
+.meter .fill.esc { background: var(--warn); }
+.meter .mark { position: absolute; top: -5px; width: 2px; height: 26px; background: var(--ink); }
+.meter .marklabel { position: absolute; top: 22px; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.probs { display: grid; grid-template-columns: 22px 1fr 54px; gap: 4px 8px; align-items: center; font-size: 13px; margin-top: 8px; }
+.probs .b { height: 10px; border-radius: 5px; background: var(--bar); }
+.probs .b i { display: block; height: 100%; border-radius: 5px; background: var(--muted); }
+.probs .b i.top { background: var(--brand); }
+.tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.tiers h3 { margin: 0; font-size: 13px; color: var(--muted); }
+.trace { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; font-size: 13px; }
+.trace span { background: var(--brand-soft); color: var(--brand); padding: 3px 9px; border-radius: 6px; font-family: var(--mono); font-size: 12px; }
+.trace span.esc { background: var(--warn-soft); color: var(--warn); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.ours td { color: var(--brand); font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stat b { display: block; font: 700 26px Georgia, serif; color: var(--brand); }
+.stat span { font-size: 12px; color: var(--muted); }
+.hbars { display: grid; grid-template-columns: 210px 1fr 48px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.hbars .t { height: 14px; background: var(--bar); border-radius: 7px; position: relative; }
+.hbars .t i { display: block; height: 100%; border-radius: 7px; background: var(--muted); }
+.hbars .t i.ours { background: var(--brand); } .hbars .t i.bad { background: var(--bad); }
+.hbars .t .lim { position: absolute; left: 10%; top: -4px; bottom: -4px; width: 2px; background: var(--bad); }
+.hbars .grp { grid-column: 1 / -1; font-weight: 700; margin-top: 8px; }
+.note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+svg text { fill: var(--muted); font-size: 11px; }
+footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 0 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SovereignRoute</h1>
+    <div class="sub">Sovereign on-premise AI workbench &middot; SIH26117 &middot; calibrated escalation between two local open-weight models</div>
+  </div>
+  <div class="pills" id="pills"><span class="pill">connecting&hellip;</span></div>
+</header>
+<nav>
+  <button class="active" data-tab="ask">Ask the workbench</button>
+  <button data-tab="results">Results dashboard</button>
+  <button data-tab="policy">Policy &amp; sovereignty</button>
+</nav>
+<main>
+  <!-- ======================================================= ask -->
+  <section id="tab-ask">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Question</h2>
+          <div class="row" style="margin-top:0">
+            <button class="ghost" data-sample="0">Easy example</button>
+            <button class="ghost" data-sample="1">Harder example</button>
+            <button class="ghost" data-sample="2">Law example</button>
+          </div>
+          <label for="subject">Subject</label>
+          <select id="subject"></select>
+          <label for="question">Question</label>
+          <textarea id="question" placeholder="Type a multiple-choice question"></textarea>
+          <label>Choices</label>
+          <div class="choices">
+            <b>A</b><input type="text" id="c0"><b>B</b><input type="text" id="c1">
+            <b>C</b><input type="text" id="c2"><b>D</b><input type="text" id="c3">
+          </div>
+          <div class="row">
+            <div class="seg" role="radiogroup" aria-label="Mode">
+              <label><input type="radio" name="mode" value="/answer" checked><span>Cascade</span></label>
+              <label><input type="radio" name="mode" value="/agent/run"><span>Agent workflow</span></label>
+            </div>
+            <button class="primary" id="ask">Ask</button>
+          </div>
+          <div id="formerr" class="err" style="display:none;margin-top:12px"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card" id="result"><h2>Answer</h2><div class="empty">Ask a question to see which model answers, and why.</div></div>
+        <div class="card">
+          <h2>This session</h2>
+          <div id="sessionsum" class="note" style="margin-top:0">No questions yet.</div>
+          <table id="history" style="display:none">
+            <thead><tr><th>#</th><th>Subject</th><th>Answer</th><th>Answered by</th><th class="num">Confidence</th><th class="num">Time</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================= results -->
+  <section id="tab-results" style="display:none">
+    <div id="results"><div class="card"><div class="empty">Loading results&hellip;</div></div></div>
+  </section>
+
+  <!-- ======================================================= policy -->
+  <section id="tab-policy" style="display:none">
+    <div class="grid">
+      <div class="card"><h2>Deferral policy in force</h2><dl class="kv" id="policy"></dl>
+        <p class="note">The small model's answer is kept when its confidence is at least the threshold; otherwise the large model answers.
+        A calibrated policy carries the promise: with probability at least 1 &minus; &delta;, the kept answers are wrong at most &alpha; of the time.</p></div>
+      <div class="card"><h2>Sovereignty</h2>
+        <p style="margin-top:0">Both models load from local files with network access disabled, and the service listens on this machine only.
+        This page itself is self-contained: no fonts, scripts or images are fetched from the internet.</p>
+        <p>To prove it while the service runs, start the egress monitor in a second terminal:</p>
+        <pre style="background:var(--bg);padding:10px 12px;border-radius:8px;overflow:auto;font-family:var(--mono);font-size:12px">uv run python -m sovereignty.egress_monitor --pid $(pgrep -f "uvicorn --factory" | head -1) --children --seconds 30</pre>
+        <p class="note">Expected result: clean, no connection to anything but this machine.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>KLE Technological University, Hubballi &middot; Senior Design Project &middot; served locally by FastAPI &middot; <a href="/docs" style="color:inherit">API documentation</a></footer>
+
+<script>
+"use strict";
+const $ = (sel) => document.querySelector(sel);
+const LETTERS = ["A", "B", "C", "D"];
+const SAMPLES = [
+  { subject: "high_school_geography", question: "What is the capital of Australia?", choices: ["Sydney", "Melbourne", "Canberra", "Perth"] },
+  { subject: "college_physics", question: "A particle's kinetic energy is doubled. By what factor does the magnitude of its momentum change?",
+    choices: ["√2", "2", "4", "1/√2"] },
+  { subject: "professional_law", question: "A buyer and seller sign a written contract for the sale of land. Before closing, the house on the land is destroyed by fire without fault of either party. Under the majority rule of equitable conversion, who bears the risk of loss?",
+    choices: ["The seller, because the seller still holds legal title", "The buyer, because the buyer holds equitable title", "Neither party; the contract is void", "Both parties equally"] },
+];
+const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? "–" : Number(x).toFixed(d);
+// Halves round up (63.85 -> 63.9), as in the report and slides.
+const pct = (x, d = 0) => (x === null || x === undefined) ? "–" : (Math.round(100 * x * 10 ** d + 1e-6) / 10 ** d).toFixed(d) + "%";
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "style") e.setAttribute("style", v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail ? (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)) : r.statusText);
+  return body;
+}
+
+// ------------------------------------------------------------- tabs
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+  for (const t of ["ask", "results", "policy"]) $("#tab-" + t).style.display = t === b.dataset.tab ? "" : "none";
+  if (b.dataset.tab === "results") loadResults();
+}));
+
+// ------------------------------------------------------------- status, policy, subjects
+let POLICY = null;
+async function loadStatus() {
+  try {
+    const [h, p] = await Promise.all([getJSON("/health"), getJSON("/policy")]);
+    POLICY = p;
+    $("#pills").replaceChildren(
+      el("span", { class: "pill" }, "backend: " + h.backend),
+      el("span", { class: "pill" }, "small: " + h.small_model.split("/").pop()),
+      el("span", { class: "pill" }, "large: " + h.large_model.split("/").pop()),
+      el("span", { class: "pill " + (h.policy_calibrated ? "ok" : "no") }, h.policy_calibrated ? "policy calibrated" : "default policy (not calibrated)"),
+    );
+    const rows = [["Rule", p.rule], ["Signal", p.signal], ["Threshold", fmt(p.threshold, 4)], ["Target error α", fmt(p.alpha, 2)],
+      ["Miss probability δ", fmt(p.delta, 2)], ["Calibration questions", p.n_calibration], ["Calibrated on", p.calibrated_on],
+      ["Created", p.created], ["Calibrated", p.calibrated ? "yes" : "no (built-in default)"]];
+    $("#policy").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v ?? "–")]));
+  } catch (e) {
+    $("#pills").replaceChildren(el("span", { class: "pill no" }, "service not reachable: " + e.message));
+  }
+}
+async function loadSubjects() {
+  const { subjects } = await getJSON("/subjects");
+  const groups = {};
+  for (const s of subjects) (groups[s.group] ||= []).push(s.name);
+  const sel = $("#subject");
+  for (const [g, names] of Object.entries(groups)) {
+    const og = el("optgroup", { label: g.replace("_", " ") });
+    for (const n of names) og.append(el("option", { value: n }, n.replaceAll("_", " ")));
+    sel.append(og);
+  }
+}
+function fillSample(i) {
+  const s = SAMPLES[i];
+  $("#subject").value = s.subject; $("#question").value = s.question;
+  s.choices.forEach((c, k) => { $("#c" + k).value = c; });
+}
+document.querySelectorAll("[data-sample]").forEach((b) => b.addEventListener("click", () => fillSample(+b.dataset.sample)));
+
+// ------------------------------------------------------------- ask
+const history = [];
+$("#ask").addEventListener("click", ask);
+async function ask() {
+  const body = { subject: $("#subject").value, question: $("#question").value.trim(), choices: [0, 1, 2, 3].map((k) => $("#c" + k).value.trim()) };
+  const path = document.querySelector("input[name=mode]:checked").value;
+  $("#formerr").style.display = "none";
+  if (!body.question || body.choices.some((c) => !c)) { showErr("Fill in the question and all four choices."); return; }
+  $("#ask").disabled = true; $("#ask").textContent = "Thinking…";
+  try {
+    const r = await getJSON(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    renderAnswer(r, body, path);
+    history.unshift({ subject: body.subject, r });
+    renderHistory();
+  } catch (e) { showErr(e.message); }
+  finally { $("#ask").disabled = false; $("#ask").textContent = "Ask"; }
+}
+function showErr(msg) { const e = $("#formerr"); e.textContent = msg; e.style.display = ""; }
+
+function probBars(tier) {
+  const top = tier.answer;
+  return el("div", { class: "probs" }, LETTERS.flatMap((L) => {
+    const p = tier.probabilities[L] ?? 0;
+    return [el("b", {}, L), el("div", { class: "b" }, el("i", { class: L === top ? "top" : "", style: `width:${(100 * p).toFixed(1)}%` })), el("span", { class: "num" }, pct(p, 1))];
+  }));
+}
+function renderAnswer(r, req, path) {
+  const esc = r.escalated, idx = LETTERS.indexOf(r.answer);
+  const thr = r.threshold;
+  const meter = el("div", { class: "meter" }, el("div", { class: "fill" + (esc ? " esc" : ""), style: `width:${(100 * r.confidence).toFixed(1)}%` }));
+  if (thr !== null && thr !== undefined) {
+    meter.append(el("div", { class: "mark", style: `left:${(100 * thr).toFixed(1)}%` }),
+      el("div", { class: "marklabel", style: `left:${(100 * thr).toFixed(1)}%` }, "threshold " + fmt(thr, 3)));
+  }
+  const why = thr === null || thr === undefined
+    ? "No threshold could be certified, so every question goes to the large model (fail-safe)."
+    : esc ? `The small model's confidence ${fmt(r.confidence)} is below the threshold ${fmt(thr)}, so the question was escalated to the large model.`
+          : `The small model's confidence ${fmt(r.confidence)} is at or above the threshold ${fmt(thr)}, so its answer is kept and the large model is never called.`;
+  const tiers = el("div", { class: "tiers" },
+    el("div", {}, el("h3", {}, `Small model · ${r.small.model.split("/").pop()} · ${fmt(r.small.latency_ms, 0)} ms`), probBars(r.small)),
+    r.large ? el("div", {}, el("h3", {}, `Large model · ${r.large.model.split("/").pop()} · ${fmt(r.large.latency_ms, 0)} ms`), probBars(r.large))
+            : el("div", {}, el("h3", {}, "Large model"), el("div", { class: "note" }, "Not called: no compute spent on it.")));
+  const card = $("#result");
+  card.replaceChildren(el("h2", {}, path === "/agent/run" ? "Answer (agent workflow)" : "Answer (cascade)"),
+    el("div", { class: "answer" }, el("div", { class: "letter" + (esc ? " esc" : "") }, r.answer),
+      el("div", {}, el("div", { class: "text" }, req.choices[idx] ?? ""),
+        el("span", { class: "badge " + (esc ? "large" : "small") }, esc ? "Escalated to the large model" : "Answered by the small model"))),
+    el("p", { class: "why" }, why), meter, el("div", { style: "height:18px" }), tiers,
+    el("p", { class: "note" }, `Total time ${fmt(r.latency_ms, 0)} ms · policy ${r.policy.rule}${r.policy.calibrated ? `, α = ${fmt(r.policy.alpha, 2)}` : " (default)"}`));
+  if (r.trace) {
+    card.append(el("div", { class: "trace" }, el("b", {}, "Workflow trace:"),
+      r.trace.flatMap((t, i) => [...(i ? ["→"] : []), el("span", { class: t === "escalate" ? "esc" : "" }, t)])),
+      el("p", { class: "note" }, "Subject group detected by the classify step: " + r.domain.replace("_", " ")));
+  }
+}
+function renderHistory() {
+  const t = $("#history"); t.style.display = "";
+  t.tBodies[0].replaceChildren(...history.map((h, i) => el("tr", {},
+    el("td", {}, history.length - i), el("td", {}, h.subject.replaceAll("_", " ")), el("td", {}, h.r.answer),
+    el("td", {}, el("span", { class: "badge " + (h.r.escalated ? "large" : "small") }, h.r.escalated ? "large" : "small")),
+    el("td", { class: "num" }, fmt(h.r.confidence)), el("td", { class: "num" }, fmt(h.r.latency_ms, 0) + " ms"))));
+  const kept = history.filter((h) => !h.r.escalated).length;
+  $("#sessionsum").textContent = `${history.length} question${history.length > 1 ? "s" : ""} · ${kept} answered by the small model (${pct(kept / history.length)}) · ${history.length - kept} escalated`;
+}
+
+// ------------------------------------------------------------- results dashboard
+let RESULTS_LOADED = false;
+async function loadResults() {
+  if (RESULTS_LOADED) return;
+  const box = $("#results");
+  try {
+    const res = await getJSON("/results");
+    RESULTS_LOADED = true;
+    if (!res.available) { box.replaceChildren(el("div", { class: "card" }, el("div", { class: "empty" }, "No results found. Run the study scripts first (see README)."))); return; }
+    const parts = [];
+    if (res.describe) parts.push(describeCard(res.describe));
+    if (res.comparison) parts.push(...comparisonCards(res.comparison));
+    if (res.difficulty) parts.push(difficultyCard(res.difficulty));
+    box.replaceChildren(...parts);
+  } catch (e) { box.replaceChildren(el("div", { class: "err" }, "Could not load results: " + e.message)); }
+}
+function describeCard(rows) {
+  const s4 = rows.find((r) => r.config === "S_4bit") || rows[0];
+  const label = { S_bf16: "3B BF16", S_4bit: "3B 4-bit", L_8bit: "8B 8-bit", L_4bit: "8B 4-bit" };
+  return el("div", { class: "card" }, el("h2", {}, "Local models are over-confident"),
+    el("div", { class: "stats" },
+      el("div", { class: "stat" }, el("b", {}, fmt(s4.mean_msp)), el("span", {}, "average confidence of the 3B model")),
+      el("div", { class: "stat" }, el("b", {}, pct(s4.accuracy, 1)), el("span", {}, "its actual accuracy")),
+      el("div", { class: "stat" }, el("b", {}, fmt(s4.ece_msp)), el("span", {}, "calibration error (ECE)")),
+      el("div", { class: "stat" }, el("b", {}, s4.n.toLocaleString()), el("span", {}, "real MMLU questions logged"))),
+    el("table", { style: "margin-top:14px" }, el("thead", {}, el("tr", {}, ["Model", "Questions", "Accuracy", "Mean confidence", "ECE", "AUROC"].map((h, i) => el("th", { class: i ? "num" : "" }, h)))),
+      el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, label[r.config] || r.config), el("td", { class: "num" }, r.n.toLocaleString()),
+        el("td", { class: "num" }, pct(r.accuracy, 1)), el("td", { class: "num" }, fmt(r.mean_msp)), el("td", { class: "num" }, fmt(r.ece_msp)), el("td", { class: "num" }, fmt(r.auroc_msp)))))));
+}
+function comparisonCards(cmp) {
+  const g = cmp.guarantee.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);
+  const name = (r) => r.method.startsWith("Ours") ? "Ours (certified, recalibrated)" : r.method.startsWith("UCCI") ? "UCCI-style" : "Conformal Cascade-style";
+  const published = (r) => /calibrated at BF16|source subjects/.test(r.condition);
+  const bars = el("div", { class: "hbars" });
+  for (const [title, key] of [["Model quantized (full precision → 4-bit)", "precision"], ["Subjects changed (→ STEM)", "subject"]]) {
+    bars.append(el("div", { class: "grp" }, title));
+    for (const r of g.filter((x) => x.condition.startsWith(key) && (published(x) || x.method.startsWith("Ours")))) {
+      const ours = r.method.startsWith("Ours");
+      bars.append(el("span", {}, name(r) + (ours ? "" : " (as published)")),
+        el("div", { class: "t" }, el("i", { class: ours ? "ours" : "bad", style: `width:${(100 * r.violation).toFixed(1)}%` }), el("div", { class: "lim", title: "10% allowed" })),
+        el("span", { class: "num" }, pct(r.violation)));
+    }
+  }
+  const cas = cmp.cascade.filter((r) => r.alpha === null || Math.abs(r.alpha - 0.25) < 1e-9);
+  const cname = (m) => ({ "Always 8B (4-bit)": "Always 8B", "Always 3B (4-bit)": "Always 3B", "UCCI-style isotonic, calibrated at BF16": "UCCI-style",
+    "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Ours: LTT, recalibrated at 4-bit": "Ours" }[m] || m);
+  const splits = cas[0] && cas[0].n_splits ? ` (average of ${cas[0].n_splits} random splits)` : "";
+  return [
+    el("div", { class: "card" }, el("h2", {}, "Head-to-head with the base papers (target error 25%)"),
+      el("p", { class: "note", style: "margin-top:0" }, "Share of calibrations in which the error of the kept answers broke the 25% promise. Allowed: 10% (red line)."), bars,
+      el("p", { class: "note" }, `Base methods re-implemented on the same logs and splits (single-pass scores), deployed as published: calibrated once at full precision or on the original subjects. ${cmp.settings.draws} calibration draws per row.`)),
+    el("div", { class: "card" }, el("h2", {}, "End to end with the 8B model" + splits),
+      el("table", {}, el("thead", {}, el("tr", {}, ["Method", "Accuracy", "Kept by 3B", "3B kept answers wrong", "Compute vs always 8B"].map((h, i) => el("th", { class: i ? "num" : "" }, h)))),
+        el("tbody", {}, cas.map((r) => el("tr", { class: r.method.startsWith("Ours") ? "ours" : "" }, el("td", {}, cname(r.method)),
+          el("td", { class: "num" }, pct(r.accuracy, 1)), el("td", { class: "num" }, pct(r.kept)), el("td", { class: "num" }, r.kept_error === null ? "–" : pct(r.kept_error)),
+          el("td", { class: "num" }, pct(r.compute))))))),
+  ];
+}
+function difficultyCard(d) {
+  const W = 520, H = 200, P = 36;
+  const xs = d.learning_curve.map((r) => r.n_train), lo = 0.65, hi = 0.8;
+  const x = (n) => P + (W - 2 * P) * (Math.log(n) - Math.log(xs[0])) / (Math.log(xs[xs.length - 1]) - Math.log(xs[0]));
+  const y = (v) => H - P + 8 - (H - 2 * P) * (v - lo) / (hi - lo);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", "100%"); svg.setAttribute("style", "max-width:640px;display:block;margin:12px auto 0"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Learning curve: held-out AUROC against training questions");
+  const add = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text) n.textContent = text; svg.append(n); return n; };
+  for (const v of [0.65, 0.7, 0.75, 0.8]) { add("line", { x1: P, x2: W - P, y1: y(v), y2: y(v), stroke: "currentColor", "stroke-opacity": 0.12 }); add("text", { x: 4, y: y(v) + 4 }, v.toFixed(2)); }
+  const base = d.learning_curve[0].baseline_mean;
+  add("line", { x1: P, x2: W - P, y1: y(base), y2: y(base), stroke: "#b45309", "stroke-dasharray": "5 4", "stroke-width": 2 });
+  add("text", { x: W - P - 150, y: y(base) - 6 }, "top probability, no training");
+  add("polyline", { points: d.learning_curve.map((r) => `${x(r.n_train)},${y(r.auroc_mean)}`).join(" "), fill: "none", stroke: "#0f766e", "stroke-width": 2.5 });
+  for (const r of d.learning_curve) { add("circle", { cx: x(r.n_train), cy: y(r.auroc_mean), r: 4, fill: "#0f766e" }); add("text", { x: x(r.n_train) - 12, y: H - 8 }, r.n_train); }
+  return el("div", { class: "card" }, el("h2", {}, "Training a difficulty predictor (candidate signal)"),
+    el("p", { class: "note", style: "margin-top:0" }, `Classifiers trained to predict whether the 3B model is right, on ${d.n_train.toLocaleString()} questions; evaluated on ${d.n_test.toLocaleString()} held-out questions.`),
+    el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Signal"), el("th", { class: "num" }, "Held-out AUROC"))),
+      el("tbody", {}, Object.entries(d.auroc).map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", { class: "num" }, fmt(v)))))),
+    svg, el("p", { class: "note" }, "Learning curve (logistic regression): more training data helps, but the trained predictor levels off just below the model's own top probability, which is why the design keeps the top probability as its signal."));
+}
+
+loadStatus(); loadSubjects().then(() => fillSample(0));
+</script>
+</body>
+</html>

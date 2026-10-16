@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Run all tests", "type": "shell", "command": "uv run pytest -q", "group": "test", "problemMatcher": [] },
+    { "label": "Start workbench (mock models)", "type": "shell",
+      "command": "uv run uvicorn --factory orchestration.main:create_app --port 8000", "isBackground": true, "problemMatcher": [] },
+    { "label": "Train and evaluate the difficulty predictor", "type": "shell", "command": "uv run python -m study.difficulty", "problemMatcher": [] },
+    { "label": "Head-to-head with the base papers", "type": "shell", "command": "uv run python -m study.compare", "problemMatcher": [] },
+    { "label": "Rebuild the results notebook", "type": "shell", "command": "uv run python scripts/build_notebook.py", "problemMatcher": [] }
+  ]
+}

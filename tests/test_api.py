@@ -100,7 +100,7 @@ def test_a_subject_with_no_few_shot_examples_is_a_clear_400():
 
 def test_the_contract_is_published_as_openapi(client):
     spec = client.get("/openapi.json").json()
-    assert set(spec["paths"]) == {"/health", "/policy", "/answer", "/agent/run"}
+    assert set(spec["paths"]) == {"/health", "/policy", "/answer", "/agent/run", "/subjects", "/results"}  # "/" is the page
     assert {"QuestionRequest", "AnswerResponse", "AgentResponse", "PolicyInfo"} <= set(spec["components"]["schemas"])
 
 
@@ -131,3 +131,29 @@ def test_a_calibrated_service_escalates_a_share_of_queries_and_not_all(mock_run_
     with TestClient(create_app(Settings(), policy=p)) as c:
         escalated = [c.post("/answer", json=GOOD | {"question": f"Question number {i}?"}).json()["escalated"] for i in range(150)]
     assert 0.05 < sum(escalated) / 150 < 0.95
+
+
+def test_workbench_page_is_served_and_self_contained(client):
+    r = client.get("/")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    page = r.text
+    assert "SovereignRoute" in page and "/agent/run" in page and "/results" in page
+    # Sovereignty: the page must not pull scripts, styles, fonts or images from anywhere else.
+    for marker in ("http://", "https://"):
+        external = [line for line in page.splitlines() if marker in line and "w3.org/2000/svg" not in line]
+        assert not external, external
+
+
+def test_subjects_lists_every_mmlu_subject_with_its_group(client):
+    subjects = client.get("/subjects").json()["subjects"]
+    assert len(subjects) == 57
+    assert {"name": "college_physics", "group": "stem"} in subjects
+
+
+def test_results_reads_the_analysis_files(tmp_path):
+    (tmp_path / "describe.json").write_text('[{"config": "S_4bit", "n": 3}]')
+    with TestClient(create_app(Settings(backend="mock"), results_dir=tmp_path)) as c:
+        body = c.get("/results").json()
+    assert body["available"] is True and body["describe"] == [{"config": "S_4bit", "n": 3}] and "comparison" not in body
+    with TestClient(create_app(Settings(backend="mock"), results_dir=tmp_path / "missing")) as c:
+        assert c.get("/results").json() == {"available": False}

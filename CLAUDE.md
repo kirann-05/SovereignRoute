@@ -98,12 +98,14 @@ Deliverables: requirements; architecture diagram; design-pattern and API picture
 ```
 orchestration/   schemas.py (API contract), config.py, backend.py (ModelBackend, Adapter over engines, Factory, one dedicated
                  thread per model), policy.py (DeferralPolicy, JSON repository, calibrate), calibrate.py (CLI), router.py (Cascade),
-                 graph_agent.py (the same decision as a LangGraph workflow), main.py (FastAPI: /health /policy /answer /agent/run)
+                 graph_agent.py (the same decision as a LangGraph workflow), main.py (FastAPI: / workbench page, /health /policy
+                 /answer /agent/run /subjects /results), static/index.html (the workbench page, self-contained)
 sovereignty/     egress_monitor.py (lsof-based; flags any peer that is not this machine)
 evaluation/      harness.py (drives the API: accuracy, escalation, p50/p95)
-study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze, compare,
+study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze, compare, difficulty (M10),
                  verify_model, bench, check_engine, synthetic, demo, replay/ (rules, metrics, experiment)
-tests/           236 tests, no model or network needed
+tests/           244 tests, no model or network needed
+notebooks/       results_walkthrough.ipynb (training, evaluation, tests; built by scripts/build_notebook.py)
 paper/           ieee/ (IEEE paper + make_paper_data.py), draft.md, related-work notes;  docs/  collection spec, team update
 runs/            collection logs and manifests (committed: the evidence behind every table)
 policies/        calibrated policy files the service loads (s4bit_r2_alpha025.json for the demo)
@@ -133,7 +135,8 @@ Not built: Docker packaging (Docker CLI is installed but no daemon runs here), t
 - **Report tools** are in `tools/` (pinned, checksum-verified): tectonic 0.17.0, PlantUML 1.2026.8, Temurin 21 Java. Restore with `uv run python scripts/setup_tools.py` (`--check` proves they work). To look at a PDF page without extra downloads, render it with the macOS PDFKit.
 - **Model pinning:** `models.lock.json` holds the revision of all four models, verified against the hub (`scripts/models.py lock | fetch | verify`).
 - **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Empty and **public**. Do not push until Udita makes it private. Local repo has the commits ready; `origin` is set. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
-- Teammates have not yet answered the five sign-off items above, and Docker packaging (M9) and the difficulty predictor (M10) are not built.
+- Teammates have not yet answered the five sign-off items above. Docker packaging (M9) is not built. The difficulty predictor (M10) is built (16 Oct, `study/difficulty.py`): trained on 2,100 questions it reaches held-out AUROC 0.760-0.761 vs 0.765 for the raw top probability, so the design keeps the top probability (an honest negative result; beating it needs question-text features).
+- **Review 2 feedback (15 Oct):** the reviewer asked for a frontend and for training, evaluation and test results shown running in the editor. Done 16 Oct: the workbench page at `/` (FastAPI, self-contained) and `notebooks/results_walkthrough.ipynb`. To show at Review 3.
 
 ## Portability rules (the project will be archived to Drive or an external drive after the semester)
 
