@@ -136,9 +136,9 @@ def create_backends(settings: Settings) -> tuple[ModelBackend, ModelBackend]:
             raise ValueError("the mlx backend needs SR_MMLU_DIR: the prompt is built from its few-shot examples")
         from study.mlx_engine import MlxMcEngine  # imported here so the mock path works without MLX installed
 
-        small_repo, large_repo = settings.small_repo, settings.large_repo
+        small_repo, large_repo, budget = settings.small_repo, settings.large_repo, settings.prefix_cache_tokens
         return (
-            EngineBackend.create(Tier.SMALL, small_repo, lambda: MlxMcEngine(small_repo, "S_4bit"), shots),
-            EngineBackend.create(Tier.LARGE, large_repo, lambda: MlxMcEngine(large_repo, "L_4bit"), shots),
+            EngineBackend.create(Tier.SMALL, small_repo, lambda: MlxMcEngine(small_repo, "S_4bit", budget), shots),
+            EngineBackend.create(Tier.LARGE, large_repo, lambda: MlxMcEngine(large_repo, "L_4bit", budget), shots),
         )
     raise ValueError(f"unknown backend {settings.backend!r}; choose 'mock' or 'mlx'")

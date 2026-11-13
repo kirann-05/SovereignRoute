@@ -15,6 +15,7 @@ class Settings:
     large_repo: str | None = None
     policy_path: Path | None = None
     mmlu_dir: Path | None = None  # holds dev-*.parquet: the few-shot examples the prompt needs
+    prefix_cache_tokens: int = 4096  # per model: how many subjects' prompt prefixes stay cached (about 0.5 GB each)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -26,4 +27,5 @@ class Settings:
             large_repo=env.get("SR_LARGE_REPO"),
             policy_path=path("SR_POLICY_PATH"),
             mmlu_dir=path("SR_MMLU_DIR"),
+            prefix_cache_tokens=int(env.get("SR_PREFIX_CACHE_TOKENS", "4096")),
         )

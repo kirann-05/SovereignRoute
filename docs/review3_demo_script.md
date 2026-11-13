@@ -15,9 +15,9 @@ SR_LARGE_REPO=mlx-community/Meta-Llama-3.1-8B-Instruct-4bit SR_MMLU_DIR=data/mml
 SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestration.main:create_app --port 8000
 ```
 
-- [ ] **Warm it up.** Open http://localhost:8000/, go to **Evaluate**, choose **25** questions, sample **1**, and run it
-  once. The first question in each subject builds that subject's prompt (up to a minute for law); after that it is
-  about a second. Running the same sample in the review is then quick. Also click the three example cards on **Ask**.
+- [ ] **Warm it up (about a minute).** Open http://localhost:8000/, go to **Demo questions**, press **Warm up**. Every
+  demo subject's prompt is then cached, and each demo question answers in about a second (the first time in a subject
+  takes 2 to 7 seconds). Do this after starting the service, before the professor arrives.
 - [ ] Open `notebooks/results_walkthrough.ipynb` in VS Code with the `.venv` kernel selected.
 - [ ] `caffeinate -dims &` in a spare terminal so the Mac does not sleep.
 - [ ] Optional and convincing: **turn Wi-Fi off** before the demo. Everything keeps working.
@@ -26,10 +26,10 @@ SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestr
 
 | Time | What | Where |
 |---|---|---|
-| 0:00 | **Ask, kept.** Click the *Geography* card. The 3B model is about 100% sure, above the 86% threshold: kept, the 8B never runs. | Ask |
-| 0:40 | **Ask, escalated.** Click the *Physics* card (or type one: question, then `A)` to `D)` on new lines, and pick the right subject). Under 86%: the 8B answers. Open **Details**: both models' probabilities, timing. | Ask |
+| 0:00 | **Kept.** Demo questions, first group ("The 3B model is sure"): click one. 94 to 100% confident, above the 86% threshold: kept, the 8B never runs. | Demo questions |
+| 0:40 | **Escalated.** Second group ("The 3B model is unsure"): click one. Under 86%: the 8B answers. Open **Details**: both models' probabilities, timing. The last card is one the models get wrong, if you want to show that answers can be wrong. | Demo questions |
 | 1:30 | **Agent mode.** Switch the top toggle to *Agent*, ask again, open Details: the LangGraph trace `classify → answer_small → verify → escalate → finalize`. | Ask |
-| 2:15 | **Live evaluation.** Evaluate, 25 questions, sample 1, Start. Accuracy, share escalated and kept-answer error fill in as answers arrive, with every answer checked against the key, and *Outside connections: 0* throughout. | Evaluate |
+| 2:15 | **Live evaluation.** Evaluate, 10 questions, sample 1, Start (new subjects each take a few seconds the first time). Accuracy, share escalated and kept-answer error fill in as answers arrive, with every answer checked against the key, and *Outside connections: 0* throughout. | Evaluate |
 | 3:30 | **Sovereignty.** Policy and privacy: the live check lists every socket the service holds; all on loopback. Say: *the page itself loads nothing from the internet either.* | Policy and privacy |
 | 4:00 | **Results.** The same 100 held-out questions run live under both policies: target 0.15 scored 64% (kept answers wrong 15.6%), target 0.25 scored 61% (22%); no outside connection in either. Then the target table (0.15 beats always-8B: 64.2% vs 63.9%, 20 splits), then the head-to-head with the base papers (their rules break the promise in 84 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
 | 4:45 | **Training, evaluation, tests in the editor.** VS Code, the notebook: *Run All* (about a minute). Calibration fit, reliability diagram, the difficulty predictor's training and learning curve, then the full test suite runs in the last cell. | VS Code |

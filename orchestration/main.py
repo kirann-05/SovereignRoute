@@ -99,6 +99,11 @@ def create_app(
     def workbench() -> HTMLResponse:
         return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
 
+    @app.get("/demo/questions", summary="Questions prepared for a demonstration, each tested on the live models")
+    def demo_questions() -> dict:
+        path = STATIC / "demo_questions.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"questions": []}
+
     @app.get("/subjects", summary="The MMLU subjects a question can name, with their subject group")
     def subjects() -> dict:
         return {"subjects": [{"name": s, "group": g} for s, g in sorted(GROUP_OF_SUBJECT.items())]}

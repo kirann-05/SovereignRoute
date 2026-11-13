@@ -44,12 +44,19 @@ Open http://localhost:8000/. Four pages:
 
 - **Ask**: type a question and four options; see which model answered and why (confidence against the threshold, both
   models' probabilities, the agent workflow's trace).
+- **Demo questions**: 13 held-out questions, each tested on the live models (`scripts/pick_demo_questions.py`), grouped
+  by what happens (kept by the 3B model, sent to the 8B model, one the models get wrong). Click to ask; **Warm up** caches
+  every demo subject's prompt so each then answers in about a second.
 - **Evaluate**: runs 10, 25 or 50 MMLU questions the policy never saw through the live service and scores them against
   the answer key as they arrive (accuracy, share escalated, kept-answer error against the policy's target, latency), while
   checking for outside connections every two seconds. The same seed gives the same questions.
 - **Results**: the study's measured results, and the recorded end-to-end run of the service (`scripts/live_eval.py`).
 - **Policy and privacy**: the calibrated policy with its provenance, and a live sovereignty check (`GET /sovereignty`:
   every socket the service holds; loopback is the only allowed peer).
+
+Before a demonstration, start the real service and run `uv run python scripts/preflight.py`: it checks every page-facing
+endpoint, the sovereignty check and every demo question, and warms them up. Up to 4,096 tokens of subject prompts stay
+cached per model (`SR_PREFIX_CACHE_TOKENS`, about 0.5 GB each).
 
 The page is self-contained and loads nothing from the internet. The first question in a subject is slow (the model
 builds that subject's five-shot prompt once, up to a minute for long law examples); later ones take about a second.

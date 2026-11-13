@@ -109,6 +109,7 @@ def test_the_contract_is_published_as_openapi(client):
         "/results",
         "/evaluation/questions",
         "/sovereignty",
+        "/demo/questions",
     }  # "/" is the page
     assert {"QuestionRequest", "AnswerResponse", "AgentResponse", "PolicyInfo"} <= set(spec["components"]["schemas"])
 
@@ -258,3 +259,10 @@ def test_results_summarize_production_runs_from_their_question_logs(tmp_path):
         prod = c.get("/results").json()["production"]
     assert [p["label"] for p in prod] == ["ARC-Challenge (new dataset)"]  # the MMLU run is absent, so it is skipped
     assert prod[0]["summary"]["accuracy"]["rate"] == 1.0 and prod[0]["summary"]["kept_error"]["k"] == 0
+
+
+def test_demo_questions_are_served_and_each_is_a_valid_request(client):
+    qs = client.get("/demo/questions").json()["questions"]
+    assert len(qs) >= 6 and {q["expected_route"] for q in qs} == {"small", "large"}
+    for q in qs:
+        assert client.post("/answer", json={k: q[k] for k in ("subject", "question", "choices")}).status_code == 200

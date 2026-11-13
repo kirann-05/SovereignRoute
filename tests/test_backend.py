@@ -78,6 +78,8 @@ def test_settings_are_read_from_the_environment():
     s = Settings.from_env({"SR_BACKEND": "mlx", "SR_SMALL_REPO": "a/b", "SR_POLICY_PATH": "/tmp/p.json"})
     assert (s.backend, s.small_repo, str(s.policy_path), s.large_repo, s.mmlu_dir) == ("mlx", "a/b", "/tmp/p.json", None, None)
     assert Settings.from_env({}).backend == "mock"
+    assert Settings.from_env({}).prefix_cache_tokens == 4096
+    assert Settings.from_env({"SR_PREFIX_CACHE_TOKENS": "0"}).prefix_cache_tokens == 0
 
 
 def test_concurrent_requests_never_overlap_inside_the_engine():

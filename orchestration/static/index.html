@@ -191,7 +191,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+th { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: normal; vertical-align: bottom; line-height: 1.35; }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr:last-child td { border-bottom: 0; }
 tr.ours td { font-weight: 600; color: var(--kept); }
@@ -237,6 +237,17 @@ tr.fresh { animation: in 220ms var(--ease) both; }
 .check p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 .check ul { margin: 8px 0 0; padding-left: 18px; font: 12.5px/1.6 var(--mono); color: var(--bad); }
 
+.demo-group { margin: 24px 0 8px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.demo-q { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 12px 14px; cursor: pointer; display: grid; gap: 6px;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease); }
+.demo-q:hover { background: var(--raised); border-color: var(--line-strong); }
+.demo-q:active { transform: scale(0.98); }
+.demo-q small { color: var(--ink-3); font-size: 12px; }
+.demo-q span.q { font-size: 14.5px; line-height: 1.45; }
+.demo-q .meta { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) { .demo-grid { grid-template-columns: 1fr; } }
+
 /* ---------------------------------------------------------------- responsive and motion */
 @media (max-width: 900px) {
   .app, .app.collapsed { grid-template-columns: 1fr; }
@@ -275,6 +286,8 @@ tr.fresh { animation: in 220ms var(--ease) both; }
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>New question</button>
       <button class="nav-item" type="button" data-view="chat" aria-current="page">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask</button>
+      <button class="nav-item" type="button" data-view="demo">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9z"/></svg>Demo questions</button>
       <button class="nav-item" type="button" data-view="evaluate">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></svg>Evaluate</button>
       <button class="nav-item" type="button" data-view="results">
@@ -317,6 +330,7 @@ tr.fresh { animation: in 220ms var(--ease) both; }
             <h1>What would you like to ask?</h1>
             <p>A small local model answers first. If it is not confident enough, a larger local model takes over. Nothing leaves this machine.</p>
             <div class="suggestions" id="suggestions"></div>
+            <button class="btn" type="button" style="margin-top:16px" onclick="show('demo')">More demo questions</button>
           </div>
         </div>
       </div>
@@ -340,6 +354,19 @@ tr.fresh { animation: in 220ms var(--ease) both; }
         <p class="form-error" id="form-error" role="alert" hidden></p>
         <p class="foot-note">Answers come from local open-weight models and can be wrong. The policy decides which model to trust.</p>
       </div>
+    </section>
+
+    <!-- ===================================================== demo questions -->
+    <section class="view" id="view-demo" hidden aria-label="Demo questions">
+      <div class="scroll"><div class="page">
+        <h1>Demo questions</h1>
+        <p class="lede" id="demo-lede">Questions the policy never saw, each already tested on the live models. Click one to ask it.</p>
+        <div class="controls">
+          <button class="btn primary" id="demo-warm" type="button">Warm up</button>
+          <span class="lab" id="demo-warm-status">Builds each subject's prompt once, so every demo answer then takes about a second.</span>
+        </div>
+        <div id="demo-list"></div>
+      </div></div>
     </section>
 
     <!-- ===================================================== evaluate -->
@@ -465,9 +492,10 @@ addEventListener("resize", () => { if (!mobile()) { $("#scrim").hidden = true; a
 setSide(!mobile());
 
 function show(view) {
-  for (const v of ["chat", "evaluate", "results", "policy"]) $("#view-" + v).hidden = v !== view;
+  for (const v of ["chat", "demo", "evaluate", "results", "policy"]) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".nav-item[data-view]").forEach((b) => { if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   if (view === "results") loadResults();
+  if (view === "demo") loadDemo();
   if (view === "evaluate" && !evalState.rows.length) renderTiles();
   clearInterval(sovTimer);
   if (view === "policy") { checkSovereignty(); sovTimer = setInterval(checkSovereignty, 4000); }
@@ -618,6 +646,49 @@ function recents() {
 }
 
 
+// ------------------------------------------------------------- demo questions
+let demoData = null;
+async function loadDemo() {
+  if (demoData) return;
+  try { demoData = await getJSON("/demo/questions"); } catch (e) { $("#demo-list").replaceChildren(h("p", { class: "error" }, "Could not load the demo questions: " + e.message)); return; }
+  const qs = demoData.questions || [];
+  if (!qs.length) { $("#demo-list").replaceChildren(h("p", { class: "note" }, "No demo questions yet. Run scripts/pick_demo_questions.py with the real models.")); return; }
+  if (demoData.tested) $("#demo-lede").textContent = `Questions the policy never saw, each tested on the live models on ${demoData.tested}. Click one to ask it now.`;
+  const groups = [
+    ["The 3B model is sure, so it answers", (q) => q.expected_route === "small" && q.right_when_tested, "kept"],
+    ["The 3B model is unsure, so the 8B model answers", (q) => q.expected_route === "large" && q.right_when_tested, "esc"],
+    ["One the models get wrong (answers can be wrong)", (q) => !q.right_when_tested, "plain"],
+  ];
+  $("#demo-list").replaceChildren(...groups.flatMap(([title, keep, cls]) => {
+    const mine = qs.filter(keep);
+    if (!mine.length) return [];
+    return [h("div", { class: "demo-group" }, h("span", { class: "badge " + cls }, cls === "kept" ? "3B" : cls === "esc" ? "8B" : "wrong"), title),
+      h("div", { class: "demo-grid" }, mine.map((q) => h("button", { class: "demo-q", type: "button", onclick: () => askDemo(q) },
+        h("small", {}, nice(q.subject)), h("span", { class: "q" }, q.question),
+        h("span", { class: "meta" }, h("span", { class: "badge plain num" }, `tested: ${pct(q.confidence_when_tested)} confident`),
+          h("span", { class: "badge plain" }, `key: ${q.gold}) ${q.choices[LETTERS.indexOf(q.gold)].slice(0, 40)}`)))))];
+  }));
+}
+function askDemo(q) {
+  show("chat");
+  $("#subject").value = q.subject;
+  send({ subject: q.subject, question: q.question, choices: q.choices });
+}
+$("#demo-warm").addEventListener("click", async () => {
+  const qs = (demoData && demoData.questions) || [];
+  const b = $("#demo-warm"), st = $("#demo-warm-status");
+  b.disabled = true;
+  const subjects = [...new Map(qs.map((q) => [q.subject, q])).values()];
+  let n = 0;
+  for (const q of qs) {
+    st.textContent = `Warming up: ${++n} of ${qs.length}`;
+    try { await getJSON("/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject: q.subject, question: q.question, choices: q.choices }) }); }
+    catch (e) { st.textContent = `Warm-up stopped: ${e.message}`; b.disabled = false; return; }
+  }
+  st.textContent = `Ready: ${subjects.length} subjects warmed, every demo question now answers in about a second.`;
+  b.disabled = false; b.textContent = "Warm up again";
+});
+
 // ------------------------------------------------------------- sovereignty
 let sovTimer = null;
 async function checkSovereignty() {
@@ -761,15 +832,15 @@ function production(runs, stress) {
   const parts = [];
   if (runs.length) {
     const alpha = runs[0].run.policy_alpha;
-    parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Question set"), h("th", { class: "r" }, "Questions"), h("th", { class: "r" }, "Accuracy (95% interval)"), h("th", { class: "r" }, "3B alone"), h("th", { class: "r" }, `Kept answers wrong (target ${pct(alpha)})`), h("th", { class: "r" }, "Failed requests"), h("th", { class: "r" }, "Outside connections"))),
+    parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Question set"), h("th", { class: "r" }, "Questions"), h("th", { class: "r" }, "Accuracy (95% CI)"), h("th", { class: "r" }, "3B alone"), h("th", { class: "r" }, `Kept wrong (target ${pct(alpha)})`), h("th", { class: "r" }, "Failed"), h("th", { class: "r" }, "Outside connections"))),
       h("tbody", {}, runs.map((r) => h("tr", {}, h("td", {}, r.label), h("td", { class: "r num" }, r.summary.questions.toLocaleString()), h("td", { class: "r num" }, ci(r.summary.accuracy)),
         h("td", { class: "r num" }, pct(r.summary.small_alone_accuracy.rate, 1)), h("td", { class: "r num" }, ci(r.summary.kept_error)), h("td", { class: "r num" }, r.summary.errors),
-        h("td", { class: "r num" }, r.egress ? (r.egress.clean ? `none in ${r.egress.polls.toLocaleString()} checks` : r.egress.violations.length) : NA)))))));
+        h("td", { class: "r num" }, r.egress ? (r.egress.clean ? `none (${r.egress.polls.toLocaleString()} checks)` : r.egress.violations.length) : NA)))))));
     parts.push(h("p", { class: "note" }, "ARC-Challenge is grade-school science exam questions from a different source (AI2). The policy was calibrated on MMLU only and was not changed; every ARC question was sent under MMLU's general category, chosen before any result was seen. The 8B model answered only the escalated questions, so its accuracy alone on these sets is not known."));
   }
   if (stress) {
     const fails = stress.robustness.filter((r) => !r.passed);
-    parts.push(h("p", { class: "callout" }, h("strong", {}, `Hostile and malformed input: ${stress.robustness_passed} of ${stress.robustness_total} checks passed. `),
+    parts.push(h("p", { class: "callout", style: "margin-top:22px" }, h("strong", {}, `Hostile and malformed input: ${stress.robustness_passed} of ${stress.robustness_total} checks passed. `),
       "Empty, oversized and malformed requests were refused with a clear error; non-English text, HTML and a prompt-injection attempt were answered normally (the injection did not change the answer); the service stayed healthy after every one."));
     if (fails.length) parts.push(h("p", { class: "error" }, "Failed: " + fails.map((f) => `${f.case} (${f.status})`).join(", ")));
     parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Users at once"), h("th", { class: "r" }, "Questions a minute"), h("th", { class: "r" }, "Median time"), h("th", { class: "r" }, "95th percentile"), h("th", { class: "r" }, "Errors"))),

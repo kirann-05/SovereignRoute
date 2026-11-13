@@ -1,4 +1,4 @@
-// Build the Review 2 PowerPoint deck from the same figures and generated numbers as the report.
+// Build the final-review (Review 3) PowerPoint deck from the same figures and generated numbers as the report and paper.
 //   cd slides && npm ci && cd ..                           (once; pptxgenjs pinned in slides/package-lock.json)
 //   uv run --with matplotlib python slides/make_charts.py   (the two result charts)
 //   node slides/build_pptx.js
@@ -10,7 +10,13 @@ const pptxgen = require("pptxgenjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const FIG = (n) => path.join(ROOT, "report", "figures", n);
-const OUT = path.join(ROOT, "slides", "SovereignRoute_Review2.pptx");
+const OUT = path.join(ROOT, "slides", "SovereignRoute_Review3.pptx");
+const ANALYSIS = (n) => path.join(ROOT, "runs", "main", "analysis", n);
+const readJSON = (n) => JSON.parse(fs.readFileSync(ANALYSIS(n), "utf8"));
+const readJSONL = (n) => fs.readFileSync(ANALYSIS(n), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const { execSync } = require("child_process");
+// Test count from the suite itself, so the slide cannot go stale.
+const TESTS = execSync("uv run pytest --collect-only -q", { cwd: ROOT, encoding: "utf8" }).match(/(\d+) tests? collected/)[1];
 const THEME_JS = process.env.PPTX_APPLY_THEME; // path to the pptx skill's apply_theme.js (optional)
 
 // ---------------------------------------------------------------- data from the generated report files
@@ -50,13 +56,13 @@ const H = THEME.colors; // hex values, for options that take hex only
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-pres.title = "SovereignRoute: Review 2";
+pres.title = "SovereignRoute: Final Review";
 pres.author = "Kiran Patil, Udita Banchhode, Laxmi Bankadamani, Pramod";
 // Scheme colors when the theme can be written into the file (the pptx skill's apply_theme.js); plain hex otherwise,
 // so the deck looks the same when rebuilt anywhere with only `npm ci`.
 const C = THEME_JS ? pres.SchemeColor : { text1: H.dk1, text2: H.dk2, accent1: H.accent1, accent2: H.accent2 };
 
-const FOOT = "SIH26117 · SovereignRoute · Senior Design Project Review 2";
+const FOOT = "SIH26117 · SovereignRoute · Senior Design Project Final Review";
 pres.defineSlideMaster({
   title: "DARK",
   background: { color: H.dk2 },
@@ -114,7 +120,7 @@ const cell = (t, bold) => ({ text: t, options: { bold: !!bold, align: "center", 
 s.addTable([[cell("Name", true), cell("USN", true)], ...team.map(([n, u]) => [cell(n), cell(u)])],
   { x: 1.2, y: 4.55, w: 10.93, colW: [5.6, 5.33], rowH: 0.46, fontFace: "Calibri", fontSize: 18, color: "1F2937",
     border: { type: "solid", pt: 1, color: "000000" }, fill: { color: "FFFFFF" } });
-s.addNotes("Problem statement SIH26117 (MRPL). The title on this slide is the problem statement itself: everything in this deck is a deeper treatment of that same statement. Review 2, 15 October 2026.");
+s.addNotes("Problem statement SIH26117 (MRPL). The title on this slide is the problem statement itself: everything in this deck is a deeper treatment of that same statement. Final review (Review 3), 14 November 2026.");
 
 // ================================================================ 2. same problem statement
 pres.addSection({ title: "Same problem statement" });
@@ -287,11 +293,11 @@ s.addText("Why LTT: the only candidate whose guarantee is a bound, not an estima
 // ================================================================ 11. implementation
 pres.addSection({ title: "Implementation and results" });
 s = content("Implementation status", "Implementation and results");
-stat(s, 0.8, 1.35, 2.8, `${macros.modulesDone} / ${macros.modulesTotal}`, "modules built (80%; rubric asks 50-60%)");
-stat(s, 3.8, 1.35, 2.8, macros.testsPassed, "automated tests, all passing");
-stat(s, 6.8, 1.35, 2.8, macros.coveragePercent, "line coverage (95-100% service)");
+stat(s, 0.8, 1.35, 2.8, "10 / 10", "modules built");
+stat(s, 3.8, 1.35, 2.8, TESTS, "automated tests, all passing");
+stat(s, 6.8, 1.35, 2.8, "0", "failed requests in live production tests");
 stat(s, 9.8, 1.35, 2.8, "22 / 22", "injected faults caught", C.accent2);
-const mods = [["M1 API facade", "built"], ["M2 Cascade router", "built"], ["M3 Policy and calibration", "built"], ["M4 Model backends", "built"], ["M5 Agent workflow", "built"], ["M6 Study pipeline", "built"], ["M7 Sovereignty monitor", "built"], ["M8 Evaluation harness", "built"], ["M9 Packaging (Docker)", "planned"], ["M10 Difficulty predictor", "planned"]];
+const mods = [["M1 API facade", "built"], ["M2 Cascade router", "built"], ["M3 Policy and calibration", "built"], ["M4 Model backends", "built"], ["M5 Agent workflow", "built"], ["M6 Study pipeline", "built"], ["M7 Sovereignty monitor", "built"], ["M8 Evaluation harness", "built"], ["M9 Packaging (Docker)", "built"], ["M10 Difficulty predictor", "built"]];
 mods.forEach(([m, st], i) => {
   const col = i < 5 ? 0 : 1;
   const y = 3.25 + (i % 5) * 0.52;
@@ -346,48 +352,129 @@ s.addText("Base methods re-implemented on the same logs and splits (single-pass 
   { x: 0.6, y: 6.35, w: 12.1, h: 0.5, fontSize: 11, color: C.text2, isTextBox: true, margin: 0 });
 s.addNotes("This is the improvement over the base papers. UCCI and Conformal Cascade calibrate once, at full precision and in-distribution, and both say recalibration under shift is future work. Deployed that way on a quantized model or new subjects, their kept answers break the promised error in 84-100% of calibrations. Our protocol (certified threshold, recalibrated on the deployed model and on in-domain labels) breaks it in 1-6%, inside the 10% allowed, and its cascade comes within about 1 point of the 8B model's accuracy at 18% less compute (average of 20 splits). Honest trade-off: we keep fewer answers on the small model.");
 
-// ================================================================ 14. demo
-s = content("Live demonstration", "Implementation and results");
-const steps = ["Service contract at /docs, policy with provenance at /policy", "An easy question: answered by the small model, large never called", "A hard question: escalated to the large model", "/agent/run: the agentic workflow and its trace", "Sovereignty monitor: no connection to anything but this machine", "Recorded live run: 30 held-out questions, 25 right, 8 escalated"];
-steps.forEach((t, i) => {
-  const y = 1.5 + i * 0.82;
-  s.addShape(pres.shapes.OVAL, { x: 0.7, y, w: 0.55, h: 0.55, fill: { color: H.accent1 }, line: { color: H.accent1 } });
-  s.addText(String(i + 1), { x: 0.7, y, w: 0.55, h: 0.55, fontSize: 16, bold: true, color: H.lt1, align: "center", valign: "middle", margin: 0, isTextBox: true });
-  s.addText(t, { x: 1.5, y, w: 11.2, h: 0.55, fontSize: 17, color: C.text1, valign: "middle", margin: 0, isTextBox: true });
-});
-s.addText(`First results (target risk 0.30, allowed 0.10): calibrating at BF16 and deploying at 4-bit raised the certified rule's violation rate from ${macros.gvrLTTQuantQuantAThirty} to ${macros.gvrLTTFullQuantAThirty}; a shift to STEM from ${macros.gvrLTTNoneThirty} to ${macros.gvrLTTShiftThirty}.`,
-  { x: 0.6, y: 6.4, w: 12.1, h: 0.5, fontSize: 13, color: C.text2, isTextBox: true, margin: 0 });
+// ================================================================ Review 3: what the reviewer asked for
+pres.addSection({ title: "Review 3" });
+s = content("Review 2 asked for two things", "Review 3");
+card(s, 0.6, 1.4, 5.9, 5.0);
+s.addText("“Is there going to be a frontend?”", { x: 0.85, y: 1.55, w: 5.4, h: 0.6, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["A web workbench, served by the same FastAPI service, nothing loaded from the internet",
+  "Ask: question in, answer out, with which model answered and why",
+  "Demo questions: prepared, tested, one click", "Evaluate: a live run scored against the answer key",
+  "Results and a live sovereignty check"], 0.85, 2.25, 5.4, 4.0, 16);
+card(s, 6.8, 1.4, 5.9, 5.0);
+s.addText("“Show training, evaluation and test results running”", { x: 7.05, y: 1.55, w: 5.4, h: 0.6, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["Notebook in VS Code: calibration fit, reliability, the difficulty predictor's training and learning curve",
+  `The full test suite runs in its last cell (${TESTS} tests)`, "Evaluate page: the same measurement live, on the real models",
+  "Production tests on a second dataset, hostile input and concurrent users"], 7.05, 2.25, 5.4, 4.0, 16);
 
-// ================================================================ 15. tools and plan
+// ================================================================ the workbench
+s = content("The workbench", "Review 3");
+s.addImage(fit(path.join(ROOT, "slides", "figures", "ui_ask.png"), 0.5, 1.3, 6.1, 4.6));
+s.addImage(fit(path.join(ROOT, "slides", "figures", "ui_evaluate.png"), 6.75, 1.3, 6.1, 4.6));
+s.addText("Ask (agent mode): the 3B model was 47% sure, under the 86% threshold, so the 8B answered; Details shows both models and the workflow. This one is wrong: answers can be.",
+  { x: 0.5, y: 6.0, w: 6.1, h: 0.8, fontSize: 12, color: C.text2, isTextBox: true, margin: 0, valign: "top" });
+s.addText("Evaluate: held-out questions sent live, each checked against the key as it arrives, with the outside-connection count beside it.",
+  { x: 6.75, y: 6.0, w: 6.1, h: 0.8, fontSize: 12, color: C.text2, isTextBox: true, margin: 0, valign: "top" });
+
+// ================================================================ the error target
+const tg = cmp.targets.filter((r) => r.large === "L_4bit");
+const at = (a) => tg.find((r) => Math.abs(r.alpha - a) < 1e-9);
+const t25 = at(0.25), t15 = at(0.15);
+s = content("Tightening the error target: 0.25 → 0.15", "Review 3");
+s.addTable([[hdr("Target α"), hdr("Accuracy"), hdr("Kept answers wrong"), hdr("Kept by 3B"), hdr("Compute vs 8B")],
+  ...tg.map((r) => {
+    const live = Math.abs(r.alpha - 0.15) < 1e-9;
+    const o = live ? { bold: true, color: H.accent1 } : {};
+    return [`${r.alpha.toFixed(2)}${live ? "  (deployed)" : ""}`, `${pct1(r.accuracy)}%`, `${pct1(r.kept_error)}%`, `${(100 * r.kept).toFixed(0)}%`, `${r.compute.toFixed(2)}×`].map((t) => ({ text: t, options: o }));
+  })], { x: 0.6, y: 1.4, w: 7.4, colW: [1.9, 1.3, 1.7, 1.2, 1.3], fontSize: 15, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.5 });
+s.addText(`Always 8B: ${pct1(t25.always_large_accuracy)}% at 1.00×`, { x: 0.6, y: 4.6, w: 7.4, h: 0.4, fontSize: 13, color: C.text2, isTextBox: true, margin: 0 });
+stat(s, 8.4, 1.4, 4.3, `+${Math.round(100 * (t15.compute / t25.compute - 1))}%`, "compute, 0.25 → 0.15", C.accent2);
+stat(s, 8.4, 3.0, 4.3, `−${Math.round(100 * (1 - t15.kept_error / t25.kept_error))}%`, `kept-answer error (${pct1(t25.kept_error)}% → ${pct1(t15.kept_error)}%)`);
+stat(s, 8.4, 4.6, 4.3, `+${(100 * (t15.accuracy - t25.accuracy)).toFixed(1)} pts`, `accuracy, now above the 8B alone (${pct1(t15.accuracy)}% vs ${pct1(t15.always_large_accuracy)}%)`);
+s.addText("At 0.15 the cascade costs about what the 8B alone costs: its value there is a certified fast path, not a saving. The 3B model always runs first. Every row keeps its own target. 20 random splits, 400 test questions each.",
+  { x: 0.6, y: 5.3, w: 7.4, h: 1.4, fontSize: 13, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
+s.addNotes("The target is a setting. Going from 0.25 to 0.15 raised compute by about a quarter, halved the error of the kept answers, and lifted accuracy slightly above always using the 8B model, because on the questions the 3B model is surest of it is right slightly more often than the 8B. Do not claim a compute saving at 0.15.");
+
+// ================================================================ live, same 100 questions
+const l25 = readJSON("live_eval.json"), l15 = readJSON("live_eval_alpha015.json");
+s = content("Live: the same 100 held-out questions, both policies", "Review 3");
+const liveRow = (k, f) => [{ text: k, options: { bold: true } }, { text: f(l25) }, { text: f(l15), options: { bold: true, color: H.accent1 } }];
+s.addTable([[hdr(""), hdr("α = 0.25"), hdr("α = 0.15 (deployed)")],
+  liveRow("Accuracy", (r) => `${pct1(r.accuracy)}%`), liveRow("Kept answers wrong", (r) => `${pct1(1 - r.accepted_accuracy)}%`),
+  liveRow("Sent to the 8B", (r) => `${(100 * r.escalation_rate).toFixed(0)}%`), liveRow("Outside connections", (r) => `none in ${r.egress.polls} checks`)],
+  { x: 0.6, y: 1.5, w: 8.0, colW: [2.8, 2.6, 2.6], fontSize: 17, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.62 });
+card(s, 8.9, 1.5, 3.8, 3.1, "FDF0E1");
+s.addText("100 questions is one sample of a long-run promise: it can land a point either side of the target. Quote the 20-split study for the claim.",
+  { x: 9.1, y: 1.65, w: 3.4, h: 2.8, fontSize: 14, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
+s.addText("The live service's probabilities were replayed against the collection logs: identical, also with several subjects cached at once.",
+  { x: 0.6, y: 5.1, w: 12.1, h: 0.6, fontSize: 14, italic: true, color: C.accent1, isTextBox: true, margin: 0 });
+
+// ================================================================ production tests
+function wilson(k, n) {
+  const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+function summary(stem) {
+  const rows = readJSONL(`${stem}.questions.jsonl`).filter((r) => !r.error);
+  const kept = rows.filter((r) => !r.escalated);
+  const right = rows.filter((r) => r.answer === r.gold).length, kw = kept.filter((r) => r.answer !== r.gold).length;
+  const small = rows.filter((r) => r.small_answer === r.gold).length;
+  return { n: rows.length, acc: right / rows.length, accCI: wilson(right, rows.length), small: small / rows.length, err: kw / kept.length, errCI: wilson(kw, kept.length), errors: readJSONL(`${stem}.questions.jsonl`).length - rows.length };
+}
+const arc = summary("live_arc_alpha015"), m500 = summary("live_mmlu500_alpha015");
+const st = readJSON("stress.json");
+s = content("Production tests on the live service", "Review 3");
+const ci = (v, c) => `${pct1(v)}% (${pct1(c[0])}–${pct1(c[1])})`;
+s.addTable([[hdr("Question set"), hdr("n"), hdr("Accuracy (95% CI)"), hdr("3B alone"), hdr("Kept wrong (target 15%)"), hdr("Failed")],
+  ["ARC-Challenge, new dataset", arc.n.toLocaleString(), ci(arc.acc, arc.accCI), `${pct1(arc.small)}%`, ci(arc.err, arc.errCI), String(arc.errors)].map((t) => ({ text: t })),
+  ["MMLU, held out", String(m500.n), ci(m500.acc, m500.accCI), `${pct1(m500.small)}%`, ci(m500.err, m500.errCI), String(m500.errors)].map((t) => ({ text: t }))],
+  { x: 0.6, y: 1.35, w: 12.1, colW: [2.9, 0.8, 2.7, 1.3, 3.4, 1.0], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.5 });
+s.addText("ARC: grade-school science exams from a different source, never used for calibration; the MMLU-calibrated policy was not changed. The 8B answered only escalated questions, so its accuracy alone there is unknown.",
+  { x: 0.6, y: 2.95, w: 12.1, h: 0.6, fontSize: 12, color: C.text2, isTextBox: true, margin: 0 });
+stat(s, 0.8, 3.75, 3.6, `${st.robustness_passed} / ${st.robustness_total}`, "hostile or malformed requests handled; prompt injection did not change the answer");
+const c8 = st.concurrency.find((c) => c.clients === 8), c1 = st.concurrency.find((c) => c.clients === 1);
+stat(s, 4.75, 3.75, 3.8, `${Math.round(c1.throughput_per_min)} → ${Math.round(c8.throughput_per_min)}/min`, `1 → 8 users at once, ${c8.errors} errors, median ${(c8.p50_ms / 1000).toFixed(1)} s`);
+stat(s, 8.9, 3.75, 3.8, "0 / 1,665", "failed requests; no outside connection; no slowdown or thermal warning over 12 min");
+s.addNotes("The policy was calibrated on MMLU only and still kept its 15% promise on ARC. On 500 MMLU questions the kept-answer error sits at the target, which a single sample of a promise made over calibrations can do; the split-averaged value is 9.5%. Free memory dipped to 10% once during the long run: close other apps.");
+
+// ================================================================ sovereignty
+s = content("Sovereignty, checked live", "Review 3");
+s.addImage(fit(path.join(ROOT, "slides", "figures", "ui_policy.png"), 0.5, 1.3, 7.2, 5.4));
+const polls = [l25, l15, readJSON("live_arc_alpha015.json"), readJSON("live_mmlu500_alpha015.json")].reduce((a, r) => a + r.egress.polls, 0);
+stat(s, 8.1, 1.5, 4.6, polls.toLocaleString(), "egress-monitor checks during the recorded runs: no connection opened to another machine");
+bullets(s, ["Models load with network access off", "Service listens on this machine only", "The page loads nothing from the internet", "Requests coming in are listed apart from connections going out"], 8.1, 3.4, 4.6, 3.0, 15);
+
+// ================================================================ improvements since Review 2
+s = content("What improved since Review 2", "Review 3");
+const imp = [
+  ["Accuracy (20 splits)", `${pct1(t25.accuracy)}%`, `${pct1(t15.accuracy)}%, above the 8B alone`],
+  ["Kept answers wrong", `${pct1(t25.kept_error)}%`, `${pct1(t15.kept_error)}%`],
+  ["Datasets tested", "MMLU", "MMLU + ARC-Challenge (never calibrated on)"],
+  ["Largest live run", "30 questions", `${arc.n.toLocaleString()} questions, 0 failures`],
+  ["Robustness, concurrency, soak", "not tested", `${st.robustness_passed}/${st.robustness_total}; 8 users, 0 errors; 12 min stable`],
+  ["Frontend", "none (API only)", "Ask, Demo questions, Evaluate, Results, live sovereignty"],
+  ["Modules, tests", "8 / 10, 236 tests", `10 / 10, ${TESTS} tests`],
+  ["Cost", "0.82× the 8B", `${t15.compute.toFixed(2)}× the 8B (the price of the stricter target)`],
+];
+s.addTable([[hdr(""), hdr("Review 2"), hdr("Now")], ...imp.map(([k, a, b]) => [{ text: k, options: { bold: true } }, { text: a }, { text: b, options: { color: H.accent1, bold: true } }])],
+  { x: 0.6, y: 1.35, w: 12.1, colW: [3.4, 3.0, 5.7], fontSize: 15, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.56 });
+s.addNotes("Tried and not used: the 8B 8-bit model is more accurate (cascade 65.0%, better in 20 of 20 splits) but with the 3B model it does not fit the GPU memory of a 16 GB Mac (live answers took 30-45 s); combining both models' probabilities helped with one 8B build and hurt with the other, so it was dropped.");
+
+// ================================================================ tools and what remains
 pres.addSection({ title: "Close" });
-s = content("Tools used, and the plan to Review 3", "Close");
+s = content("Tools, and what remains", "Close");
 card(s, 0.6, 1.5, 5.9, 4.9);
 s.addText("Tools", { x: 0.85, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
 s.addText([
   { text: "Design: ", options: { bold: true } }, { text: "PlantUML (9 UML diagrams); weighted decision matrices", options: { breakLine: true } },
-  { text: "Testing: ", options: { bold: true } }, { text: "pytest, pytest-cov, fault injection", options: { breakLine: true } },
-  { text: "Report: ", options: { bold: true } }, { text: "LaTeX (43-page report, IEEE paper draft)", options: { breakLine: true } },
-  { text: "Development: ", options: { bold: true } }, { text: "terminal (zsh), Python 3.12, uv, Git, ruff; VS Code for code review", options: { breakLine: true } },
-  { text: "Runtime: ", options: { bold: true } }, { text: "MLX, FastAPI, LangGraph" },
+  { text: "Testing: ", options: { bold: true } }, { text: "pytest, fault injection, live stress and soak scripts", options: { breakLine: true } },
+  { text: "Report: ", options: { bold: true } }, { text: "LaTeX (report, IEEE paper)", options: { breakLine: true } },
+  { text: "Development: ", options: { bold: true } }, { text: "terminal (zsh), Python 3.12, uv, Git, ruff; VS Code and Jupyter for review and results", options: { breakLine: true } },
+  { text: "Runtime: ", options: { bold: true } }, { text: "MLX, FastAPI, LangGraph; Docker image" },
 ], { x: 0.85, y: 2.25, w: 5.4, h: 4.0, fontSize: 15, color: C.text1, valign: "top", paraSpaceAfter: 9, isTextBox: true, margin: 0 });
 card(s, 6.8, 1.5, 5.9, 4.9);
-s.addText("Next three to four weeks", { x: 7.05, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
-bullets(s, ["Head-to-head on the refinery question set", "Domain question set and shift experiments", "Controlled latency; packet-capture proof", "Docker packaging; difficulty predictor", "Research paper (IEEE format), final report"], 7.05, 2.25, 5.4, 4.0, 17);
-
-// ================================================================ 15b. expectations met and exceeded
-s = content("Review 2 expectations: met, and where we go further", "Close");
-const expRows = [
-  ["System requirements", "Functional and non-functional", "12 FR + 10 NFR, 7 constraints, 7 assumptions, traced to 10 papers"],
-  ["Architecture", "Architectural diagram", "Layered architecture + deployment diagram"],
-  ["Design principles", "More than 2 patterns / UX / APIs; UML", "7 patterns, 10 principles, web + library + OS APIs, 9 UML diagrams"],
-  ["Detailed design", "Algorithms, pseudocode with I/O", "Candidates for 10 modules; 8 algorithms with I/O; maths model"],
-  ["Tools", "UML tool, IDE, LaTeX", "PlantUML, pytest, ruff, LaTeX report + paper draft"],
-  ["Implementation", "50-60% of the design, module tests", "80% built, 236 tests, 82% coverage, live on real models"],
-  ["Beyond the rubric", "\u2013", "Real results on 7,000 logged model answers; keeps the guarantee where both base papers' rules break it"],
-];
-s.addTable([[hdr("Expectation"), hdr("Asked for"), hdr("What we show")], ...expRows.map((r, i) => r.map((t, k) => ({ text: t, options: (k === 2 || i === expRows.length - 1) ? { bold: k === 2, color: k === 2 ? H.accent1 : H.dk1 } : {} })))],
-  { x: 0.6, y: 1.35, w: 12.1, colW: [2.4, 3.5, 6.2], fontSize: 13, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.6 });
-s.addNotes("Use this as the closing summary: every Review 2 expectation is met, and implementation is at 80% against 50-60% asked. The report's appendix maps each rubric row to a section.");
+s.addText("What remains", { x: 7.05, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["Process-industry (refinery) question set: the realistic domain shift", "Packet-capture proof of no egress", "Controlled latency benchmark", "8B 8-bit tier on a 24 GB machine", "Paper submission (EACL / NAACL student workshops)"], 7.05, 2.25, 5.4, 4.0, 16);
 
 // ================================================================ 16. questions
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Close" });

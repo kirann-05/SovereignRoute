@@ -1,0 +1,219 @@
+{
+  "note": "Held-out MMLU test questions, tested on the live service with the policy below. Live answers can differ slightly from these records if the models or policy change.",
+  "tested": "2026-11-13",
+  "tried": 36,
+  "policy": {
+    "alpha": 0.15,
+    "threshold": 0.8631221172852296
+  },
+  "questions": [
+    {
+      "id": "mmlu/test/00276",
+      "subject": "astronomy",
+      "question": "The name of the black hole in the center of our Milky Way is ...",
+      "choices": [
+        "Altair A*",
+        "Alsephina A*",
+        "Fomalhaut A*",
+        "Sagittarius A*"
+      ],
+      "gold": "D",
+      "expected_route": "small",
+      "answer_when_tested": "D",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.9917
+    },
+    {
+      "id": "mmlu/test/02737",
+      "subject": "high_school_biology",
+      "question": "Which of the following is (are) required when performing a polymerase chain reaction (P C R) on a DNA sample?",
+      "choices": [
+        "Reverse transcriptase",
+        "A vacuum chamber",
+        "Primers complementary to certain portions of the DNA",
+        "DNA ligase"
+      ],
+      "gold": "C",
+      "expected_route": "small",
+      "answer_when_tested": "C",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.9957
+    },
+    {
+      "id": "mmlu/test/01510",
+      "subject": "computer_security",
+      "question": "Which of the following deals with network intrusion detection and real-time traffic analysis?",
+      "choices": [
+        "John the Ripper",
+        "L0phtCrack",
+        "Snort",
+        "Nessus"
+      ],
+      "gold": "C",
+      "expected_route": "small",
+      "answer_when_tested": "C",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.999
+    },
+    {
+      "id": "mmlu/test/03938",
+      "subject": "high_school_macroeconomics",
+      "question": "Which of the following tends to increase the spending multiplier?",
+      "choices": [
+        "An increase in the marginal propensity to consume",
+        "A decreased velocity of money",
+        "An increase in the marginal propensity to save",
+        "An increase in the real interest rate"
+      ],
+      "gold": "A",
+      "expected_route": "small",
+      "answer_when_tested": "A",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.9836
+    },
+    {
+      "id": "mmlu/test/09495",
+      "subject": "nutrition",
+      "question": "The body's adjustment of heat production to changes in the plane of nutrition (under- or over-nutrition) and to minimize energy imbalance is known as:\n",
+      "choices": [
+        "Basal metabolic rate",
+        "Thermic effect of food",
+        "Adaptive thermogenesis",
+        "Thermal balance"
+      ],
+      "gold": "C",
+      "expected_route": "small",
+      "answer_when_tested": "C",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.9439
+    },
+    {
+      "id": "mmlu/test/03062",
+      "subject": "high_school_chemistry",
+      "question": "Which of the following does not contain oxygen?",
+      "choices": [
+        "An aldehyde",
+        "An alkane",
+        "An alcohol",
+        "An ether"
+      ],
+      "gold": "B",
+      "expected_route": "small",
+      "answer_when_tested": "B",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.947
+    },
+    {
+      "id": "mmlu/test/03490",
+      "subject": "high_school_geography",
+      "question": "Which of the following could be considered a higher-order central place function?",
+      "choices": [
+        "Winn-Dixie grocery store",
+        "Mercedes-Benz dealership",
+        "Shoe store",
+        "Family doctor"
+      ],
+      "gold": "B",
+      "expected_route": "large",
+      "answer_when_tested": "B",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.6906
+    },
+    {
+      "id": "mmlu/test/00322",
+      "subject": "astronomy",
+      "question": "As the life of a star progresses heavy elements are produced. The elements form layers around the star in this order (starting from the outer layer):",
+      "choices": [
+        "H → He → Li → N → O → Si → Fe",
+        "H → He → C → O → Ne → Si → Fe",
+        "H → He → Li → O → Ne → Si → Fe",
+        "H → He → C → N → O → Si → Fe"
+      ],
+      "gold": "B",
+      "expected_route": "large",
+      "answer_when_tested": "B",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.4981
+    },
+    {
+      "id": "mmlu/test/02978",
+      "subject": "high_school_biology",
+      "question": "A piece of potato is dropped into a beaker of pure water. Which of the following describes the activity after the potato is immersed into the water?",
+      "choices": [
+        "Water moves from the potato into the surrounding water.",
+        "Water moves from the surrounding water into the potato.",
+        "Potato cells plasmolyze.",
+        "Solutes in the water move into the potato."
+      ],
+      "gold": "B",
+      "expected_route": "large",
+      "answer_when_tested": "B",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.6578
+    },
+    {
+      "id": "mmlu/test/01498",
+      "subject": "computer_security",
+      "question": "To verify a digital signature we need the",
+      "choices": [
+        "Sender’s Private key",
+        "Sender’s Public key",
+        "Receiver’s Private key",
+        "Receiver’s Public key"
+      ],
+      "gold": "B",
+      "expected_route": "large",
+      "answer_when_tested": "B",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.592
+    },
+    {
+      "id": "mmlu/test/04037",
+      "subject": "high_school_macroeconomics",
+      "question": "Which of the following is not an addition to national income?",
+      "choices": [
+        "Wages",
+        "Salaries",
+        "Interest",
+        "Depreciation of physical capital"
+      ],
+      "gold": "D",
+      "expected_route": "large",
+      "answer_when_tested": "D",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.3308
+    },
+    {
+      "id": "mmlu/test/09452",
+      "subject": "nutrition",
+      "question": "In a healthy person maintaining energy balance in equilibrium (i.e. mathematical equality of energy intake and energy expenditure) is generally achieved on a:\n",
+      "choices": [
+        "day-to-day basis",
+        "2-3 day basis",
+        "3-4 day basis",
+        "1-2 week basis"
+      ],
+      "gold": "D",
+      "expected_route": "large",
+      "answer_when_tested": "D",
+      "right_when_tested": true,
+      "confidence_when_tested": 0.3873
+    },
+    {
+      "id": "mmlu/test/04223",
+      "subject": "high_school_macroeconomics",
+      "question": "Which of the following is NOT an argument for restricting trade?",
+      "choices": [
+        "To protect infant industry",
+        "To promote employment",
+        "To fight inflation",
+        "To promote a diversity of industries"
+      ],
+      "gold": "C",
+      "expected_route": "large",
+      "answer_when_tested": "D",
+      "right_when_tested": false,
+      "confidence_when_tested": 0.4808
+    }
+  ]
+}

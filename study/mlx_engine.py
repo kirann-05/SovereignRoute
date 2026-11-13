@@ -17,12 +17,13 @@ from pathlib import Path
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
+from study.prefix_cache import PrefixCacheLRU
 from study.prompts import build_prefix, build_query
 from study.records import LETTERS, McItem, McQuestion
 
 
 class MlxMcEngine:
-    def __init__(self, repo: str, config_id: str):
+    def __init__(self, repo: str, config_id: str, prefix_cache_tokens: int = 4096):
         import importlib.metadata as md
 
         import mlx.core as mx
@@ -50,6 +51,9 @@ class MlxMcEngine:
         self._letter_ids = self._find_letter_ids()
         self._cache = None
         self.prefix_tokens = 0
+        # Several subjects' prefixes stay cached (least recently used dropped beyond the token budget), so moving
+        # between subjects reuses them instead of rebuilding one on every switch.
+        self._prefixes = PrefixCacheLRU(prefix_cache_tokens)
 
     def _find_letter_ids(self) -> dict[str, list[int]]:
         ids: dict[str, list[int]] = {}
@@ -86,11 +90,15 @@ class MlxMcEngine:
 
     def start_subject(self, subject: str, shots: Sequence[McItem]) -> None:
         mx = self.mx
-        ids = self._encode_prefix(build_prefix(subject, shots))
-        self._cache = self._make_cache(self.model)
-        mx.eval(self._forward(ids, self._cache))
-        mx.eval([c.state for c in self._cache])
-        self.prefix_tokens = len(ids)
+
+        def build():
+            ids = self._encode_prefix(build_prefix(subject, shots))
+            cache = self._make_cache(self.model)
+            mx.eval(self._forward(ids, cache))
+            mx.eval([c.state for c in cache])
+            return cache, len(ids)
+
+        self._cache, self.prefix_tokens, _ = self._prefixes.get(subject, build)
 
     def letter_logprobs(self, item: McQuestion) -> tuple[dict[str, float], int]:
         mx = self.mx
@@ -133,5 +141,6 @@ class MlxMcEngine:
 
     def close(self) -> None:
         self._cache = None
+        self._prefixes.clear()
         self.model = None
         self.mx.clear_cache()
