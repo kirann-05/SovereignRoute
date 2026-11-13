@@ -31,7 +31,7 @@ SR_POLICY_PATH=policies/s4bit_r2_alpha025.json uv run uvicorn --factory orchestr
 | 1:30 | **Agent mode.** Switch the top toggle to *Agent*, ask again, open Details: the LangGraph trace `classify → answer_small → verify → escalate → finalize`. | Ask |
 | 2:15 | **Live evaluation.** Evaluate, 25 questions, sample 1, Start. Accuracy, share escalated and kept-answer error fill in as answers arrive, with every answer checked against the key, and *Outside connections: 0* throughout. | Evaluate |
 | 3:30 | **Sovereignty.** Policy and privacy: the live check lists every socket the service holds; all on loopback. Say: *the page itself loads nothing from the internet either.* | Policy and privacy |
-| 4:00 | **Results.** The recorded 100-question run of the live service, then the head-to-head with the base papers (their rules break the promise in 84 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
+| 4:00 | **Results.** The recorded 100-question run of the live service (61% accurate, kept answers wrong 22% against the 25% target, no outside connection in 481 checks over 8.5 minutes), then the head-to-head with the base papers (their rules break the promise in 84 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
 | 4:45 | **Training, evaluation, tests in the editor.** VS Code, the notebook: *Run All* (about a minute). Calibration fit, reliability diagram, the difficulty predictor's training and learning curve, then the full test suite runs in the last cell. | VS Code |
 
 ## What to say about the numbers

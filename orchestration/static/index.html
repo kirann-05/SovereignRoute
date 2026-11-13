@@ -740,7 +740,7 @@ const section = (title, sub, ...body) => h("div", { class: "section" }, h("h2", 
 function liveRun(r) {
   const run = r.run || {};
   const kv = [["Questions", `${r.n_requests - r.n_errors} answered, ${r.n_errors} failed`], ["Accuracy", pct(r.accuracy, 1)], ["Sent to the 8B model", pct(r.escalation_rate, 1)],
-    ["3B right on the answers it kept", r.accepted_accuracy === null ? NA : pct(r.accepted_accuracy, 1)], ["8B right on the rest", r.escalated_accuracy === null ? NA : pct(r.escalated_accuracy, 1)],
+    ["Kept answers wrong", r.accepted_accuracy === null ? NA : `${pct(1 - r.accepted_accuracy, 1)} (target at most ${pct(currentAlpha ?? 0.25)})`], ["8B right on the rest", r.escalated_accuracy === null ? NA : pct(r.escalated_accuracy, 1)],
     ["Time per question", `median ${fix(r.latency_ms_p50 / 1000, 2)} s · 95th percentile ${fix(r.latency_ms_p95 / 1000, 2)} s`],
     ["Model time", `3B ${fix(r.mean_small_ms, 0)} ms · 8B ${r.mean_large_ms === null ? NA : fix(r.mean_large_ms, 0) + " ms"} (means)`]];
   if (r.egress) kv.push(["Outside connections", r.egress.clean ? `none, over ${r.egress.seconds.toLocaleString()} s and ${r.egress.polls.toLocaleString()} checks` : `${r.egress.violations.length} seen: ${r.egress.violations.join("; ")}`]);
