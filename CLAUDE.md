@@ -99,7 +99,8 @@ Deliverables: requirements; architecture diagram; design-pattern and API picture
 orchestration/   schemas.py (API contract), config.py, backend.py (ModelBackend, Adapter over engines, Factory, one dedicated
                  thread per model), policy.py (DeferralPolicy, JSON repository, calibrate), calibrate.py (CLI), router.py (Cascade),
                  graph_agent.py (the same decision as a LangGraph workflow), main.py (FastAPI: / workbench page, /health /policy
-                 /answer /agent/run /subjects /results), static/index.html (the workbench page, self-contained)
+                 /answer /agent/run /subjects /results /evaluation/questions /sovereignty), static/index.html (the workbench:
+                 Ask, Evaluate, Results, Policy and privacy; self-contained)
 sovereignty/     egress_monitor.py (lsof-based; flags any peer that is not this machine)
 evaluation/      harness.py (drives the API: accuracy, escalation, p50/p95)
 study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze, compare, difficulty (M10),
@@ -112,9 +113,10 @@ policies/        calibrated policy files the service loads (s4bit_r2_alpha025.js
 docs/uml/        nine PlantUML diagram sources; docs/review2_demo_script.md, docs/review2_qa.md
 report/          LaTeX report (main.pdf), figures, generated tables
 slides/          SovereignRoute_Review2.pptx (+ .pdf; build_pptx.js, make_charts.py, package.json), Beamer main.pdf
-scripts/         setup_tools, models, archive, build_report, gen_report_tables
+scripts/         setup_tools, models, archive, build_report, gen_report_tables, build_notebook, live_eval (end-to-end run + egress)
+Dockerfile, compose.yaml   the service in a container (mock models: Docker on a Mac cannot reach the GPU)
 ```
-Not built: Docker packaging (Docker CLI is installed but no daemon runs here), the trained difficulty classifier (future work), RouterBench baselines (a credibility exercise only). Two bugs from the earlier scaffold stay fixed and tested: the percentile interpolation (`evaluation/harness.py`) and answer parsing.
+Not built: RouterBench baselines (a credibility exercise only). Docker packaging is written (13 Nov) and runs the mock models. Two bugs from the earlier scaffold stay fixed and tested: the percentile interpolation (`evaluation/harness.py`) and answer parsing.
 
 ## Status (14 Oct, the day before Review 2)
 
@@ -134,9 +136,10 @@ Not built: Docker packaging (Docker CLI is installed but no daemon runs here), t
 - **Collection (complete, 15 Oct):** `runs/main` holds S_4bit 3,000, S_bf16 2,000, L_4bit 1,000, L_8bit 1,000. L_8bit needs the Mac with other heavy apps closed (with Chrome open it thrashed to swap at 2 questions/min; closed, 1.7/s). `runs/main/analysis/*.json` are the `study.analyze` and `study.compare` outputs at the paper settings.
 - **Report tools** are in `tools/` (pinned, checksum-verified): tectonic 0.17.0, PlantUML 1.2026.8, Temurin 21 Java. Restore with `uv run python scripts/setup_tools.py` (`--check` proves they work). To look at a PDF page without extra downloads, render it with the macOS PDFKit.
 - **Model pinning:** `models.lock.json` holds the revision of all four models, verified against the hub (`scripts/models.py lock | fetch | verify`).
-- **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Empty and **public**. Do not push until Udita makes it private. Local repo has the commits ready; `origin` is set. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
+- **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Private since 13 Nov. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
 - Teammates have not yet answered the five sign-off items above. Docker packaging (M9) is not built. The difficulty predictor (M10) is built (16 Oct, `study/difficulty.py`): trained on 2,100 questions it reaches held-out AUROC 0.760-0.761 vs 0.765 for the raw top probability, so the design keeps the top probability (an honest negative result; beating it needs question-text features).
-- **Review 2 feedback (15 Oct):** the reviewer asked for a frontend and for training, evaluation and test results shown running in the editor. Done 16 Oct: the workbench page at `/` (FastAPI, self-contained) and `notebooks/results_walkthrough.ipynb`. To show at Review 3.
+- **Review 2 feedback (15 Oct):** the reviewer asked for a frontend and for training, evaluation and test results shown running in the editor. Done 16 Oct: the workbench page at `/` (FastAPI, self-contained) and `notebooks/results_walkthrough.ipynb`. 13 Nov, for Review 3 (14 Nov): an Evaluate page (live held-out run scored against the key), a live sovereignty check, a recorded 100-question end-to-end run (`runs/main/analysis/live_eval.json`), Docker files. Demo: `docs/review3_demo_script.md`.
+- **Repo is private now (13 Nov)**, so pushing is allowed.
 
 ## Portability rules (the project will be archived to Drive or an external drive after the semester)
 

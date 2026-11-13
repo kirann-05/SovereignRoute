@@ -159,7 +159,15 @@ def main(argv: Sequence[str] | None = None, transport_factory: Callable[[str], T
     if report.estimated_speedup_vs_always_large is not None:
         print(f"  estimated speed-up over always asking the large model: {report.estimated_speedup_vs_always_large:.2f}x")
     if a.json_out:
-        a.json_out.write_text(json.dumps(asdict(report), indent=2) + "\n", encoding="utf-8")
+        run = {
+            "endpoint": a.endpoint,
+            "n": len(items),
+            "seed": a.seed,
+            "held_out_pool": len(pool),
+            "excluded_logged_questions": len(excluded),
+            "date": time.strftime("%Y-%m-%d"),
+        }
+        a.json_out.write_text(json.dumps(asdict(report) | {"run": run}, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

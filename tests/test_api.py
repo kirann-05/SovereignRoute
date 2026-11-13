@@ -100,7 +100,16 @@ def test_a_subject_with_no_few_shot_examples_is_a_clear_400():
 
 def test_the_contract_is_published_as_openapi(client):
     spec = client.get("/openapi.json").json()
-    assert set(spec["paths"]) == {"/health", "/policy", "/answer", "/agent/run", "/subjects", "/results"}  # "/" is the page
+    assert set(spec["paths"]) == {
+        "/health",
+        "/policy",
+        "/answer",
+        "/agent/run",
+        "/subjects",
+        "/results",
+        "/evaluation/questions",
+        "/sovereignty",
+    }  # "/" is the page
     assert {"QuestionRequest", "AnswerResponse", "AgentResponse", "PolicyInfo"} <= set(spec["components"]["schemas"])
 
 
@@ -157,3 +166,65 @@ def test_results_reads_the_analysis_files(tmp_path):
     assert body["available"] is True and body["describe"] == [{"config": "S_4bit", "n": 3}] and "comparison" not in body
     with TestClient(create_app(Settings(backend="mock"), results_dir=tmp_path / "missing")) as c:
         assert c.get("/results").json() == {"available": False}
+
+
+def test_evaluation_questions_come_from_the_pool_with_gold_answers():
+    from tests.conftest import make_items
+
+    items = make_items(40, subjects=("college_physics", "econometrics"))
+    with TestClient(create_app(Settings(backend="mock"), eval_pool=lambda: items)) as c:
+        body = c.get("/evaluation/questions", params={"n": 10, "seed": 3}).json()
+        again = c.get("/evaluation/questions", params={"n": 10, "seed": 3}).json()
+        assert c.get("/evaluation/questions", params={"n": 0}).status_code == 422
+    assert body["available"] is True and body["pool"] == 40 and len(body["questions"]) == 10
+    assert body == again  # the same seed gives the same questions
+    q = body["questions"][0]
+    assert q["gold"] in "ABCD" and len(q["choices"]) == 4 and q["subject"] in ("college_physics", "econometrics")
+
+
+def test_evaluation_without_mmlu_data_says_so_instead_of_failing(client):
+    body = client.get("/evaluation/questions").json()
+    assert body["available"] is False and "SR_MMLU_DIR" in body["reason"] and body["questions"] == []
+
+
+def test_held_out_pool_skips_every_question_in_a_collection_log(mock_run_dir, tmp_path):
+    """The mock logs hold test rows 0-2999; a split of 3010 rows leaves exactly the last ten for live evaluation."""
+    from orchestration.main import held_out_pool
+    from tests.conftest import make_items, write_parquet
+
+    subjects = ("college_physics", "high_school_us_history", "econometrics", "professional_accounting")
+    write_parquet(tmp_path, "test", make_items(3010, subjects=subjects))
+    pool = held_out_pool(tmp_path, mock_run_dir)
+    assert sorted(it.item_id for it in pool) == [f"mmlu/test/{i:05d}" for i in range(3000, 3010)]
+    with pytest.raises(FileNotFoundError, match="SR_MMLU_DIR"):
+        held_out_pool(None, mock_run_dir)
+
+
+def test_sovereignty_flags_an_outside_peer_and_accepts_loopback():
+    from sovereignty.egress_monitor import Connection
+
+    local = [
+        Connection(1, "python", "TCP", "127.0.0.1:8000", "127.0.0.1:52000", "ESTABLISHED"),
+        Connection(1, "python", "TCP", "127.0.0.1:8000", None, "LISTEN"),
+    ]
+    outside = local + [Connection(1, "python", "TCP", "192.168.1.5:50000", "142.250.1.1:443", "ESTABLISHED")]
+    with TestClient(create_app(Settings(backend="mock"), sockets=lambda: local)) as c:
+        body = c.get("/sovereignty").json()
+    assert body["clean"] is True and body["sockets"] == 2 and body["external"] == [] and body["exposed_listeners"] == []
+    with TestClient(create_app(Settings(backend="mock"), sockets=lambda: outside)) as c:
+        body = c.get("/sovereignty").json()
+    assert body["clean"] is False and body["external"] == ["python[1] TCP 192.168.1.5:50000 -> 142.250.1.1:443 ESTABLISHED"]
+
+
+def test_sovereignty_runs_against_the_real_operating_system(client):
+    body = client.get("/sovereignty").json()  # lsof on this machine; the test client opens no sockets
+    assert set(body) >= {"clean", "checked_at", "pid", "sockets", "external", "exposed_listeners"}
+
+
+def test_sovereignty_without_lsof_reports_unavailable_rather_than_clean():
+    def missing():
+        raise FileNotFoundError("lsof")
+
+    with TestClient(create_app(Settings(backend="mock"), sockets=missing)) as c:
+        body = c.get("/sovereignty").json()
+    assert body["available"] is False and body["clean"] is None

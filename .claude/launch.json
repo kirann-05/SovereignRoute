@@ -3,8 +3,17 @@
   "configurations": [
     {
       "name": "workbench-mock",
-      "runtimeExecutable": ".venv/bin/uvicorn",
-      "runtimeArgs": ["--factory", "orchestration.main:create_app", "--host", "127.0.0.1", "--port", "8000"],
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "SR_MMLU_DIR=data/mmlu/all",
+        ".venv/bin/uvicorn",
+        "--factory",
+        "orchestration.main:create_app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
+      ],
       "port": 8000
     },
     {
@@ -16,7 +25,13 @@
         "SR_LARGE_REPO=mlx-community/Meta-Llama-3.1-8B-Instruct-4bit",
         "SR_MMLU_DIR=data/mmlu/all",
         "SR_POLICY_PATH=policies/s4bit_r2_alpha025.json",
-        ".venv/bin/uvicorn", "--factory", "orchestration.main:create_app", "--host", "127.0.0.1", "--port", "8000"
+        ".venv/bin/uvicorn",
+        "--factory",
+        "orchestration.main:create_app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
       ],
       "port": 8000
     }

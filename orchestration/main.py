@@ -1,4 +1,4 @@
-"""The HTTP interface (Facade): four endpoints over the cascade, the agent and the policy.
+"""The HTTP interface (Facade): the cascade, the agent, the policy, live evaluation and the sovereignty check.
 
     uv run uvicorn --factory orchestration.main:create_app          # mock models, anywhere
     SR_BACKEND=mlx SR_SMALL_REPO=... SR_LARGE_REPO=... SR_MMLU_DIR=data/mmlu/all SR_POLICY_PATH=policies/p.json \\
@@ -11,10 +11,15 @@ interactive documentation at /docs and the machine-readable contract at /openapi
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+from collections.abc import Callable, Sequence
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from orchestration.backend import ModelBackend, UnknownSubjectError, create_backends
@@ -23,13 +28,22 @@ from orchestration.graph_agent import GraphAgent
 from orchestration.policy import DeferralPolicy, PolicyRepository, default_policy
 from orchestration.router import Cascade
 from orchestration.schemas import AgentResponse, AnswerResponse, ErrorResponse, HealthResponse, PolicyInfo, QuestionRequest
-from study.mmlu import GROUP_OF_SUBJECT
-from study.records import McQuestion
+from sovereignty.egress_monitor import Connection, EgressMonitor, exposed_listeners, violations
+from study.mmlu import GROUP_OF_SUBJECT, load_split, sample_items
+from study.records import McItem, McQuestion, done_keys
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
+ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
-RESULTS_DIR = Path(__file__).resolve().parents[1] / "runs" / "main" / "analysis"
-RESULT_FILES = {"comparison": "comparison.json", "describe": "describe.json", "difficulty": "difficulty_S_4bit.json"}
+RESULTS_DIR = ROOT / "runs" / "main" / "analysis"
+RESULT_FILES = {
+    "comparison": "comparison.json",
+    "describe": "describe.json",
+    "difficulty": "difficulty_S_4bit.json",
+    "live": "live_eval.json",
+}
+COLLECTION_DIR = ROOT / "runs" / "main"  # questions logged here were used for calibration, so live evaluation skips them
+MAX_EVAL_QUESTIONS = 200
 
 
 def create_app(
@@ -39,8 +53,11 @@ def create_app(
     large: ModelBackend | None = None,
     policy: DeferralPolicy | None = None,
     results_dir: Path | None = None,
+    eval_pool: Callable[[], Sequence[McItem]] | None = None,
+    sockets: Callable[[], list[Connection]] | None = None,
 ) -> FastAPI:
-    """Build the app. Backends and policy may be injected (tests do); otherwise they come from the settings."""
+    """Build the app. Backends, policy, the evaluation pool and the socket probe may be injected (tests do);
+    otherwise they come from the settings and the operating system."""
     settings = settings or Settings.from_env()
     if (small is None) != (large is None):
         raise ValueError("inject both backends or neither")
@@ -51,6 +68,8 @@ def create_app(
 
     cascade, agent = Cascade(small, large, policy), GraphAgent(small, large, policy)
     results_dir = RESULTS_DIR if results_dir is None else Path(results_dir)
+    pool = eval_pool or cache(lambda: held_out_pool(settings.mmlu_dir, COLLECTION_DIR))
+    probe = sockets or EgressMonitor([os.getpid()], include_children=True).poll
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -89,6 +108,41 @@ def create_app(
                 out["available"] = True
         return out
 
+    @app.get("/evaluation/questions", summary="Held-out MMLU questions with their gold answers, for a live evaluation run")
+    def evaluation_questions(n: int = Query(20, ge=1, le=MAX_EVAL_QUESTIONS), seed: int = 1) -> dict:
+        try:
+            items = pool()
+        except (FileNotFoundError, NotADirectoryError) as e:
+            return {"available": False, "reason": str(e), "questions": []}
+        picked = sample_items(items, min(n, len(items)), seed)
+        return {
+            "available": True,
+            "pool": len(items),
+            "seed": seed,
+            "questions": [
+                {"id": it.item_id, "subject": it.subject, "question": it.question, "choices": list(it.choices), "gold": it.gold}
+                for it in picked
+            ],
+        }
+
+    @app.get("/sovereignty", summary="Live check: does this service hold a connection to anything outside this machine?")
+    def sovereignty() -> dict:
+        try:
+            conns = probe()
+        except (OSError, subprocess.SubprocessError) as e:  # lsof missing or stuck: say so, never claim clean
+            return {"available": False, "clean": None, "reason": str(e), "pid": os.getpid()}
+        external, exposed = violations(conns), exposed_listeners(conns)
+        return {
+            "available": True,
+            "clean": not external,
+            "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "pid": os.getpid(),
+            "sockets": len(conns),
+            "external": [c.describe() for c in external],
+            "exposed_listeners": [c.describe() for c in exposed],
+            "method": "lsof snapshot of the service process and its children; loopback is the only allowed peer",
+        }
+
     @app.get("/health", response_model=HealthResponse, summary="Is the service up, and what is it running?")
     def health() -> HealthResponse:
         return HealthResponse(
@@ -122,6 +176,14 @@ def create_app(
         return agent.run(_to_question(req))
 
     return app
+
+
+def held_out_pool(mmlu_dir: Path | None, collection_dir: Path) -> list[McItem]:
+    """MMLU test questions minus every question in a collection log: the policy never saw these."""
+    if mmlu_dir is None:
+        raise FileNotFoundError("no MMLU directory configured (set SR_MMLU_DIR)")
+    used = set().union(*(done_keys(p) for p in sorted(collection_dir.glob("*.jsonl"))))
+    return [it for it in load_split(mmlu_dir, "test") if (it.dataset, it.item_id) not in used]
 
 
 def _to_question(req: QuestionRequest) -> McQuestion:

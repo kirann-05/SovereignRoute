@@ -128,5 +128,6 @@ def test_the_cli_writes_a_report(mmlu_dir, tmp_path, capsys):
             )
             == 0
         )
-    assert json.loads(out.read_text())["n_requests"] == 30
+    saved = json.loads(out.read_text())
+    assert saved["n_requests"] == 30 and saved["run"]["n"] == 30 and saved["run"]["endpoint"] == "/answer"
     assert "30 held-out questions" in capsys.readouterr().out

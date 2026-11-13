@@ -202,6 +202,41 @@ dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 10px 28px; m
 dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-radius: 12px; overflow-x: auto; font: 13px/1.6 var(--mono); }
 
+
+/* ---------------------------------------------------------------- evaluate and sovereignty */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 20px; }
+.controls .lab { font-size: 13.5px; color: var(--ink-2); }
+.controls input[type=number] { width: 72px; height: 36px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); cursor: pointer; font-size: 14.5px; font-weight: 550;
+  transition: background-color 150ms var(--ease), opacity 150ms var(--ease), transform 120ms var(--ease); }
+.btn:hover { background: var(--raised); }
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.primary:hover { background: #2b2b2b; }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn[hidden] { display: none; }
+.btn svg { width: 16px; height: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.tile { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.tile .k { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.tile .v { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.tile .s { font-size: 12.5px; color: var(--ink-3); }
+.tile.good .v { color: var(--kept); } .tile.bad .v { color: var(--bad); }
+.progress { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; margin: 0 0 18px; }
+.progress i { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform 250ms var(--ease); }
+.mark { font-weight: 700; } .mark.ok { color: var(--kept); } .mark.no { color: var(--bad); }
+.route { display: inline-block; font-size: 12.5px; font-weight: 550; padding: 2px 8px; border-radius: 999px; }
+.route.kept { background: var(--kept-soft); color: var(--kept); } .route.esc { background: var(--esc-soft); color: var(--esc); }
+td.q { white-space: normal; min-width: 220px; max-width: 360px; color: var(--ink); }
+td.q small { display: block; color: var(--ink-3); font-size: 12px; }
+tr.fresh { animation: in 220ms var(--ease) both; }
+.check { display: flex; align-items: flex-start; gap: 14px; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: 0 0 14px; }
+.check .big { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--raised); color: var(--ink-2); }
+.check.ok .big { background: var(--kept-soft); color: var(--kept); } .check.no .big { background: var(--bad-soft); color: var(--bad); }
+.check h3 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+.check p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.check ul { margin: 8px 0 0; padding-left: 18px; font: 12.5px/1.6 var(--mono); color: var(--bad); }
+
 /* ---------------------------------------------------------------- responsive and motion */
 @media (max-width: 900px) {
   .app, .app.collapsed { grid-template-columns: 1fr; }
@@ -211,6 +246,8 @@ pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-ra
   .suggestions { grid-template-columns: 1fr; }
   .suggestion { min-height: 0; }
   .tiers { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  td.q { min-width: 180px; }
   .thread, .page { padding-left: 16px; padding-right: 16px; }
   .dock { padding: 0 12px 12px; }
   .hint, .topbar .title span { display: none; }
@@ -238,6 +275,8 @@ pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-ra
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>New question</button>
       <button class="nav-item" type="button" data-view="chat" aria-current="page">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask</button>
+      <button class="nav-item" type="button" data-view="evaluate">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></svg>Evaluate</button>
       <button class="nav-item" type="button" data-view="results">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Results</button>
       <button class="nav-item" type="button" data-view="policy">
@@ -251,6 +290,7 @@ pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-ra
       <div class="row" id="st-service"><span class="dot"></span>Connecting</div>
       <div class="row" id="st-models"></div>
       <div class="row" id="st-policy"></div>
+      <div class="row" id="st-net"></div>
       <div>Runs entirely on this machine. <a href="/docs">API</a></div>
     </div>
   </aside>
@@ -302,6 +342,34 @@ pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-ra
       </div>
     </section>
 
+    <!-- ===================================================== evaluate -->
+    <section class="view" id="view-evaluate" hidden aria-label="Evaluate">
+      <div class="scroll"><div class="page">
+        <h1>Evaluate</h1>
+        <p class="lede">Runs MMLU questions the policy never saw through the live service, one at a time, and checks every answer against the answer key. The mode at the top (Cascade or Agent) is the one used.</p>
+        <div class="controls">
+          <div class="seg" role="radiogroup" aria-label="Number of questions">
+            <input type="radio" name="evaln" id="n10" value="10" checked><label for="n10">10</label>
+            <input type="radio" name="evaln" id="n25" value="25"><label for="n25">25</label>
+            <input type="radio" name="evaln" id="n50" value="50"><label for="n50">50</label>
+          </div>
+          <span class="lab">questions</span>
+          <label class="lab" for="eval-seed">sample</label><input type="number" id="eval-seed" value="1" min="1" max="9999">
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn primary" id="eval-start" type="button">Start run</button>
+          <button class="btn" id="eval-stop" type="button" hidden>Stop</button>
+        </div>
+        <p class="error" id="eval-error" hidden></p>
+        <div class="progress" aria-hidden="true"><i id="eval-bar"></i></div>
+        <div class="tiles" id="eval-tiles" aria-live="polite"></div>
+        <p class="note" id="eval-summary"></p>
+        <div class="table-wrap" style="margin-top:18px"><table>
+          <thead><tr><th class="r">#</th><th>Question</th><th>Key</th><th>Answer</th><th>Route</th><th class="r">Confidence</th><th class="r">Time</th><th>Right</th></tr></thead>
+          <tbody id="eval-rows"></tbody>
+        </table></div>
+      </div></div>
+    </section>
+
     <!-- ===================================================== results -->
     <section class="view" id="view-results" hidden aria-label="Results">
       <div class="scroll"><div class="page" id="results"><p class="note">Loading the measured results.</p></div></div>
@@ -313,13 +381,19 @@ pre { margin: 12px 0 0; padding: 12px 14px; background: var(--raised); border-ra
         <h1>Policy and privacy</h1>
         <p class="lede">How the workbench decides which model to trust, and how to check that nothing leaves this machine.</p>
         <div class="section">
+          <h2>Live sovereignty check</h2>
+          <p class="sub">Lists every network socket the service process and its children hold right now. Loopback (this machine talking to itself) is the only peer allowed. It refreshes every few seconds while this page is open.</p>
+          <div id="sov"></div>
+          <button class="btn" id="sov-now" type="button">Check now</button>
+        </div>
+        <div class="section">
           <h2>Deferral policy in force</h2>
           <p class="sub">The small model's answer is kept when its confidence is at least the threshold. Otherwise the large model answers. A calibrated policy promises that, in at least 1 &minus; &delta; of calibrations, the kept answers are wrong at most &alpha; of the time.</p>
           <dl class="kv" id="policy"></dl>
         </div>
         <div class="section">
-          <h2>Nothing leaves this machine</h2>
-          <p class="sub">Both models load from local files with network access switched off, the service listens on this machine only, and this page fetches nothing from the internet. To check it while the service runs, start the egress monitor in a second terminal:</p>
+          <h2>Watching over a longer window</h2>
+          <p class="sub">Both models load from local files with network access switched off, the service listens on this machine only, and this page fetches nothing from the internet. A snapshot can miss a connection that opens and closes between checks, so for a longer record run the egress monitor in a second terminal:</p>
           <pre>uv run python -m sovereignty.egress_monitor --pid $(pgrep -f "uvicorn --factory" | head -1) --children --seconds 30</pre>
           <p class="note">Expected result: clean, no connection to anything but this machine.</p>
         </div>
@@ -367,6 +441,7 @@ const ICON = {
   check: '<path d="M20 6L9 17l-5-5"/>', up: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>', chev: '<path d="M6 9l6 6 6-6"/>',
   retry: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', alert: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
 };
 async function getJSON(url, opts) {
   const r = await fetch(url, opts);
@@ -390,9 +465,12 @@ addEventListener("resize", () => { if (!mobile()) { $("#scrim").hidden = true; a
 setSide(!mobile());
 
 function show(view) {
-  for (const v of ["chat", "results", "policy"]) $("#view-" + v).hidden = v !== view;
+  for (const v of ["chat", "evaluate", "results", "policy"]) $("#view-" + v).hidden = v !== view;
   document.querySelectorAll(".nav-item[data-view]").forEach((b) => { if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   if (view === "results") loadResults();
+  if (view === "evaluate" && !evalState.rows.length) renderTiles();
+  clearInterval(sovTimer);
+  if (view === "policy") { checkSovereignty(); sovTimer = setInterval(checkSovereignty, 4000); }
   if (mobile()) setSide(false);
   if (view === "chat") input.focus();
 }
@@ -400,10 +478,12 @@ document.querySelectorAll(".nav-item[data-view]").forEach((b) => b.addEventListe
 $("#new-chat").addEventListener("click", () => { show("chat"); input.value = ""; autosize(); input.focus(); });
 
 // ------------------------------------------------------------- status and policy
+let currentAlpha = null;
 async function loadStatus() {
   try {
     const [hl, p] = await Promise.all([getJSON("/health"), getJSON("/policy")]);
     const mock = hl.backend === "mock";
+    currentAlpha = p.calibrated ? p.alpha : null;
     $("#st-service").replaceChildren(h("span", { class: "dot on" }), mock ? "Running on mock models" : "Running on local models");
     $("#st-models").replaceChildren(h("span", { class: "dot" }), `${pretty(hl.small_model)} → ${pretty(hl.large_model)}`);
     $("#st-policy").replaceChildren(h("span", { class: "dot " + (hl.policy_calibrated ? "on" : "warn") }), hl.policy_calibrated ? `Calibrated policy, target error ${pct(p.alpha)}` : "Default policy, not calibrated");
@@ -537,6 +617,108 @@ function recents() {
     show("chat"); s.el.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }); } }, s.q.question)));
 }
 
+
+// ------------------------------------------------------------- sovereignty
+let sovTimer = null;
+async function checkSovereignty() {
+  try {
+    const r = await getJSON("/sovereignty");
+    if (r.available === false) throw new Error(r.reason || "unknown reason");
+    const t = new Date(r.checked_at).toLocaleTimeString();
+    $("#st-net").replaceChildren(h("span", { class: "dot " + (r.clean ? "on" : "off") }), r.clean ? "No outside connections" : `${r.external.length} outside connection(s)`);
+    const box = $("#sov");
+    if (box) box.replaceChildren(h("div", { class: "check " + (r.clean ? "ok" : "no") },
+      h("span", { class: "big" }, icon(r.clean ? ICON.shield : ICON.alert)),
+      h("div", {}, h("h3", {}, r.clean ? "Clean: no connection to anything but this machine" : `${r.external.length} connection(s) to another machine`),
+        h("p", { class: "num" }, `Checked ${t} · process ${r.pid} · ${r.sockets} socket${r.sockets === 1 ? "" : "s"} open, all on loopback${r.exposed_listeners.length ? ` · ${r.exposed_listeners.length} listener(s) reachable from the network` : ""}`),
+        r.external.length ? h("ul", {}, r.external.map((x) => h("li", {}, x))) : null)));
+    return r;
+  } catch (e) {
+    $("#st-net").replaceChildren(h("span", { class: "dot" }), "Network check unavailable");
+    $("#sov")?.replaceChildren(h("p", { class: "error" }, `The check could not run here: ${e.message}. Nothing is claimed either way.`));
+    return null;
+  }
+}
+$("#sov-now").addEventListener("click", checkSovereignty);
+
+// ------------------------------------------------------------- live evaluation
+// The same statistics as evaluation/harness.py, computed in the page as answers arrive.
+const evalState = { rows: [], running: false, stop: false, n: 0, outside: 0, checks: 0 };
+function percentile(values, q) {
+  if (!values.length) return null;
+  const o = [...values].sort((a, b) => a - b), rank = (o.length - 1) * q / 100, lo = Math.floor(rank), hi = Math.min(lo + 1, o.length - 1);
+  return o[lo] + (o[hi] - o[lo]) * (rank - lo);
+}
+function evalStats() {
+  const rows = evalState.rows, n = rows.length;
+  const kept = rows.filter((r) => !r.escalated), esc = rows.filter((r) => r.escalated);
+  const ms = rows.map((r) => r.ms);
+  return {
+    n, right: rows.filter((r) => r.right).length, kept: kept.length, keptWrong: kept.filter((r) => !r.right).length,
+    esc: esc.length, escRight: esc.filter((r) => r.right).length, p50: percentile(ms, 50), p95: percentile(ms, 95),
+  };
+}
+function tile(k, v, s, cls = "") { return h("div", { class: "tile " + cls }, h("div", { class: "k" }, k), h("div", { class: "v" }, v), h("div", { class: "s" }, s)); }
+function renderTiles() {
+  const st = evalStats(), alpha = currentAlpha;
+  const keptErr = st.kept ? st.keptWrong / st.kept : null;
+  $("#eval-tiles").replaceChildren(
+    tile("Answered", `${st.n} / ${evalState.n || "–"}`, evalState.running ? "running" : st.n ? "done" : "not started"),
+    tile("Accuracy", st.n ? pct(st.right / st.n, 1) : "–", st.n ? `${st.right} right` : "against the answer key"),
+    tile("Sent to the 8B model", st.n ? pct(st.esc / st.n) : "–", st.esc ? `8B right on ${st.escRight} of ${st.esc}` : "share escalated"),
+    tile("Kept answers wrong", keptErr === null ? "–" : pct(keptErr), alpha ? `${st.keptWrong} of ${st.kept} kept · target at most ${pct(alpha)}` : `${st.keptWrong} of ${st.kept} kept`,
+      keptErr === null || !alpha ? "" : keptErr <= alpha ? "good" : "bad"),
+    tile("Time per question", st.p50 === null ? "–" : `${fix(st.p50 / 1000, 2)} s`, st.p95 === null ? "median" : `median · 95th percentile ${fix(st.p95 / 1000, 2)} s`),
+    tile("Outside connections", evalState.checks ? String(evalState.outside) : "–", evalState.checks ? `${evalState.checks} checks during the run` : "checked during the run", evalState.checks ? (evalState.outside ? "bad" : "good") : ""));
+  $("#eval-bar").style.transform = `scaleX(${evalState.n ? (st.n / evalState.n).toFixed(4) : 0})`;
+}
+function evalRow(i, q, r, ms) {
+  const right = r.answer === q.gold;
+  return h("tr", { class: "fresh" },
+    h("td", { class: "r num" }, i),
+    h("td", { class: "q" }, h("small", {}, nice(q.subject)), q.question.length > 140 ? q.question.slice(0, 137) + "…" : q.question),
+    h("td", {}, q.gold), h("td", {}, r.answer),
+    h("td", {}, h("span", { class: "route " + (r.escalated ? "esc" : "kept") }, r.escalated ? "8B" : "3B kept")),
+    h("td", { class: "r num" }, pct(r.confidence)), h("td", { class: "r num" }, fix(ms / 1000, 2) + " s"),
+    h("td", {}, h("span", { class: "mark " + (right ? "ok" : "no"), "aria-label": right ? "right" : "wrong" }, right ? "✓" : "✗")));
+}
+async function runEval() {
+  if (evalState.running) return;
+  const n = Number(document.querySelector("input[name=evaln]:checked").value), seed = Number($("#eval-seed").value) || 1;
+  const path = document.querySelector("input[name=mode]:checked").value;
+  const err = $("#eval-error"); err.hidden = true;
+  let data;
+  try { data = await getJSON(`/evaluation/questions?n=${n}&seed=${seed}`); } catch (e) { err.textContent = "Could not load questions: " + e.message; err.hidden = false; return; }
+  if (!data.available) { err.textContent = `No held-out questions: ${data.reason}.`; err.hidden = false; return; }
+  Object.assign(evalState, { rows: [], running: true, stop: false, n: data.questions.length, outside: 0, checks: 0 });
+  $("#eval-rows").replaceChildren(); $("#eval-start").hidden = true; $("#eval-stop").hidden = false;
+  $("#eval-summary").textContent = `${data.questions.length} questions drawn from ${data.pool.toLocaleString()} held out (sample ${seed}), through ${path === "/agent/run" ? "the agent workflow" : "the cascade"}.`;
+  renderTiles();
+  const watch = setInterval(async () => { const r = await checkSovereignty(); if (r) { evalState.checks++; evalState.outside += r.external.length; renderTiles(); } }, 2000);
+  try {
+    for (const [i, q] of data.questions.entries()) {
+      if (evalState.stop) break;
+      const t0 = performance.now();
+      try {
+        const r = await getJSON(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject: q.subject, question: q.question, choices: q.choices }) });
+        const ms = performance.now() - t0;
+        evalState.rows.push({ right: r.answer === q.gold, escalated: r.escalated, ms });
+        $("#eval-rows").prepend(evalRow(i + 1, q, r, ms));
+      } catch (e) { err.textContent = `Question ${i + 1} failed: ${e.message}`; err.hidden = false; }
+      renderTiles();
+    }
+  } finally {
+    clearInterval(watch);
+    const r = await checkSovereignty(); if (r) { evalState.checks++; evalState.outside += r.external.length; }
+    evalState.running = false; renderTiles();
+    $("#eval-start").hidden = false; $("#eval-stop").hidden = true; $("#eval-start").textContent = "Run again";
+    const st = evalStats();
+    if (st.n) $("#eval-summary").textContent += ` ${evalState.stop ? "Stopped" : "Done"}: ${st.right} of ${st.n} right. The 3B model kept ${st.kept} and was wrong on ${st.keptWrong}; the 25% promise is about the long run, so a small run can land either side of it.`;
+  }
+}
+$("#eval-start").addEventListener("click", runEval);
+$("#eval-stop").addEventListener("click", () => { evalState.stop = true; });
+
 // ------------------------------------------------------------- results
 let resultsLoaded = false;
 async function loadResults() {
@@ -547,6 +729,7 @@ async function loadResults() {
     resultsLoaded = true;
     const parts = [h("h1", {}, "Results"), h("p", { class: "lede" }, "Measured on real MMLU questions with the local models. Every number comes from the logged model outputs.")];
     if (!res.available) parts.push(h("p", { class: "note" }, "No results yet. Run the study scripts first (see the README)."));
+    if (res.live) parts.push(liveRun(res.live));
     if (res.comparison) parts.push(headToHead(res.comparison), endToEnd(res.comparison));
     if (res.describe) parts.push(models(res.describe));
     if (res.difficulty) parts.push(predictor(res.difficulty));
@@ -554,6 +737,17 @@ async function loadResults() {
   } catch (e) { box.replaceChildren(h("p", { class: "error" }, "Could not load results: " + e.message)); }
 }
 const section = (title, sub, ...body) => h("div", { class: "section" }, h("h2", {}, title), sub ? h("p", { class: "sub" }, sub) : null, ...body);
+function liveRun(r) {
+  const run = r.run || {};
+  const kv = [["Questions", `${r.n_requests - r.n_errors} answered, ${r.n_errors} failed`], ["Accuracy", pct(r.accuracy, 1)], ["Sent to the 8B model", pct(r.escalation_rate, 1)],
+    ["3B right on the answers it kept", r.accepted_accuracy === null ? NA : pct(r.accepted_accuracy, 1)], ["8B right on the rest", r.escalated_accuracy === null ? NA : pct(r.escalated_accuracy, 1)],
+    ["Time per question", `median ${fix(r.latency_ms_p50 / 1000, 2)} s · 95th percentile ${fix(r.latency_ms_p95 / 1000, 2)} s`],
+    ["Model time", `3B ${fix(r.mean_small_ms, 0)} ms · 8B ${r.mean_large_ms === null ? NA : fix(r.mean_large_ms, 0) + " ms"} (means)`]];
+  if (r.egress) kv.push(["Outside connections", r.egress.clean ? `none, over ${r.egress.seconds.toLocaleString()} s and ${r.egress.polls.toLocaleString()} checks` : `${r.egress.violations.length} seen: ${r.egress.violations.join("; ")}`]);
+  return section("The running service, end to end", `${run.n || r.n_requests} held-out questions sent over HTTP to the live service${run.endpoint ? ` (${run.endpoint})` : ""}${run.date ? ` on ${run.date}` : ""}, scored against the answer key. Same measurement as the Evaluate page, recorded by the evaluation harness.`,
+    h("dl", { class: "kv" }, kv.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+    h("p", { class: "note" }, "Latency is on a fanless laptop with both models in memory; treat it as an indication, not a benchmark."));
+}
 function headToHead(cmp) {
   const g = cmp.guarantee.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);
   const published = (r) => /calibrated at BF16|source subjects/.test(r.condition);
@@ -613,6 +807,8 @@ function predictor(d) {
 // ------------------------------------------------------------- start
 suggestions();
 loadStatus();
+checkSovereignty();
+setInterval(() => { if (!evalState.running) checkSovereignty(); }, 15000);
 loadSubjects().catch(() => null);
 autosize();
 input.focus();

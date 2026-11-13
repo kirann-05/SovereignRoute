@@ -37,18 +37,47 @@ Collection and analysis are described in [docs/collection-harness-spec.md](docs/
 ## The workbench (web page)
 
 ```bash
-uv run uvicorn --factory orchestration.main:create_app --port 8000      # mock models: anywhere, on battery
+SR_MMLU_DIR=data/mmlu/all uv run uvicorn --factory orchestration.main:create_app --port 8000   # mock models: anywhere
 ```
 
-Open http://localhost:8000/ to ask a question and see which model answers and why (confidence against the
-threshold, both models' probabilities, the agent workflow's trace), the policy in force, and a results dashboard. The
-page is self-contained and loads nothing from the internet. For the real models (on AC power, other apps closed):
+Open http://localhost:8000/. Four pages:
+
+- **Ask**: type a question and four options; see which model answered and why (confidence against the threshold, both
+  models' probabilities, the agent workflow's trace).
+- **Evaluate**: runs 10, 25 or 50 MMLU questions the policy never saw through the live service and scores them against
+  the answer key as they arrive (accuracy, share escalated, kept-answer error against the 25% target, latency), while
+  checking for outside connections every two seconds. The same seed gives the same questions.
+- **Results**: the study's measured results, and the recorded end-to-end run of the service (`scripts/live_eval.py`).
+- **Policy and privacy**: the calibrated policy with its provenance, and a live sovereignty check (`GET /sovereignty`:
+  every socket the service holds; loopback is the only allowed peer).
+
+The page is self-contained and loads nothing from the internet. The first question in a subject is slow (the model
+builds that subject's five-shot prompt once, up to a minute for long law examples); later ones take about a second.
+For the real models (on AC power, other apps closed):
 
 ```bash
 SR_BACKEND=mlx SR_SMALL_REPO=mlx-community/Llama-3.2-3B-Instruct-4bit \
 SR_LARGE_REPO=mlx-community/Meta-Llama-3.1-8B-Instruct-4bit SR_MMLU_DIR=data/mmlu/all \
 SR_POLICY_PATH=policies/s4bit_r2_alpha025.json uv run uvicorn --factory orchestration.main:create_app --port 8000
 ```
+
+To record an end-to-end run of the live service with the egress monitor watching (writes
+`runs/main/analysis/live_eval.json`, shown on the Results page):
+
+```bash
+uv run python scripts/live_eval.py --n 100
+```
+
+## In a container
+
+```bash
+docker compose up --build        # http://localhost:8000, published on this machine only
+```
+
+The image (`Dockerfile`) holds the service, the agent, the calibrated policy, the workbench page and the sovereignty
+check, with the locked dependencies. It runs the **mock** models: MLX needs Apple's Metal GPU, which Docker on a Mac
+cannot reach, so the real Llama models run natively as above. A Linux GPU server would add an engine for its runtime
+behind the same `ModelBackend` interface.
 
 ## Training, evaluation and test results in VS Code
 

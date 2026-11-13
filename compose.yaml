@@ -1,0 +1,14 @@
+# docker compose up --build  ->  http://localhost:8000  (mock models; see the Dockerfile for why)
+services:
+  sovereignroute:
+    build: .
+    image: sovereignroute:0.4.0
+    ports:
+      - "127.0.0.1:8000:8000"   # published on this machine only
+    environment:
+      SR_MMLU_DIR: data/mmlu/all  # enables the Evaluate page when the MMLU files are mounted below
+    volumes:
+      - ./data/mmlu/all:/app/data/mmlu/all:ro
+    read_only: true
+    tmpfs:
+      - /tmp
