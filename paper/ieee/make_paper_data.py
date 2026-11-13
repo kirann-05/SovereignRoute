@@ -334,13 +334,24 @@ def targets_table(res: dict) -> tuple[str, list[str]]:
     rows, macros = [], []
     for r in (r for r in res.get("targets", []) if r["large"] == "L_4bit"):
         a = int(round(r["alpha"] * 100))
-        rows.append(f"{r['alpha']:.2f} & {pct(r['accuracy'])} & {pct(r['kept_error'])} & {r['kept']:.2f} \\\\")
+        rows.append(
+            f"{r['alpha']:.2f} & {pct(r['accuracy'])} & {pct(r['kept_error'])} & {r['kept']:.2f} & {r['compute']:.2f} \\\\"
+        )
         macros += [
             macro(f"tgtAcc{a}", pct(r["accuracy"]) + "\\%"),
             macro(f"tgtErr{a}", pct(r["kept_error"]) + "\\%"),
             macro(f"tgtKept{a}", pct(r["kept"]) + "\\%"),
+            macro(f"tgtCompute{a}", f"{r['compute']:.2f}"),
         ]
         macros.append(macro("tgtAlwaysLarge", pct(r["always_large_accuracy"]) + "\\%"))
+    by = {round(r["alpha"], 2): r for r in res.get("targets", []) if r["large"] == "L_4bit"}
+    if 0.15 in by and 0.25 in by:  # what tightening the target from 0.25 to 0.15 cost and bought
+        a, b = by[0.25], by[0.15]
+        macros += [
+            macro("tgtComputeRise", f"{100 * (b['compute'] / a['compute'] - 1):.0f}\\%"),
+            macro("tgtErrCut", f"{100 * (1 - b['kept_error'] / a['kept_error']):.0f}\\%"),
+            macro("tgtAccGain", f"{100 * (b['accuracy'] - a['accuracy']):.1f}"),
+        ]
     for r in (r for r in res.get("large_tier", []) if r["large"] == "L_8bit" and abs(r["alpha"] - 0.25) < 1e-9):
         macros += [
             macro("tierAccEightbit", pct(r["accuracy"]) + "\\%"),

@@ -64,7 +64,8 @@ shift to STEM subjects the base methods broke it in \cmpViolIsoSubjPubATwentyFiv
 protocol's cascade came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{},
 averaged over \ccSplits{} splits) with \ccSavingOursATwentyFive{} less compute, whereas the base methods lost more
 than two points and broke their error promise. Tightening the target to 0.15 cut the kept-answer error to
-\tgtErrFifteen{} and lifted the cascade to \tgtAccFifteen{}, above the 8B model alone. The guarantee
+\tgtErrFifteen{} and lifted the cascade to \tgtAccFifteen{}, above the 8B model alone, for \tgtComputeRise{} more
+compute, about that of the 8B model alone. The guarantee
 costs labels: restoring it under subject shift needed about 150 to 200 in-domain labels, more than the 50 to 100 often
 assumed to suffice for calibration.
 \end{abstract}
@@ -601,17 +602,23 @@ was met on average: the error of the kept answers stayed below $\alpha$ in each 
 \tgtAccTwentyFive{} to \tgtAccFifteen{}, slightly above the 8B model alone (\tgtAlwaysLarge{}), because the 3B model
 still answered the \tgtKeptFifteen{} of questions on which it was most confident, and on those it is slightly more
 often right than the 8B model; at 0.25 the 3B model also keeps questions on which the 8B model would do better. The
-cost is compute: the 8B model runs on more of the traffic. Below 0.15 the threshold
-admits so few answers that accuracy no longer rises.
+cost is compute. Relative to always calling the 8B model (measured throughput; the 3B model runs on every query and
+the 8B model on the escalated ones), the cascade used \tgtComputeTwentyFive{} at $\alpha=0.25$ and
+\tgtComputeFifteen{} at $\alpha=0.15$, a rise of \tgtComputeRise{}. That rise bought a \tgtErrCut{} cut in the error
+of the kept answers and \tgtAccGain{} points of accuracy. At $\alpha=0.15$ the cascade therefore costs about as much
+as the 8B model alone; what it adds is not a saving but a certified fast path, a share of answers given by the small
+model with a stated error bound, plus a small accuracy gain. Below 0.15 the threshold admits so few answers that
+accuracy no longer rises while compute exceeds the 8B model alone.
 
 \begin{table}[H]
 \centering
 \caption{Effect of the error target $\alpha$ (LTT, $\delta=0.10$, 8B 4-bit tier; mean of \cascSplits{} splits).
-Err.: error of the answers the 3B model kept; Kept: share it kept.}
+Err.: error of the answers the 3B model kept; Kept: share it kept; Comp.: compute relative to always calling the 8B
+model.}
 \label{tab:targets}
-\begin{tabular}{lrrr}
+\begin{tabular}{lrrrr}
 \toprule
-$\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} \\
+$\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} & \textbf{Comp.} \\
 \midrule
 \tablebody{tab_targets}
 \bottomrule
@@ -712,7 +719,7 @@ isotonic and conformal rules of the two closest systems, deployed as published, 
 recalibrated on the deployed model and on in-domain labels broke it in at most \cmpViolOursPrecReATwentyFive{}, and its
 cascade came within one point of the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute; with the
 target tightened to 0.15 it reached \tgtAccFifteen{}, above the 8B model alone, at a kept-answer error of
-\tgtErrFifteen{}. The Learn-then-Test rule held its
+\tgtErrFifteen{} and about the 8B model's compute. The Learn-then-Test rule held its
 nominal violation rate when calibration matched deployment, while plug-in rules did not.
 Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLTTQuantQuantAThirty{} to
 \gvrLTTFullQuantAThirty{} at a target risk of 0.30, and a shift to STEM subjects raised it from \gvrLTTNoneThirty{} to

@@ -819,10 +819,11 @@ function targets(rows) {
   const live = rows.filter((r) => r.large === "L_4bit");
   if (!live.length) return null;
   return section("Choosing the error target", `The target α is a setting. A stricter one keeps fewer 3B answers and calls the 8B model more often. Same ${live[0].n_test} test questions and ${live[0].n_splits} splits, escalating to the 8B 4-bit model.`,
-    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Target α"), h("th", { class: "r" }, "Cascade accuracy"), h("th", { class: "r" }, "Kept answers wrong"), h("th", { class: "r" }, "Kept by 3B"))),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Target α"), h("th", { class: "r" }, "Cascade accuracy"), h("th", { class: "r" }, "Kept answers wrong"), h("th", { class: "r" }, "Kept by 3B"), h("th", { class: "r" }, "Compute vs 8B"))),
       h("tbody", {}, live.map((r) => h("tr", { class: Math.abs(r.alpha - (currentAlpha ?? 0.25)) < 1e-9 ? "ours" : "" }, h("td", {}, fix(r.alpha, 2) + (Math.abs(r.alpha - (currentAlpha ?? 0.25)) < 1e-9 ? " (in force)" : "")),
-        h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept_error, 1)), h("td", { class: "r" }, pct(r.kept))))))),
-    h("p", { class: "note" }, `Always asking the 8B model scores ${pct(live[0].always_large_accuracy, 1)}. Every row keeps its own promise: the kept-answer error stays under its target.`));
+        h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept_error, 1)), h("td", { class: "r" }, pct(r.kept)),
+        h("td", { class: "r" }, r.compute === null || r.compute === undefined ? NA : `${fix(r.compute, 2)}×`)))))),
+    h("p", { class: "note" }, `Always asking the 8B model scores ${pct(live[0].always_large_accuracy, 1)}. Every row keeps its own promise: the kept-answer error stays under its target. The 3B model runs on every question, so at strict targets the cascade costs about as much as the 8B model alone (1.00×); what it adds there is a certified fast path, not a saving.`));
 }
 function models(rows) {
   const label = { S_bf16: "3B, full precision", S_4bit: "3B, 4-bit", L_8bit: "8B, 8-bit", L_4bit: "8B, 4-bit" };

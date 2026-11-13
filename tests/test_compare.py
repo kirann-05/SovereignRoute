@@ -105,4 +105,6 @@ def test_large_tier_rows_change_only_the_escalated_answers(run_dir, tmp_path):
     assert (first["large"], second["large"]) == ("L_4bit", "L_8bit")
     assert first["kept"] == second["kept"] and first["kept_error"] == second["kept_error"]  # same 3B decisions
     assert first["gain_vs_first"] == 0 and first["splits_better"] == first["splits_worse"] == 0
+    # compute against always-8B: the 3B always runs (600 s vs 2000 s for 3000 items), the 8B on what is escalated
+    assert first["compute"] == pytest.approx(0.3 + (1 - first["kept"])) and second["compute"] is None
     assert second["splits_better"] + second["splits_worse"] <= 5

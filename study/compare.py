@@ -276,13 +276,15 @@ TARGET_ALPHAS = (0.10, 0.15, 0.20, 0.25, 0.30)  # the error-target trade-off sho
 def large_tier_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS) -> list[dict]:
     """Which 8B build to escalate to. Same questions, same 20 splits and the same certified 3B threshold as
     cascade_rows (so the kept answers, and their error, are identical); only the escalated answers differ.
-    `gain_vs_first` is the paired accuracy difference against the first tier, split by split. Compute is left
-    out: the two 8B builds were collected under different machine load, so their throughputs are not comparable."""
+    `gain_vs_first` is the paired accuracy difference against the first tier, split by split. `compute` (time per
+    question against always using that tier, from measured throughput, as in cascade_rows) is given for the first
+    tier only: the two 8B builds were collected under different machine load, so their throughputs are not comparable."""
     run_dir = Path(run_dir)
     tiers = [c for c in LARGE_TIERS if (run_dir / f"{c}.jsonl").exists()]
     if len(tiers) < 2:
         return []
     quant, *larges = align_probs(*(load_probs(run_dir, c) for c in ("S_4bit", *tiers)))
+    t_s, t_first = 1 / throughput(run_dir, "S_4bit"), 1 / throughput(run_dir, tiers[0])
     out = []
     for alpha in alphas:
         acc = {c: [] for c in tiers}
@@ -313,6 +315,7 @@ def large_tier_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS
                     "kept": float(np.mean(kept)),
                     "kept_error": float(np.mean(kept_err)),
                     "gain_vs_first": float(gain.mean()),
+                    "compute": float((t_s + (1 - np.mean(kept)) * t_first) / t_first) if c == tiers[0] else None,
                     "splits_better": int((gain > 0).sum()),
                     "splits_worse": int((gain < 0).sum()),
                     "n_test": len(split.test),
