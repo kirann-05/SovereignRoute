@@ -54,7 +54,8 @@ def pct(x: float) -> str:
     return str(Decimal(f"{100 * x:.6f}").quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
-WORDS = {0: "Zero", 4: "Four", 8: "Eight", 16: "Sixteen", 25: "TwentyFive", 30: "Thirty", 50: "Fifty", 100: "Hundred",
+WORDS = {0: "Zero", 4: "Four", 8: "Eight", 10: "Ten", 15: "Fifteen", 16: "Sixteen", 20: "Twenty", 25: "TwentyFive",
+         30: "Thirty", 50: "Fifty", 100: "Hundred",
          150: "OneFifty", 200: "TwoHundred", 250: "TwoFifty", 300: "ThreeHundred"}  # fmt: skip
 
 
@@ -322,7 +323,58 @@ def compare_tables() -> tuple[str, str, list[str]]:
             tag = "Ours" if r["method"].startswith("Ours") else "Large"
             a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
             macros.append(macro(f"ccSd{tag}{a}", f"{100 * r['accuracy_sd']:.1f}"))
-    return "\n".join(body), "\n".join(ctab), macros
+    return "\n".join(body), "\n".join(ctab), macros, res
+
+
+LIVE_RUNS = {25: "live_eval.json", 15: "live_eval_alpha015.json"}  # alpha in force (percent) -> recorded run
+
+
+def targets_table(res: dict) -> tuple[str, list[str]]:
+    """The error-target trade-off (study.compare large_tier_rows over TARGET_ALPHAS, 8B 4-bit tier)."""
+    rows, macros = [], []
+    for r in (r for r in res.get("targets", []) if r["large"] == "L_4bit"):
+        a = int(round(r["alpha"] * 100))
+        rows.append(f"{r['alpha']:.2f} & {pct(r['accuracy'])} & {pct(r['kept_error'])} & {r['kept']:.2f} \\\\")
+        macros += [
+            macro(f"tgtAcc{a}", pct(r["accuracy"]) + "\\%"),
+            macro(f"tgtErr{a}", pct(r["kept_error"]) + "\\%"),
+            macro(f"tgtKept{a}", pct(r["kept"]) + "\\%"),
+        ]
+        macros.append(macro("tgtAlwaysLarge", pct(r["always_large_accuracy"]) + "\\%"))
+    for r in (r for r in res.get("large_tier", []) if r["large"] == "L_8bit" and abs(r["alpha"] - 0.25) < 1e-9):
+        macros += [
+            macro("tierAccEightbit", pct(r["accuracy"]) + "\\%"),
+            macro("tierGainEightbit", pct(r["gain_vs_first"])),
+            macro("tierBetterEightbit", r["splits_better"]),
+        ]
+    return "\n".join(rows), list(dict.fromkeys(macros))
+
+
+def live_table() -> tuple[str, list[str]]:
+    """Recorded end-to-end runs of the live service (scripts/live_eval.py), one per policy."""
+    import json
+
+    rows, macros = [], []
+    for a, name in LIVE_RUNS.items():
+        path = RUN / "analysis" / name
+        if not path.exists():
+            continue
+        r = json.loads(path.read_text(encoding="utf-8"))
+        e = r["egress"]
+        kept_err = 1 - r["accepted_accuracy"] if r["accepted_accuracy"] is not None else None
+        rows.append(
+            f"{a / 100:.2f} & {pct(r['accuracy'])} & {'--' if kept_err is None else pct(kept_err)} & "
+            f"{pct(r['escalation_rate'])} & {r['latency_ms_p50'] / 1000:.2f} & {e['polls']} / {len(e['violations'])} \\\\"
+        )
+        macros += [
+            macro(f"liveAcc{a}", pct(r["accuracy"]) + "\\%"),
+            macro(f"liveErr{a}", "--" if kept_err is None else pct(kept_err) + "\\%"),
+            macro(f"liveEsc{a}", pct(r["escalation_rate"]) + "\\%"),
+            macro(f"livePolls{a}", e["polls"]),
+            macro(f"liveSeconds{a}", e["seconds"]),
+            macro(f"liveN{a}", r["n_requests"]),
+        ]
+    return "\n".join(rows), macros
 
 
 def main() -> int:
@@ -340,7 +392,11 @@ def main() -> int:
     macros += m
     casc, m = cascade_table(cfgs)
     macros += m
-    cmp_body, cmp_casc, m = compare_tables()
+    cmp_body, cmp_casc, m, res = compare_tables()
+    macros += m
+    tgt, m = targets_table(res)
+    macros += m
+    live, m = live_table()
     macros += m
     for name, body in (
         ("tab_signals", sig),
@@ -350,6 +406,8 @@ def main() -> int:
         ("tab_cascade", casc),
         ("tab_compare", cmp_body),
         ("tab_compare_cascade", cmp_casc),
+        ("tab_targets", tgt),
+        ("tab_live", live),
     ):
         (GEN / f"{name}.tex").write_text(body + "\n", encoding="utf-8")
     (GEN / "numbers.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")

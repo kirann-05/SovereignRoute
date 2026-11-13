@@ -269,6 +269,59 @@ def cascade_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS) -
     return out
 
 
+LARGE_TIERS = ("L_4bit", "L_8bit")
+TARGET_ALPHAS = (0.10, 0.15, 0.20, 0.25, 0.30)  # the error-target trade-off shown on the workbench
+
+
+def large_tier_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS) -> list[dict]:
+    """Which 8B build to escalate to. Same questions, same 20 splits and the same certified 3B threshold as
+    cascade_rows (so the kept answers, and their error, are identical); only the escalated answers differ.
+    `gain_vs_first` is the paired accuracy difference against the first tier, split by split. Compute is left
+    out: the two 8B builds were collected under different machine load, so their throughputs are not comparable."""
+    run_dir = Path(run_dir)
+    tiers = [c for c in LARGE_TIERS if (run_dir / f"{c}.jsonl").exists()]
+    if len(tiers) < 2:
+        return []
+    quant, *larges = align_probs(*(load_probs(run_dir, c) for c in ("S_4bit", *tiers)))
+    out = []
+    for alpha in alphas:
+        acc = {c: [] for c in tiers}
+        always = {c: [] for c in tiers}
+        kept, kept_err = [], []
+        for i in range(n_splits):
+            split = three_way_split(len(quant), seed + i)
+            t, pool = split.test, quant.take(split.pool)
+            thr = LearnThenTest(grid_from_pilot(quant.p1[split.pilot], top_acceptance=0.2)).fit(
+                pool.p1, pool.correct, alpha, delta
+            )
+            accept = quant.p1[t] >= thr
+            kept.append(accept.mean())
+            kept_err.append(float((~quant.correct[t][accept]).mean()) if accept.any() else 0.0)
+            for c, large in zip(tiers, larges, strict=True):
+                acc[c].append(float(np.where(accept, quant.correct[t], large.correct[t]).mean()))
+                always[c].append(float(large.correct[t].mean()))
+        base = np.array(acc[tiers[0]])
+        for c in tiers:
+            gain = np.array(acc[c]) - base
+            out.append(
+                {
+                    "large": c,
+                    "alpha": alpha,
+                    "accuracy": float(np.mean(acc[c])),
+                    "accuracy_sd": float(np.std(acc[c])),
+                    "always_large_accuracy": float(np.mean(always[c])),
+                    "kept": float(np.mean(kept)),
+                    "kept_error": float(np.mean(kept_err)),
+                    "gain_vs_first": float(gain.mean()),
+                    "splits_better": int((gain > 0).sum()),
+                    "splits_worse": int((gain < 0).sum()),
+                    "n_test": len(split.test),
+                    "n_splits": n_splits,
+                }
+            )
+    return out
+
+
 def comparison(run_dir: Path, alphas: Sequence[float], delta: float, n_cal: int, k: int, draws: int, seed: int) -> dict:
     full, quant = load_probs(run_dir, "S_bf16"), load_probs(run_dir, "S_4bit")
     rows = precision_rows(full, quant, alphas, delta, n_cal, draws, seed) + shift_rows(
@@ -278,6 +331,8 @@ def comparison(run_dir: Path, alphas: Sequence[float], delta: float, n_cal: int,
         "settings": {"alphas": list(alphas), "delta": delta, "n_cal": n_cal, "k": k, "draws": draws, "seed": seed},
         "guarantee": [asdict(r) for r in rows],
         "cascade": cascade_rows(run_dir, alphas, delta, seed),
+        "large_tier": large_tier_rows(run_dir, alphas, delta, seed),
+        "targets": large_tier_rows(run_dir, TARGET_ALPHAS, delta, seed),
     }
 
 
@@ -303,6 +358,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         alpha = "" if r["alpha"] is None else f"{r['alpha']:.2f}"
         err = "" if r["kept_error"] is None else f"{r['kept_error']:.3f}"
         print(f"{r['method']:46} {alpha:>5} {r['accuracy']:6.3f} {r['kept']:5.2f} {err:>8} {r['compute']:7.2f}")
+    if res["large_tier"]:
+        print(f"\n{'escalate to':12} {'alpha':>5} {'acc':>6} {'always':>6} {'kept err':>8} {'gain':>6} {'better':>6}")
+        for r in res["large_tier"]:
+            print(
+                f"{r['large']:12} {r['alpha']:5.2f} {r['accuracy']:6.3f} {r['always_large_accuracy']:6.3f} "
+                f"{r['kept_error']:8.3f} {r['gain_vs_first']:+6.3f} {r['splits_better']:>3}/{r['n_splits']}"
+            )
     out = a.run_dir / "analysis"
     out.mkdir(exist_ok=True)
     (out / "comparison.json").write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")

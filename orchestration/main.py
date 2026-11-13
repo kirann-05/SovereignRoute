@@ -40,7 +40,8 @@ RESULT_FILES = {
     "comparison": "comparison.json",
     "describe": "describe.json",
     "difficulty": "difficulty_S_4bit.json",
-    "live": "live_eval.json",
+    "live": "live_eval.json",  # policy alpha 0.25
+    "live_alpha015": "live_eval_alpha015.json",
 }
 COLLECTION_DIR = ROOT / "runs" / "main"  # questions logged here were used for calibration, so live evaluation skips them
 MAX_EVAL_QUESTIONS = 200

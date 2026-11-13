@@ -229,3 +229,18 @@ def test_sovereignty_without_lsof_reports_unavailable_rather_than_clean():
     with TestClient(create_app(Settings(backend="mock"), sockets=missing)) as c:
         body = c.get("/sovereignty").json()
     assert body["available"] is False and body["clean"] is None
+
+
+def test_the_workbench_script_parses(client, tmp_path):
+    """A syntax error in the page script blanks every page; node checks it when it is installed."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    page = client.get("/").text
+    script = page[page.index("<script>") + len("<script>") : page.rindex("</script>")]
+    (tmp_path / "page.js").write_text(script, encoding="utf-8")
+    result = subprocess.run([node, "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

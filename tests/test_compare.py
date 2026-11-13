@@ -9,6 +9,7 @@ from study.compare import (
     cascade_rows,
     conformal_accept,
     conformal_tau,
+    large_tier_rows,
     load_probs,
     main,
     precision_rows,
@@ -86,3 +87,22 @@ def test_cli_writes_the_comparison_json(run_dir, capsys):
     out = json.loads((run_dir / "analysis" / "comparison.json").read_text())
     assert {"settings", "guarantee", "cascade"} <= out.keys()
     assert "Ours" in capsys.readouterr().out
+
+
+def test_large_tier_rows_change_only_the_escalated_answers(run_dir, tmp_path):
+    assert large_tier_rows(run_dir, [0.3], 0.1, 0) == []  # needs both 8B builds
+    import shutil
+
+    d = tmp_path / "run"
+    shutil.copytree(run_dir, d)
+    items = make_items(3000, subjects=SUBJECTS)
+    shots = shots_by_subject(make_items(20, subjects=SUBJECTS, split="dev"), 5)
+    collect(
+        MockEngine("L_8bit"), items, shots, config_id="L_8bit", run_id="t", log_path=d / "L_8bit.jsonl", progress=lambda _: None
+    )
+    rows = large_tier_rows(d, [0.3], 0.1, 0, n_splits=5)
+    first, second = rows
+    assert (first["large"], second["large"]) == ("L_4bit", "L_8bit")
+    assert first["kept"] == second["kept"] and first["kept_error"] == second["kept_error"]  # same 3B decisions
+    assert first["gain_vs_first"] == 0 and first["splits_better"] == first["splits_worse"] == 0
+    assert second["splits_better"] + second["splits_worse"] <= 5

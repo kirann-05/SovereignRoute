@@ -63,7 +63,8 @@ shift to STEM subjects the base methods broke it in \cmpViolIsoSubjPubATwentyFiv
 \cmpViolConfSubjPubATwentyFive{} of calibrations and the protocol in \cmpViolOursSubjReATwentyFive{}. End to end, the
 protocol's cascade came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{},
 averaged over \ccSplits{} splits) with \ccSavingOursATwentyFive{} less compute, whereas the base methods lost more
-than two points and broke their error promise. The guarantee
+than two points and broke their error promise. Tightening the target to 0.15 cut the kept-answer error to
+\tgtErrFifteen{} and lifted the cascade to \tgtAccFifteen{}, above the 8B model alone. The guarantee
 costs labels: restoring it under subject shift needed about 150 to 200 in-domain labels, more than the 50 to 100 often
 assumed to suffice for calibration.
 \end{abstract}
@@ -583,17 +584,72 @@ With the 8B 4-bit tier and $\alpha=0.25$, the cascade reached \cascAccFourbitTwe
 \cascSplits{} splits of \cascNtestFourbitTwentyFive{} test questions, within one point of the 8B model alone
 (\cascLFourbitTwentyFive{}) and well above the 3B model alone (\cascSFourbitTwentyFive{}), while the 3B model answered a share of \cascKeepFourbitTwentyFive{} of
 the questions itself, with \cascSkeptFourbitTwentyFive{} accuracy on those it kept. The kept answers are the easy
-ones by construction, so the large model handles a harder remainder. With the 8B 8-bit tier the same threshold gives
-a higher end-to-end accuracy, since the deferred questions go to a stronger model.
+ones by construction, so the large model handles a harder remainder. With the 8B 8-bit tier the same threshold
+gives \tierAccEightbit{}, \tierGainEightbit{} points higher, in \tierBetterEightbit{} of the \cascSplits{} splits;
+the kept answers, and their error, are unchanged because only the escalated answers differ. On the 16\,GB laptop the
+8-bit tier did not fit beside the 3B model in the memory available to the GPU (live answers took 30 to 45\,s while
+weights were paged), so the deployed service escalates to the 4-bit tier.
 
 \pending{latency and relative cost of the cascade against the 8B model alone, measured in a controlled run with cold
 and sustained (thermally loaded) conditions}
 
+\subsection{Choosing the Error Target}
+The target $\alpha$ is a deployment setting, and Table~\ref{tab:targets} shows what it trades. A stricter target
+raises the LTT threshold, so the 3B model keeps fewer answers and the 8B model is called more often. Every target
+was met on average: the error of the kept answers stayed below $\alpha$ in each row. Lowering the target from 0.25 to
+0.15 cut that error from \tgtErrTwentyFive{} to \tgtErrFifteen{} and raised end-to-end accuracy from
+\tgtAccTwentyFive{} to \tgtAccFifteen{}, slightly above the 8B model alone (\tgtAlwaysLarge{}), because the 3B model
+still answered the \tgtKeptFifteen{} of questions on which it was most confident, and on those it is slightly more
+often right than the 8B model; at 0.25 the 3B model also keeps questions on which the 8B model would do better. The
+cost is compute: the 8B model runs on more of the traffic. Below 0.15 the threshold
+admits so few answers that accuracy no longer rises.
+
+\begin{table}[H]
+\centering
+\caption{Effect of the error target $\alpha$ (LTT, $\delta=0.10$, 8B 4-bit tier; mean of \cascSplits{} splits).
+Err.: error of the answers the 3B model kept; Kept: share it kept.}
+\label{tab:targets}
+\begin{tabular}{lrrr}
+\toprule
+$\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} \\
+\midrule
+\tablebody{tab_targets}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Live Deployment}
+The deployed service (FastAPI, both 4-bit models resident, policy loaded from a file produced by the calibration
+step) was exercised over HTTP on \liveNFifteen{} MMLU test questions excluded from every collection log, once under
+the $\alpha=0.25$ policy and once under the $\alpha=0.15$ policy, with the same questions in both runs.
+Table~\ref{tab:live} reports the outcome. The stricter policy escalated \liveEscFifteen{} of the questions instead of
+\liveEscTwentyFive{} and answered \liveAccFifteen{} correctly instead of \liveAccTwentyFive{}; the error of the kept
+answers fell from \liveErrTwentyFive{} to \liveErrFifteen{}. With 100 questions these are single samples of a long-run
+promise and can land on either side of the target; the split-averaged figures above are the measurement. The
+probabilities returned by the live service were checked against the collection logs on replayed questions and
+matched exactly.
+
+\begin{table}[H]
+\centering
+\caption{Recorded runs of the live service on the same \liveNFifteen{} held-out questions. Esc.: share escalated;
+p50: median seconds per question; Polls/ext.: egress-monitor polls and outside connections seen.}
+\label{tab:live}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+$\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Esc.\,\%} & \textbf{p50} & \textbf{Polls/ext.} \\
+\midrule
+\tablebody{tab_live}
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Sovereignty Check}
 All models were loaded with hub access forced offline, and the service binds only to the loopback interface. During
-a recorded end-to-end run of the service on 30 held-out questions, the polling egress monitor observed the serving
-processes 114 times and found no connection to any address other than the local machine. Polling can miss short-lived
-connections, so a packet capture is planned as ground truth for the final run. \pending{packet-capture result}
+both recorded runs the polling egress monitor observed the serving processes every second (\livePollsTwentyFive{} and
+\livePollsFifteen{} polls over \liveSecondsTwentyFive{}\,s and \liveSecondsFifteen{}\,s) and found no connection
+opened by the service to any address other than the local machine. Polling can miss short-lived connections, so a
+packet capture is planned as ground truth. \pending{packet-capture result}
 
 \subsection{Threats to Validity}
 MMLU is public and probably seen in pre-training, which inflates absolute accuracy but should not change the relative
@@ -611,7 +667,9 @@ when the deployed model is quantized and the queries shift. On a Llama 3B/8B cas
 isotonic and conformal rules of the two closest systems, deployed as published, broke their error target in
 \cmpViolIsoSubjPubATwentyFive{} to \cmpViolConfSubjPubATwentyFive{} of calibrations, while a certified threshold
 recalibrated on the deployed model and on in-domain labels broke it in at most \cmpViolOursPrecReATwentyFive{}, and its
-cascade came within one point of the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute. The Learn-then-Test rule held its
+cascade came within one point of the 8B model's accuracy with \ccSavingOursATwentyFive{} less compute; with the
+target tightened to 0.15 it reached \tgtAccFifteen{}, above the 8B model alone, at a kept-answer error of
+\tgtErrFifteen{}. The Learn-then-Test rule held its
 nominal violation rate when calibration matched deployment, while plug-in rules did not.
 Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLTTQuantQuantAThirty{} to
 \gvrLTTFullQuantAThirty{} at a target risk of 0.30, and a shift to STEM subjects raised it from \gvrLTTNoneThirty{} to

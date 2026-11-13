@@ -45,7 +45,7 @@ Open http://localhost:8000/. Four pages:
 - **Ask**: type a question and four options; see which model answered and why (confidence against the threshold, both
   models' probabilities, the agent workflow's trace).
 - **Evaluate**: runs 10, 25 or 50 MMLU questions the policy never saw through the live service and scores them against
-  the answer key as they arrive (accuracy, share escalated, kept-answer error against the 25% target, latency), while
+  the answer key as they arrive (accuracy, share escalated, kept-answer error against the policy's target, latency), while
   checking for outside connections every two seconds. The same seed gives the same questions.
 - **Results**: the study's measured results, and the recorded end-to-end run of the service (`scripts/live_eval.py`).
 - **Policy and privacy**: the calibrated policy with its provenance, and a live sovereignty check (`GET /sovereignty`:
@@ -53,12 +53,13 @@ Open http://localhost:8000/. Four pages:
 
 The page is self-contained and loads nothing from the internet. The first question in a subject is slow (the model
 builds that subject's five-shot prompt once, up to a minute for long law examples); later ones take about a second.
-For the real models (on AC power, other apps closed):
+For the real models (on AC power, other apps closed; the policy targets 15% error on kept answers,
+`policies/s4bit_r2_alpha025.json` is the 25% policy the study's headline uses):
 
 ```bash
 SR_BACKEND=mlx SR_SMALL_REPO=mlx-community/Llama-3.2-3B-Instruct-4bit \
 SR_LARGE_REPO=mlx-community/Meta-Llama-3.1-8B-Instruct-4bit SR_MMLU_DIR=data/mmlu/all \
-SR_POLICY_PATH=policies/s4bit_r2_alpha025.json uv run uvicorn --factory orchestration.main:create_app --port 8000
+SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestration.main:create_app --port 8000
 ```
 
 To record an end-to-end run of the live service with the egress monitor watching (writes

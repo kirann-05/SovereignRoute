@@ -1,0 +1,11 @@
+{
+  "rule": "R2-ltt",
+  "signal": "msp",
+  "threshold": 0.8631221172852296,
+  "alpha": 0.15,
+  "delta": 0.1,
+  "n_calibration": 2400,
+  "calibrated_on": "runs/main/S_4bit.jsonl",
+  "created": "2026-11-13T13:13:29+00:00",
+  "calibrated": true
+}
