@@ -244,3 +244,17 @@ def test_the_workbench_script_parses(client, tmp_path):
     (tmp_path / "page.js").write_text(script, encoding="utf-8")
     result = subprocess.run([node, "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_results_summarize_production_runs_from_their_question_logs(tmp_path):
+    import json
+
+    report = {"run": {"policy_alpha": 0.15}, "egress": {"clean": True, "polls": 3}, "latency_ms_p50": 1.0, "latency_ms_p95": 2.0}
+    (tmp_path / "live_arc_alpha015.json").write_text(json.dumps(report))
+    rows = [{"gold": "A", "answer": "A", "escalated": False, "small_answer": "A", "large_answer": None},
+            {"gold": "B", "answer": "B", "escalated": True, "small_answer": "C", "large_answer": "B"}]  # fmt: skip
+    (tmp_path / "live_arc_alpha015.questions.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    with TestClient(create_app(Settings(backend="mock"), results_dir=tmp_path)) as c:
+        prod = c.get("/results").json()["production"]
+    assert [p["label"] for p in prod] == ["ARC-Challenge (new dataset)"]  # the MMLU run is absent, so it is skipped
+    assert prod[0]["summary"]["accuracy"]["rate"] == 1.0 and prod[0]["summary"]["kept_error"]["k"] == 0

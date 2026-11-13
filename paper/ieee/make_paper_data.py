@@ -377,6 +377,62 @@ def live_table() -> tuple[str, list[str]]:
     return "\n".join(rows), macros
 
 
+PRODUCTION = {"Mmlu": ("live_mmlu500_alpha015", "MMLU (held out)"), "Arc": ("live_arc_alpha015", "ARC-Challenge")}
+
+
+def production_table() -> tuple[str, list[str]]:
+    """Larger live runs under the deployed policy, with Wilson intervals, plus the stress test (scripts/stress_test.py)."""
+    import json
+
+    from evaluation.live_summary import summarize
+
+    rows, macros = [], []
+    ci = lambda x: f"{pct(x['rate'])} [{pct(x['ci95'][0])}, {pct(x['ci95'][1])}]"  # noqa: E731
+    for tag, (stem, label) in PRODUCTION.items():
+        rep, qs = RUN / "analysis" / f"{stem}.json", RUN / "analysis" / f"{stem}.questions.jsonl"
+        if not (rep.exists() and qs.exists()):
+            continue
+        r, sm = json.loads(rep.read_text(encoding="utf-8")), summarize(qs)
+        rows.append(
+            f"{label} & {sm['questions']} & {ci(sm['accuracy'])} & {pct(sm['small_alone_accuracy']['rate'])} & "
+            f"{ci(sm['kept_error'])} & {sm['errors']} \\\\"
+        )
+        macros += [
+            macro(f"prod{tag}N", f"{sm['questions']:,}".replace(",", "{,}")),
+            macro(f"prod{tag}Acc", pct(sm["accuracy"]["rate"]) + "\\%"),
+            macro(f"prod{tag}AccLo", pct(sm["accuracy"]["ci95"][0]) + "\\%"),
+            macro(f"prod{tag}AccHi", pct(sm["accuracy"]["ci95"][1]) + "\\%"),
+            macro(f"prod{tag}Small", pct(sm["small_alone_accuracy"]["rate"]) + "\\%"),
+            macro(f"prod{tag}Err", pct(sm["kept_error"]["rate"]) + "\\%"),
+            macro(f"prod{tag}ErrLo", pct(sm["kept_error"]["ci95"][0]) + "\\%"),
+            macro(f"prod{tag}ErrHi", pct(sm["kept_error"]["ci95"][1]) + "\\%"),
+            macro(f"prod{tag}Kept", pct(1 - sm["escalated"]["rate"]) + "\\%"),
+            macro(f"prod{tag}Errors", sm["errors"]),
+            macro(f"prod{tag}Polls", r["egress"]["polls"]),
+            macro(f"prod{tag}Seconds", r["egress"]["seconds"]),
+            macro(f"prod{tag}Pfifty", f"{r['latency_ms_p50'] / 1000:.2f}"),
+        ]
+        free = [x["memory_free_pct"] for x in r.get("resources", []) if x.get("memory_free_pct") is not None]
+        if free:
+            macros.append(macro(f"prod{tag}MinFree", f"{min(free)}\\%"))
+            macros.append(
+                macro(f"prod{tag}Thermal", "none" if not any(x.get("thermal_warning") for x in r["resources"]) else "recorded")
+            )
+    stress = RUN / "analysis" / "stress.json"
+    if stress.exists():
+        st = json.loads(stress.read_text(encoding="utf-8"))
+        macros += [macro("stressPassed", st["robustness_passed"]), macro("stressTotal", st["robustness_total"])]
+        for c in st["concurrency"]:
+            w = {1: "One", 2: "Two", 4: "Four", 8: "Eight"}[c["clients"]]
+            macros += [
+                macro(f"conc{w}Rate", f"{c['throughput_per_min']:.0f}"),
+                macro(f"conc{w}Pfifty", f"{c['p50_ms'] / 1000:.2f}"),
+                macro(f"conc{w}Pninetyfive", f"{c['p95_ms'] / 1000:.2f}"),
+                macro(f"conc{w}Errors", c["errors"]),
+            ]
+    return "\n".join(rows), macros
+
+
 def main() -> int:
     GEN.mkdir(parents=True, exist_ok=True)
     cfgs = available()
@@ -398,6 +454,8 @@ def main() -> int:
     macros += m
     live, m = live_table()
     macros += m
+    prod, m = production_table()
+    macros += m
     for name, body in (
         ("tab_signals", sig),
         ("tab_precision", prec),
@@ -408,6 +466,7 @@ def main() -> int:
         ("tab_compare_cascade", cmp_casc),
         ("tab_targets", tgt),
         ("tab_live", live),
+        ("tab_production", prod),
     ):
         (GEN / f"{name}.tex").write_text(body + "\n", encoding="utf-8")
     (GEN / "numbers.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")

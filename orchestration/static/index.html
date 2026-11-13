@@ -729,6 +729,7 @@ async function loadResults() {
     resultsLoaded = true;
     const parts = [h("h1", {}, "Results"), h("p", { class: "lede" }, "Measured on real MMLU questions with the local models. Every number comes from the logged model outputs.")];
     if (!res.available) parts.push(h("p", { class: "note" }, "No results yet. Run the study scripts first (see the README)."));
+    if (res.production || res.stress) parts.push(production(res.production || [], res.stress));
     if (res.live || res.live_alpha015) parts.push(liveRun([["0.15", res.live_alpha015], ["0.25", res.live]]));
     if (res.comparison) parts.push(headToHead(res.comparison), endToEnd(res.comparison));
     if (res.comparison && (res.comparison.targets || []).length) parts.push(targets(res.comparison.targets));
@@ -754,6 +755,28 @@ function liveRun(runs) {
         row("Median time per question", (r) => `${fix(r.latency_ms_p50 / 1000, 2)} s`),
         row("Outside connections", (r) => r.egress ? (r.egress.clean ? `none in ${r.egress.polls} checks` : `${r.egress.violations.length}`) : NA)))),
     h("p", { class: "note" }, "A hundred questions is a small sample: a target is a long-run promise, so one run can land a point either side of it. The 20-split study below is the measurement to quote. Times depend on which subjects' prompts are already cached and on the laptop's temperature, so they are not compared."));
+}
+function production(runs, stress) {
+  const ci = (x) => x.rate === null ? NA : `${pct(x.rate, 1)} (${pct(x.ci95[0], 1)}–${pct(x.ci95[1], 1)})`;
+  const parts = [];
+  if (runs.length) {
+    const alpha = runs[0].run.policy_alpha;
+    parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Question set"), h("th", { class: "r" }, "Questions"), h("th", { class: "r" }, "Accuracy (95% interval)"), h("th", { class: "r" }, "3B alone"), h("th", { class: "r" }, `Kept answers wrong (target ${pct(alpha)})`), h("th", { class: "r" }, "Failed requests"), h("th", { class: "r" }, "Outside connections"))),
+      h("tbody", {}, runs.map((r) => h("tr", {}, h("td", {}, r.label), h("td", { class: "r num" }, r.summary.questions.toLocaleString()), h("td", { class: "r num" }, ci(r.summary.accuracy)),
+        h("td", { class: "r num" }, pct(r.summary.small_alone_accuracy.rate, 1)), h("td", { class: "r num" }, ci(r.summary.kept_error)), h("td", { class: "r num" }, r.summary.errors),
+        h("td", { class: "r num" }, r.egress ? (r.egress.clean ? `none in ${r.egress.polls.toLocaleString()} checks` : r.egress.violations.length) : NA)))))));
+    parts.push(h("p", { class: "note" }, "ARC-Challenge is grade-school science exam questions from a different source (AI2). The policy was calibrated on MMLU only and was not changed; every ARC question was sent under MMLU's general category, chosen before any result was seen. The 8B model answered only the escalated questions, so its accuracy alone on these sets is not known."));
+  }
+  if (stress) {
+    const fails = stress.robustness.filter((r) => !r.passed);
+    parts.push(h("p", { class: "callout" }, h("strong", {}, `Hostile and malformed input: ${stress.robustness_passed} of ${stress.robustness_total} checks passed. `),
+      "Empty, oversized and malformed requests were refused with a clear error; non-English text, HTML and a prompt-injection attempt were answered normally (the injection did not change the answer); the service stayed healthy after every one."));
+    if (fails.length) parts.push(h("p", { class: "error" }, "Failed: " + fails.map((f) => `${f.case} (${f.status})`).join(", ")));
+    parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Users at once"), h("th", { class: "r" }, "Questions a minute"), h("th", { class: "r" }, "Median time"), h("th", { class: "r" }, "95th percentile"), h("th", { class: "r" }, "Errors"))),
+      h("tbody", {}, stress.concurrency.map((c) => h("tr", {}, h("td", {}, c.clients), h("td", { class: "r num" }, c.throughput_per_min), h("td", { class: "r num" }, `${fix(c.p50_ms / 1000, 2)} s`), h("td", { class: "r num" }, `${fix(c.p95_ms / 1000, 2)} s`), h("td", { class: "r num" }, c.errors)))))));
+    parts.push(h("p", { class: "note" }, "Concurrent users share the two models, so requests queue: throughput grows with users while each answer takes longer. Measured with one subject's prompt already cached; the first question in a new subject takes longer."));
+  }
+  return section("Production tests", "The deployed service under the policy in force, on more questions, on a dataset it was never calibrated on, and under hostile input and concurrent users.", ...parts);
 }
 function headToHead(cmp) {
   const g = cmp.guarantee.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);

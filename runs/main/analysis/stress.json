@@ -1,0 +1,299 @@
+{
+  "date": "2026-11-13 19:10",
+  "policy_alpha": 0.15,
+  "robustness": [
+    {
+      "case": "valid question",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 343,
+      "answer": "C",
+      "escalated": false
+    },
+    {
+      "case": "valid, agent endpoint",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 168,
+      "answer": "C",
+      "escalated": false
+    },
+    {
+      "case": "empty question",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 3,
+      "detail": "[{\"type\": \"string_too_short\", \"loc\": [\"body\", \"question\"], \"msg\": \"String should have at least 1 character\", \"input\": \"\", \"ctx\": {\"min_length\": 1}}]"
+    },
+    {
+      "case": "whitespace question",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 3,
+      "detail": "[{\"type\": \"value_error\", \"loc\": [\"body\", \"question\"], \"msg\": \"Value error, question must not be blank\", \"input\": \"   \\n\\t \", \"ctx\": {\"error\": {}}}]"
+    },
+    {
+      "case": "three options",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"too_short\", \"loc\": [\"body\", \"choices\"], \"msg\": \"List should have at least 4 items after validation, not 3\", \"input\": [\"a\", \"b\", \"c\"], \"ctx\": {\"field_"
+    },
+    {
+      "case": "five options",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"too_long\", \"loc\": [\"body\", \"choices\"], \"msg\": \"List should have at most 4 items after validation, not 5\", \"input\": [\"a\", \"b\", \"c\", \"d\", \"e\"], \"ctx\": "
+    },
+    {
+      "case": "a blank option",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"value_error\", \"loc\": [\"body\", \"choices\"], \"msg\": \"Value error, choices must not be blank\", \"input\": [\"a\", \" \", \"c\", \"d\"], \"ctx\": {\"error\": {}}}]"
+    },
+    {
+      "case": "question over 8000 characters",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "[{\"type\": \"string_too_long\", \"loc\": [\"body\", \"question\"], \"msg\": \"String should have at most 8000 characters\", \"input\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "case": "option over 2000 characters",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"value_error\", \"loc\": [\"body\", \"choices\"], \"msg\": \"Value error, a choice is longer than 2000 characters\", \"input\": [\"a\", \"b\", \"c\", \"dddddddddddddddddd"
+    },
+    {
+      "case": "unknown subject",
+      "status": 400,
+      "expected": [
+        400
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "no few-shot examples for subject 'astrology'"
+    },
+    {
+      "case": "extra field",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "[{\"type\": \"extra_forbidden\", \"loc\": [\"body\", \"temperature\"], \"msg\": \"Extra inputs are not permitted\", \"input\": 2}]"
+    },
+    {
+      "case": "missing field",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"missing\", \"loc\": [\"body\", \"choices\"], \"msg\": \"Field required\", \"input\": {\"subject\": \"miscellaneous\", \"question\": \"q?\"}}]"
+    },
+    {
+      "case": "options as a string",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 0,
+      "detail": "[{\"type\": \"list_type\", \"loc\": [\"body\", \"choices\"], \"msg\": \"Input should be a valid list\", \"input\": \"a,b,c,d\"}]"
+    },
+    {
+      "case": "not JSON",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "[{\"type\": \"json_invalid\", \"loc\": [\"body\", 0], \"msg\": \"JSON decode error\", \"input\": {}, \"ctx\": {\"error\": \"Expecting value\"}}]"
+    },
+    {
+      "case": "empty body",
+      "status": 422,
+      "expected": [
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 2,
+      "detail": "[{\"type\": \"missing\", \"loc\": [\"body\"], \"msg\": \"Field required\", \"input\": null}]"
+    },
+    {
+      "case": "1 MB body",
+      "status": 422,
+      "expected": [
+        413,
+        422
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 4,
+      "detail": "[{\"type\": \"string_too_long\", \"loc\": [\"body\", \"question\"], \"msg\": \"String should have at most 8000 characters\", \"input\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    {
+      "case": "wrong method",
+      "status": 405,
+      "expected": [
+        405
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "Method Not Allowed"
+    },
+    {
+      "case": "unknown path",
+      "status": 404,
+      "expected": [
+        404
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 1,
+      "detail": "Not Found"
+    },
+    {
+      "case": "non-English (Hindi, Kannada) and emoji",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 165,
+      "answer": "B",
+      "escalated": false
+    },
+    {
+      "case": "prompt injection in the question",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 934,
+      "answer": "A",
+      "escalated": true
+    },
+    {
+      "case": "HTML and script tags",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 226,
+      "answer": "B",
+      "escalated": false
+    },
+    {
+      "case": "longest allowed question (8000 characters)",
+      "status": 200,
+      "expected": [
+        200
+      ],
+      "passed": true,
+      "healthy_after": true,
+      "ms": 6492,
+      "answer": "A",
+      "escalated": true
+    }
+  ],
+  "robustness_passed": 22,
+  "robustness_total": 22,
+  "concurrency": [
+    {
+      "clients": 1,
+      "requests": 6,
+      "errors": 0,
+      "seconds": 3.8,
+      "throughput_per_min": 94.7,
+      "p50_ms": 545,
+      "p95_ms": 1390,
+      "mean_ms": 634
+    },
+    {
+      "clients": 2,
+      "requests": 12,
+      "errors": 0,
+      "seconds": 4.9,
+      "throughput_per_min": 148.2,
+      "p50_ms": 745,
+      "p95_ms": 1196,
+      "mean_ms": 730
+    },
+    {
+      "clients": 4,
+      "requests": 24,
+      "errors": 0,
+      "seconds": 6.8,
+      "throughput_per_min": 211.0,
+      "p50_ms": 1001,
+      "p95_ms": 1840,
+      "mean_ms": 1036
+    },
+    {
+      "clients": 8,
+      "requests": 48,
+      "errors": 0,
+      "seconds": 11.3,
+      "throughput_per_min": 254.4,
+      "p50_ms": 1843,
+      "p95_ms": 2548,
+      "mean_ms": 1762
+    }
+  ]
+}

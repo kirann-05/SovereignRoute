@@ -82,8 +82,14 @@ def to_payload(item: McItem) -> dict:
 
 
 def evaluate(
-    transport: Transport, items: Sequence[McItem], endpoint: str = "/answer", clock: Callable[[], float] = time.perf_counter
+    transport: Transport,
+    items: Sequence[McItem],
+    endpoint: str = "/answer",
+    clock: Callable[[], float] = time.perf_counter,
+    on_answer: Callable[[McItem, dict | None, float], None] | None = None,
 ) -> EvalReport:
+    """Send every item, score it against its gold letter. `on_answer(item, response or None on error, ms)` sees
+    each result as it arrives (for a per-question log)."""
     right, kept_right, kept, esc_right, esc, errors = 0, 0, 0, 0, 0, 0
     total_ms: list[float] = []
     small_ms: list[float] = []
@@ -94,8 +100,12 @@ def evaluate(
             r = transport.post(endpoint, to_payload(item))
         except TransportError:
             errors += 1
+            if on_answer:
+                on_answer(item, None, (clock() - t0) * 1000)
             continue
         total_ms.append((clock() - t0) * 1000)
+        if on_answer:
+            on_answer(item, r, total_ms[-1])
         small_ms.append(r["small"]["latency_ms"])
         correct = r["answer"] == item.gold
         right += correct

@@ -22,6 +22,7 @@ from pathlib import Path
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from evaluation.live_summary import summarize
 from orchestration.backend import ModelBackend, UnknownSubjectError, create_backends
 from orchestration.config import Settings
 from orchestration.graph_agent import GraphAgent
@@ -42,7 +43,10 @@ RESULT_FILES = {
     "difficulty": "difficulty_S_4bit.json",
     "live": "live_eval.json",  # policy alpha 0.25
     "live_alpha015": "live_eval_alpha015.json",
+    "stress": "stress.json",
 }
+# Larger live runs under the deployed policy; each has a per-question log the page summarizes with 95% intervals.
+PRODUCTION_RUNS = {"MMLU, held out": "live_mmlu500_alpha015", "ARC-Challenge (new dataset)": "live_arc_alpha015"}
 COLLECTION_DIR = ROOT / "runs" / "main"  # questions logged here were used for calibration, so live evaluation skips them
 MAX_EVAL_QUESTIONS = 200
 
@@ -107,6 +111,16 @@ def create_app(
             if path.exists():
                 out[key] = json.loads(path.read_text(encoding="utf-8"))
                 out["available"] = True
+        production = []
+        for label, stem in PRODUCTION_RUNS.items():
+            report, questions = results_dir / f"{stem}.json", results_dir / f"{stem}.questions.jsonl"
+            if report.exists() and questions.exists():
+                r = json.loads(report.read_text(encoding="utf-8"))
+                production.append({"label": label, "run": r.get("run", {}), "egress": r.get("egress"),
+                                   "latency_ms_p50": r["latency_ms_p50"], "latency_ms_p95": r["latency_ms_p95"],
+                                   "resources": r.get("resources", []), "summary": summarize(questions)})  # fmt: skip
+        if production:
+            out["production"] = production
         return out
 
     @app.get("/evaluation/questions", summary="Held-out MMLU questions with their gold answers, for a live evaluation run")

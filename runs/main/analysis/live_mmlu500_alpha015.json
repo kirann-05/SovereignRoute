@@ -1,0 +1,206 @@
+{
+  "n_requests": 500,
+  "n_errors": 0,
+  "accuracy": 0.66,
+  "escalation_rate": 0.678,
+  "accepted_accuracy": 0.84472049689441,
+  "escalated_accuracy": 0.5722713864306784,
+  "latency_ms_mean": 1401.7839606814086,
+  "latency_ms_p50": 717.4407504789997,
+  "latency_ms_p95": 4888.362605634029,
+  "latency_ms_max": 14864.574750012252,
+  "mean_small_ms": 533.2198844884988,
+  "mean_large_ms": 1274.605083966471,
+  "estimated_speedup_vs_always_large": 0.9092735540695474,
+  "run": {
+    "endpoint": "/answer",
+    "n": 500,
+    "seed": 2,
+    "date": "2026-11-13",
+    "policy_alpha": 0.15,
+    "policy_threshold": 0.8631221172852296,
+    "dataset": "mmlu",
+    "excluded_logged_questions": 3000,
+    "pool": 11042
+  },
+  "egress": {
+    "clean": true,
+    "seconds": 701,
+    "polls": 668,
+    "max_sockets_open": 3,
+    "violations": [],
+    "exposed_listeners": [],
+    "inbound_clients": [],
+    "method": "lsof poll every second of the service process and its children for the whole run"
+  },
+  "resources": [
+    {
+      "t": 0,
+      "answered": 0,
+      "memory_free_pct": 32,
+      "swap_used_mb": 9546.31,
+      "thermal_warning": false
+    },
+    {
+      "t": 32,
+      "answered": 19,
+      "memory_free_pct": 30,
+      "swap_used_mb": 8961.12,
+      "thermal_warning": false
+    },
+    {
+      "t": 63,
+      "answered": 27,
+      "memory_free_pct": 28,
+      "swap_used_mb": 11953.0,
+      "thermal_warning": false
+    },
+    {
+      "t": 94,
+      "answered": 36,
+      "memory_free_pct": 25,
+      "swap_used_mb": 10174.5,
+      "thermal_warning": false
+    },
+    {
+      "t": 126,
+      "answered": 41,
+      "memory_free_pct": 31,
+      "swap_used_mb": 10765.62,
+      "thermal_warning": false
+    },
+    {
+      "t": 158,
+      "answered": 65,
+      "memory_free_pct": 16,
+      "swap_used_mb": 8874.0,
+      "thermal_warning": false
+    },
+    {
+      "t": 189,
+      "answered": 93,
+      "memory_free_pct": 17,
+      "swap_used_mb": 9416.69,
+      "thermal_warning": false
+    },
+    {
+      "t": 221,
+      "answered": 117,
+      "memory_free_pct": 55,
+      "swap_used_mb": 7766.56,
+      "thermal_warning": false
+    },
+    {
+      "t": 252,
+      "answered": 125,
+      "memory_free_pct": 27,
+      "swap_used_mb": 9494.06,
+      "thermal_warning": false
+    },
+    {
+      "t": 284,
+      "answered": 151,
+      "memory_free_pct": 38,
+      "swap_used_mb": 7509.25,
+      "thermal_warning": false
+    },
+    {
+      "t": 315,
+      "answered": 194,
+      "memory_free_pct": 28,
+      "swap_used_mb": 8257.88,
+      "thermal_warning": false
+    },
+    {
+      "t": 347,
+      "answered": 209,
+      "memory_free_pct": 21,
+      "swap_used_mb": 9090.25,
+      "thermal_warning": false
+    },
+    {
+      "t": 379,
+      "answered": 234,
+      "memory_free_pct": 17,
+      "swap_used_mb": 8525.69,
+      "thermal_warning": false
+    },
+    {
+      "t": 410,
+      "answered": 248,
+      "memory_free_pct": 27,
+      "swap_used_mb": 10507.94,
+      "thermal_warning": false
+    },
+    {
+      "t": 441,
+      "answered": 289,
+      "memory_free_pct": 15,
+      "swap_used_mb": 7750.62,
+      "thermal_warning": false
+    },
+    {
+      "t": 473,
+      "answered": 331,
+      "memory_free_pct": 14,
+      "swap_used_mb": 7893.19,
+      "thermal_warning": false
+    },
+    {
+      "t": 504,
+      "answered": 347,
+      "memory_free_pct": 27,
+      "swap_used_mb": 9035.25,
+      "thermal_warning": false
+    },
+    {
+      "t": 536,
+      "answered": 370,
+      "memory_free_pct": 19,
+      "swap_used_mb": 9890.38,
+      "thermal_warning": false
+    },
+    {
+      "t": 567,
+      "answered": 390,
+      "memory_free_pct": 30,
+      "swap_used_mb": 9194.94,
+      "thermal_warning": false
+    },
+    {
+      "t": 599,
+      "answered": 407,
+      "memory_free_pct": 17,
+      "swap_used_mb": 7538.06,
+      "thermal_warning": false
+    },
+    {
+      "t": 631,
+      "answered": 424,
+      "memory_free_pct": 10,
+      "swap_used_mb": 8993.62,
+      "thermal_warning": false
+    },
+    {
+      "t": 662,
+      "answered": 447,
+      "memory_free_pct": 28,
+      "swap_used_mb": 9131.75,
+      "thermal_warning": false
+    },
+    {
+      "t": 694,
+      "answered": 485,
+      "memory_free_pct": 43,
+      "swap_used_mb": 7791.62,
+      "thermal_warning": false
+    },
+    {
+      "t": 701,
+      "answered": 500,
+      "memory_free_pct": 14,
+      "swap_used_mb": 9559.25,
+      "thermal_warning": false
+    }
+  ]
+}

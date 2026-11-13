@@ -644,11 +644,54 @@ $\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Esc.\,\%
 \end{tabular}
 \end{table}
 
+\subsection{Production Tests}
+The deployed service, under the $\alpha=0.15$ policy and with no change between runs, was then exercised on a larger
+held-out MMLU sample and on a second dataset it was never calibrated on: the \prodArcN{} four-option questions of the
+ARC-Challenge test split, grade-school science examinations from a different source. ARC carries no MMLU subject, so
+every question was sent under MMLU's general category, a choice fixed before any result was seen. Table~\ref{tab:production}
+gives each run with 95\% Wilson intervals.
+
+\begin{table}[H]
+\centering
+\caption{Live runs under the deployed $\alpha=0.15$ policy (95\% Wilson intervals). S: 3B model alone; Err.: error of
+the answers the 3B model kept; Fail: failed requests.}
+\label{tab:production}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrccc r}
+\toprule
+\textbf{Set} & $\boldsymbol{n}$ & \textbf{Acc.\,\%} & \textbf{S} & \textbf{Err.\,\%} & \textbf{Fail} \\
+\midrule
+\tablebody{tab_production}
+\bottomrule
+\end{tabular}
+\end{table}
+
+On ARC the cascade answered \prodArcAcc{} correctly against \prodArcSmall{} for the 3B model alone, and the kept
+answers were wrong \prodArcErr{} of the time (interval \prodArcErrLo{} to \prodArcErrHi{}), inside the target although
+the policy was calibrated on another dataset. The 3B model kept \prodArcKept{} of the ARC questions against
+\prodMmluKept{} of the MMLU ones: the threshold transferred, and the easier set was simply answered more often by the
+small model. The 8B model answered only the escalated questions, so its accuracy alone on ARC is not known. On
+\prodMmluN{} held-out MMLU questions the cascade reached \prodMmluAcc{} (\prodMmluAccLo{} to \prodMmluAccHi{}); the
+kept-answer error, \prodMmluErr{} with interval \prodMmluErrLo{} to \prodMmluErrHi{}, sits at the target, as a single
+sample of a promise made over calibrations can, and the split-averaged value is \tgtErrFifteen{}. No request failed in
+either run, the median answer took \prodMmluPfifty{}\,s and \prodArcPfifty{}\,s, latency did not drift over the
+\prodMmluSeconds{}\,s MMLU run, and no thermal warning was recorded, although free memory fell to \prodMmluMinFree{}
+at its lowest.
+
+A robustness suite of \stressTotal{} hostile or malformed requests (empty, oversized, wrong option count, unknown
+subject, non-JSON, a 1\,MB body, non-English text, HTML, and a prompt-injection attempt) passed \stressPassed{} of
+\stressTotal{}: invalid requests were refused with a client error, valid ones were answered, the injection did not
+change the answer, and the service stayed healthy after each. Under concurrent clients sharing one subject's cached
+prompt, throughput rose from \concOneRate{} answers per minute with one client to \concEightRate{} with eight, while
+the median latency rose from \concOnePfifty{}\,s to \concEightPfifty{}\,s (95th percentile \concEightPninetyfive{}\,s),
+with no errors: requests queue on the two resident models rather than fail.
+
 \subsection{Sovereignty Check}
 All models were loaded with hub access forced offline, and the service binds only to the loopback interface. During
-both recorded runs the polling egress monitor observed the serving processes every second (\livePollsTwentyFive{} and
+the two 100-question runs the polling egress monitor observed the serving processes every second (\livePollsTwentyFive{} and
 \livePollsFifteen{} polls over \liveSecondsTwentyFive{}\,s and \liveSecondsFifteen{}\,s) and found no connection
-opened by the service to any address other than the local machine. Polling can miss short-lived connections, so a
+opened by the service to any address other than the local machine; the same held over the production runs
+(\prodMmluPolls{} and \prodArcPolls{} polls). Polling can miss short-lived connections, so a
 packet capture is planned as ground truth. \pending{packet-capture result}
 
 \subsection{Threats to Validity}

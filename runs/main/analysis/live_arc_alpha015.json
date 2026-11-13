@@ -1,0 +1,37 @@
+{
+  "n_requests": 1165,
+  "n_errors": 0,
+  "accuracy": 0.7811158798283262,
+  "escalation_rate": 0.5055793991416309,
+  "accepted_accuracy": 0.9045138888888888,
+  "escalated_accuracy": 0.6604414261460102,
+  "latency_ms_mean": 525.265279316789,
+  "latency_ms_p50": 414.80304196011275,
+  "latency_ms_p95": 1310.039466782473,
+  "latency_ms_max": 9175.715916964691,
+  "mean_small_ms": 262.0454509569184,
+  "mean_large_ms": 516.4839692226238,
+  "estimated_speedup_vs_always_large": 0.9832821424907677,
+  "run": {
+    "endpoint": "/answer",
+    "n": 1165,
+    "seed": 1,
+    "date": "2026-11-13",
+    "policy_alpha": 0.15,
+    "policy_threshold": 0.8631221172852296,
+    "dataset": "arc_challenge",
+    "subject_sent": "miscellaneous",
+    "skipped_not_four_options": 7,
+    "pool": 1165
+  },
+  "egress": {
+    "clean": true,
+    "seconds": 612,
+    "polls": 590,
+    "max_sockets_open": 3,
+    "violations": [],
+    "exposed_listeners": [],
+    "inbound_clients": [],
+    "method": "lsof poll every second of the service process and its children for the whole run"
+  }
+}
