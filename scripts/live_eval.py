@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from evaluation import harness  # noqa: E402
-from sovereignty.egress_monitor import EgressMonitor, exposed_listeners, violations  # noqa: E402
+from sovereignty.egress_monitor import EgressMonitor, exposed_listeners, inbound_clients, violations  # noqa: E402
 
 
 def service_pid(port: int) -> int:
@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pid = service_pid(a.port)
     monitor = EgressMonitor([pid], include_children=True)
-    done, polls, peak, bad, exposed = threading.Event(), 0, 0, {}, {}
+    done, polls, peak, bad, exposed, inbound = threading.Event(), 0, 0, {}, {}, {}
 
     def watch() -> None:
         nonlocal polls, peak
@@ -53,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
                 bad.setdefault((c.pid, c.proto, c.local, c.remote), c.describe())
             for c in exposed_listeners(conns):
                 exposed.setdefault((c.pid, c.proto, c.local), c.describe())
+            for c in inbound_clients(conns):
+                inbound.setdefault((c.pid, c.proto, c.local, c.remote), c.describe())
             if done.wait(1.0):
                 return
 
@@ -75,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         "max_sockets_open": peak,
         "violations": sorted(bad.values()),
         "exposed_listeners": sorted(exposed.values()),
+        "inbound_clients": sorted(inbound.values()),
         "method": "lsof poll every second of the service process and its children for the whole run",
     }
     report = json.loads(a.out.read_text(encoding="utf-8")) | {"egress": egress}

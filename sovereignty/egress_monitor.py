@@ -106,15 +106,38 @@ def _is_network(text: str) -> bool:
         return False
 
 
+def port_of(endpoint: str) -> str:
+    """'1.2.3.4:443' -> '443';  '[::1]:8000' -> '8000';  '*:80' -> '80'."""
+    return endpoint.rsplit(":", 1)[-1]
+
+
+def listening_ports(conns: Iterable[Connection]) -> set[tuple[int, str]]:
+    """(process, port) for every socket a watched process is listening on."""
+    return {(c.pid, port_of(c.local)) for c in conns if (c.state or "").upper() == "LISTEN"}
+
+
+def _outside_peers(conns: Iterable[Connection], allow: Sequence[str]) -> list[Connection]:
+    return [
+        c
+        for c in conns
+        if c.remote is not None and (c.state or "").upper() not in PEERLESS_STATES and not is_allowed(host_of(c.remote), allow)
+    ]
+
+
+def inbound_clients(conns: Iterable[Connection], allow: Sequence[str] = ()) -> list[Connection]:
+    """Connections another machine opened to one of the service's own listening ports: a client asking the service
+    something (in a container, the host reaches it through the bridge network). Not egress, reported separately."""
+    conns = list(conns)
+    ports = listening_ports(conns)
+    return [c for c in _outside_peers(conns, allow) if (c.pid, port_of(c.local)) in ports]
+
+
 def violations(conns: Iterable[Connection], allow: Sequence[str] = ()) -> list[Connection]:
-    """Connections with a peer that is neither loopback nor allowlisted."""
-    found = []
-    for c in conns:
-        if c.remote is None or (c.state or "").upper() in PEERLESS_STATES:
-            continue
-        if not is_allowed(host_of(c.remote), allow):
-            found.append(c)
-    return found
+    """Connections to a peer that is neither loopback nor allowlisted, other than clients that connected in to a
+    port the service listens on. These are the connections the service itself opened to another machine."""
+    conns = list(conns)
+    ports = listening_ports(conns)
+    return [c for c in _outside_peers(conns, allow) if (c.pid, port_of(c.local)) not in ports]
 
 
 def exposed_listeners(conns: Iterable[Connection]) -> list[Connection]:
@@ -162,6 +185,7 @@ class Report:
     connections_seen: int
     violations: list[Connection] = field(default_factory=list)
     listeners: list[Connection] = field(default_factory=list)
+    inbound: list[Connection] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
@@ -196,6 +220,7 @@ class EgressMonitor:
         start, polls, seen = clock(), 0, 0
         bad: dict[tuple, Connection] = {}
         exposed: dict[tuple, Connection] = {}
+        inbound: dict[tuple, Connection] = {}
         while True:
             conns = self.poll()
             polls += 1
@@ -204,10 +229,12 @@ class EgressMonitor:
                 bad.setdefault((c.pid, c.proto, c.local, c.remote), c)
             for c in exposed_listeners(conns):
                 exposed.setdefault((c.pid, c.proto, c.local), c)
+            for c in inbound_clients(conns, self.allow):
+                inbound.setdefault((c.pid, c.proto, c.local, c.remote), c)
             if clock() - start >= seconds:
                 break
             sleep(interval)
-        return Report(clock() - start, polls, seen, list(bad.values()), list(exposed.values()))
+        return Report(clock() - start, polls, seen, list(bad.values()), list(exposed.values()), list(inbound.values()))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -228,6 +255,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"  VIOLATION  {c.describe()}")
     for c in report.listeners:
         print(f"  warning    listening on a network-reachable address: {c.describe()}")
+    for c in report.inbound:
+        print(f"  inbound    a client from another machine connected to the service: {c.describe()}")
     print(
         "result: "
         + (

@@ -211,6 +211,7 @@ def test_sovereignty_flags_an_outside_peer_and_accepts_loopback():
     with TestClient(create_app(Settings(backend="mock"), sockets=lambda: local)) as c:
         body = c.get("/sovereignty").json()
     assert body["clean"] is True and body["sockets"] == 2 and body["external"] == [] and body["exposed_listeners"] == []
+    assert body["inbound_clients"] == []
     with TestClient(create_app(Settings(backend="mock"), sockets=lambda: outside)) as c:
         body = c.get("/sovereignty").json()
     assert body["clean"] is False and body["external"] == ["python[1] TCP 192.168.1.5:50000 -> 142.250.1.1:443 ESTABLISHED"]

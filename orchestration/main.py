@@ -28,7 +28,7 @@ from orchestration.graph_agent import GraphAgent
 from orchestration.policy import DeferralPolicy, PolicyRepository, default_policy
 from orchestration.router import Cascade
 from orchestration.schemas import AgentResponse, AnswerResponse, ErrorResponse, HealthResponse, PolicyInfo, QuestionRequest
-from sovereignty.egress_monitor import Connection, EgressMonitor, exposed_listeners, violations
+from sovereignty.egress_monitor import Connection, EgressMonitor, exposed_listeners, inbound_clients, violations
 from study.mmlu import GROUP_OF_SUBJECT, load_split, sample_items
 from study.records import McItem, McQuestion, done_keys
 
@@ -140,7 +140,8 @@ def create_app(
             "sockets": len(conns),
             "external": [c.describe() for c in external],
             "exposed_listeners": [c.describe() for c in exposed],
-            "method": "lsof snapshot of the service process and its children; loopback is the only allowed peer",
+            "inbound_clients": [c.describe() for c in inbound_clients(conns)],
+            "method": "lsof snapshot of the service and its children; any connection it opens to another machine is flagged",
         }
 
     @app.get("/health", response_model=HealthResponse, summary="Is the service up, and what is it running?")

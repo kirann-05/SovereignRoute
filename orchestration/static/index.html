@@ -382,7 +382,7 @@ tr.fresh { animation: in 220ms var(--ease) both; }
         <p class="lede">How the workbench decides which model to trust, and how to check that nothing leaves this machine.</p>
         <div class="section">
           <h2>Live sovereignty check</h2>
-          <p class="sub">Lists every network socket the service process and its children hold right now. Loopback (this machine talking to itself) is the only peer allowed. It refreshes every few seconds while this page is open.</p>
+          <p class="sub">Lists every network socket the service process and its children hold right now, and flags any connection the service opens to another machine. Requests coming in to the service (in a container, from the host) are listed separately. It refreshes every few seconds while this page is open.</p>
           <div id="sov"></div>
           <button class="btn" id="sov-now" type="button">Check now</button>
         </div>
@@ -630,7 +630,7 @@ async function checkSovereignty() {
     if (box) box.replaceChildren(h("div", { class: "check " + (r.clean ? "ok" : "no") },
       h("span", { class: "big" }, icon(r.clean ? ICON.shield : ICON.alert)),
       h("div", {}, h("h3", {}, r.clean ? "Clean: no connection to anything but this machine" : `${r.external.length} connection(s) to another machine`),
-        h("p", { class: "num" }, `Checked ${t} · process ${r.pid} · ${r.sockets} socket${r.sockets === 1 ? "" : "s"} open, all on loopback${r.exposed_listeners.length ? ` · ${r.exposed_listeners.length} listener(s) reachable from the network` : ""}`),
+        h("p", { class: "num" }, `Checked ${t} · process ${r.pid} · ${r.sockets} socket${r.sockets === 1 ? "" : "s"} open${r.clean ? ", none opened by the service to another machine" : ""}${(r.inbound_clients || []).length ? ` · ${r.inbound_clients.length} client(s) connected in from another address (requests to the service, not egress)` : ""}${r.exposed_listeners.length ? ` · listening on all interfaces` : ""}`),
         r.external.length ? h("ul", {}, r.external.map((x) => h("li", {}, x))) : null)));
     return r;
   } catch (e) {

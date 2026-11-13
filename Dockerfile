@@ -8,8 +8,8 @@
 # would add an engine for its own runtime behind the same ModelBackend interface.
 FROM python:3.12.12-slim-bookworm
 
-# lsof powers the /sovereignty check; uv installs the locked dependencies.
-RUN apt-get update && apt-get install -y --no-install-recommends lsof && rm -rf /var/lib/apt/lists/*
+# lsof and ps power the /sovereignty check; uv installs the locked dependencies.
+RUN apt-get update && apt-get install -y --no-install-recommends lsof procps && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /bin/uv
 
 WORKDIR /app
