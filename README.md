@@ -89,6 +89,12 @@ behind the same `ModelBackend` interface.
 
 ## Training, evaluation and test results in VS Code
 
+**For a live check in front of an examiner:** `notebooks/live_checks.ipynb` is saved empty and runs top to bottom in
+about 10 seconds: the date and code version, the over-confidence table, calibration, 500 recalibrations testing the
+promise, the cascade over 10 splits, training the difficulty predictor, a test subset, and a question to the running
+service. Change `ALPHA`, `SEED` or `REPEATS` in its first cell and press Run All. Rebuilt and verified by
+`uv run python scripts/build_live_notebook.py`.
+
 `notebooks/results_walkthrough.ipynb` runs the whole study step by step from the logs: over-confidence, fitting and
 evaluating the threshold, the repeated-calibration check, the head-to-head with the base papers, training the
 difficulty predictor (M10) with ROC and learning curves, and the full test suite. Open it in VS Code with the Python and
