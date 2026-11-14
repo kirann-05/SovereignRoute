@@ -528,8 +528,13 @@ async function loadSubjects() {
   const { subjects } = await getJSON("/subjects");
   const groups = {};
   for (const s of subjects) (groups[s.group] ||= []).push(s.name);
-  $("#subject").replaceChildren(...Object.entries(groups).map(([g, names]) => h("optgroup", { label: nice(g) }, names.map((n) => h("option", { value: n }, nice(n))))));
-  $("#subject").value = "miscellaneous";  // the general category: what the ARC run used, and where the 15% promise held
+  // "General" first and selected: MMLU's general category, which the 1,165-question ARC run used and where the 15%
+  // promise held. Specific subjects follow, grouped, for when the subject is known.
+  const label = { stem: "STEM", humanities: "Humanities", social_sciences: "Social sciences", other: "Other" };
+  $("#subject").replaceChildren(h("option", { value: "miscellaneous" }, "General (any topic)"),
+    ...Object.entries(groups).map(([g, names]) => h("optgroup", { label: `${label[g] || nice(g)}: specific subjects` },
+      names.filter((n) => n !== "miscellaneous").map((n) => h("option", { value: n }, nice(n))))));
+  $("#subject").value = "miscellaneous";
 }
 
 // ------------------------------------------------------------- composer
@@ -545,7 +550,9 @@ function parse(text) {
     const m = l.match(/^\(?([A-Da-d])[\).:\-\]]\s*(.+)$/);
     if (m && !choices[m[1].toUpperCase()]) choices[m[1].toUpperCase()] = m[2].trim(); else if (!Object.keys(choices).length) question.push(l);
   }
-  return { question: question.join(" "), choices: LETTERS.map((L) => choices[L]) };
+  // Drop list numbering pasted in front of the question ("2.", "Q3)", "1 -"): it is not part of the question.
+  const stem = question.join(" ").replace(/^\s*(?:Q(?:uestion)?\s*)?\d{1,3}\s*[.)\]:-]\s+/i, "");
+  return { question: stem, choices: LETTERS.map((L) => choices[L]) };
 }
 $("#composer").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -563,11 +570,11 @@ $("#composer").addEventListener("submit", (e) => {
 const session = [];
 function scrollDown() { const s = $("#scroll"); s.scrollTo({ top: s.scrollHeight, behavior: reduced ? "auto" : "smooth" }); }
 function suggestions() {
-  $("#suggestions").replaceChildren(...SAMPLES.map((s) => h("button", { class: "suggestion", type: "button", onclick: () => { $("#subject").value = s.subject; send(s); } },
+  $("#suggestions").replaceChildren(...SAMPLES.map((s) => h("button", { class: "suggestion", type: "button", onclick: () => send(s) },
     h("b", {}, s.title), h("span", {}, s.question))));
 }
 function userMsg(q) {
-  return h("div", { class: "msg user in" }, h("div", { class: "bubble" }, h("span", { class: "subj" }, nice(q.subject)), h("div", {}, q.question),
+  return h("div", { class: "msg user in" }, h("div", { class: "bubble" }, h("span", { class: "subj" }, q.subject === "miscellaneous" ? "General" : nice(q.subject)), h("div", {}, q.question),
     h("ol", {}, q.choices.map((c, i) => h("li", {}, h("b", {}, LETTERS[i]), h("span", {}, c))))));
 }
 function botShell(...kids) { return h("div", { class: "msg bot in" }, h("div", { class: "avatar", "aria-hidden": "true" }, icon(ICON.spark)), h("div", { class: "content" }, ...kids)); }
@@ -671,7 +678,8 @@ async function loadDemo() {
 }
 function askDemo(q) {
   show("chat");
-  $("#subject").value = q.subject;
+  // The question carries its own subject; the composer's subject is left as the user set it, so a question typed next
+  // is not sent with this one's worked examples.
   send({ subject: q.subject, question: q.question, choices: q.choices });
 }
 $("#demo-warm").addEventListener("click", async () => {
