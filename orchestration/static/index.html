@@ -784,7 +784,7 @@ async function runEval() {
     evalState.running = false; renderTiles();
     $("#eval-start").hidden = false; $("#eval-stop").hidden = true; $("#eval-start").textContent = "Run again";
     const st = evalStats();
-    if (st.n) $("#eval-summary").textContent += ` ${evalState.stop ? "Stopped" : "Done"}: ${st.right} of ${st.n} right. The 3B model kept ${st.kept} and was wrong on ${st.keptWrong}; the 25% promise is about the long run, so a small run can land either side of it.`;
+    if (st.n) $("#eval-summary").textContent += ` ${evalState.stop ? "Stopped" : "Done"}: ${st.right} of ${st.n} right. The 3B model kept ${st.kept} and was wrong on ${st.keptWrong}; the ${currentAlpha ? pct(currentAlpha) + " " : ""}target is a long-run promise, and a run of ${st.n} questions is too small to measure accuracy: quote the 500- and 1,165-question runs on the Results page.`;
   }
 }
 $("#eval-start").addEventListener("click", runEval);
