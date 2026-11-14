@@ -381,7 +381,7 @@ tr.fresh { animation: in 220ms var(--ease) both; }
             <input type="radio" name="evaln" id="n50" value="50"><label for="n50">50</label>
           </div>
           <span class="lab">questions</span>
-          <label class="lab" for="eval-seed">sample</label><input type="number" id="eval-seed" value="1" min="1" max="9999">
+          <label class="lab" for="eval-seed">sample</label><input type="number" id="eval-seed" value="1" min="1" max="9999" title="Each number always draws the same questions; a new random number is chosen when the page loads and after each run">
           <span class="spacer" style="flex:1"></span>
           <button class="btn primary" id="eval-start" type="button">Start run</button>
           <button class="btn" id="eval-stop" type="button" hidden>Stop</button>
@@ -529,7 +529,7 @@ async function loadSubjects() {
   const groups = {};
   for (const s of subjects) (groups[s.group] ||= []).push(s.name);
   $("#subject").replaceChildren(...Object.entries(groups).map(([g, names]) => h("optgroup", { label: nice(g) }, names.map((n) => h("option", { value: n }, nice(n))))));
-  $("#subject").value = "high_school_geography";
+  $("#subject").value = "miscellaneous";  // the general category: what the ARC run used, and where the 15% promise held
 }
 
 // ------------------------------------------------------------- composer
@@ -782,11 +782,15 @@ async function runEval() {
     clearInterval(watch);
     const r = await checkSovereignty(); if (r) { evalState.checks++; evalState.outside += r.external.length; }
     evalState.running = false; renderTiles();
-    $("#eval-start").hidden = false; $("#eval-stop").hidden = true; $("#eval-start").textContent = "Run again";
+    $("#eval-start").hidden = false; $("#eval-stop").hidden = true; $("#eval-start").textContent = "Run new questions";
+    newSample();
     const st = evalStats();
     if (st.n) $("#eval-summary").textContent += ` ${evalState.stop ? "Stopped" : "Done"}: ${st.right} of ${st.n} right. The 3B model kept ${st.kept} and was wrong on ${st.keptWrong}; the ${currentAlpha ? pct(currentAlpha) + " " : ""}target is a long-run promise, and a run of ${st.n} questions is too small to measure accuracy: quote the 500- and 1,165-question runs on the Results page.`;
   }
 }
+// A fresh random sample on every page load, so runs are not the same questions each time; type a number to repeat one.
+const newSample = () => { $("#eval-seed").value = String(1 + Math.floor(Math.random() * 9999)); };
+newSample();
 $("#eval-start").addEventListener("click", runEval);
 $("#eval-stop").addEventListener("click", () => { evalState.stop = true; });
 
