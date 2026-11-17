@@ -1,0 +1,29 @@
+\chapter{INTRODUCTION}
+\justify
+Large language models are now useful enough that organisations want to run them themselves, but many cannot send queries to an outside service: refinery data, internal documents and operating procedures must stay on the premises. Open-weight models make this possible, yet a site usually has a single machine, so the choice is between a small model that is fast and cheap but wrong more often, and a large model that is accurate but slow and memory-hungry.
+
+This project builds \textbf{SovereignRoute}, a locally served cascade of two open-weight Llama models for problem statement SIH26117 (\emph{Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs}, sponsor MRPL). The small model answers first; the large one is consulted only when a calibrated policy says the small model's answer cannot be trusted. The contribution is not a new model but a way of setting that policy that comes with a statistical guarantee, and a measurement of what happens to the guarantee when the deployment differs from the calibration.
+
+\section{Preamble}\label{sec:intro}
+\justify
+The system runs on one MacBook Air (Apple M5, 16\,GB). Llama-3.2-3B-Instruct and Llama-3.1-8B-Instruct, both in 4-bit form, are served with Apple's MLX library behind a FastAPI service, a LangGraph workflow, a browser workbench and an egress monitor. Section~\ref{sec:samestatement} states how each word of the problem statement is met, and Chapter~\ref{chap:results} reports what was measured.
+
+\section{Motivation}
+\justify
+A cascade is only as good as its rule for deciding when to ask the large model. The usual rule, a hand-picked confidence threshold, carries no guarantee, and language models are over-confident: our small model's average confidence is \realMeanConfidence{} while it is right \realAccuracy{} of the time. Published methods that do carry a guarantee are proved for full-precision models and data that are exchangeable between calibration and use. An on-premise deployment breaks both: the weights are quantized to fit the machine, and the questions the site asks are not the benchmark's. Whether the guarantee survives is therefore an empirical question that matters to anyone who deploys such a system.
+
+\section{Problem Definition}
+\justify
+Given a small and a large open-weight model that must run on one machine with no outside connection, decide for each question whether the small model's answer may be kept, so that (i) the error of the kept answers is at most a stated $\alpha$ with probability at least $1-\delta$ over the choice of calibration data, (ii) this still holds for the model as deployed, and (iii) the service demonstrably makes no connection to any other machine.
+
+\section{Objectives of the project}
+\justify
+\begin{enumerate}[label=\textbf{O\arabic*.}]
+\item Serve a small and a large open-weight model locally behind one HTTP interface and escalate by a stated policy.
+\item Choose the threshold by a procedure with a finite-sample guarantee (Learn-then-Test).
+\item Measure how the guarantee behaves under quantization and domain shift, and how many in-domain labels restore it.
+\item Prove with a repeatable check that the service makes no connection to another machine.
+\item Provide a frontend, an evaluation harness and tests, and report the results against published methods.
+\end{enumerate}
+
+\input{../report/sections/02_literature}

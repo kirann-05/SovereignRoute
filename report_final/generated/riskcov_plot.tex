@@ -1,0 +1,7 @@
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=6.2cm,xlabel={Share of questions the small model answers itself},ylabel={Error rate among those answers},xmin=0,xmax=1,ymin=0,ymax=0.5,grid=both,grid style={gray!25},every axis plot/.append style={thick}]
+\addplot[blue,mark=*,mark size=1.4pt] coordinates {(0.050,0.0200) (0.100,0.0233) (0.150,0.0356) (0.200,0.0500) (0.250,0.0853) (0.300,0.1144) (0.350,0.1371) (0.400,0.1667) (0.450,0.1948) (0.500,0.2160) (0.550,0.2461) (0.600,0.2722) (0.650,0.2954) (0.700,0.3119) (0.750,0.3316) (0.800,0.3508) (0.850,0.3733) (0.900,0.3881) (0.950,0.4039) (1.000,0.4193)};
+\addplot[red,dashed,domain=0:1] {0.4193};
+\node[font=\footnotesize,red,anchor=south west] at (axis cs:0.02,0.429) {no deferral};
+\end{axis}
+\end{tikzpicture}

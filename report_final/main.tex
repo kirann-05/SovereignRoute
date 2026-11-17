@@ -1,0 +1,86 @@
+\documentclass[12pt,a4paper,oneeside]{report}
+\usepackage[top=.80in, bottom=.80in, left=1.1in, right=.80in, headsep=10pt]{geometry}
+\usepackage{setspace}
+\usepackage[titletoc]{appendix}
+\usepackage{amsmath,amssymb}
+\usepackage{verbatim}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{multirow}
+\usepackage[T1]{fontenc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+\usepackage{array}
+\usepackage{float}
+\usepackage[utf8]{inputenc}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+\usepackage{booktabs,longtable,tabularx}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\graphicspath{{images/}}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.15}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,framerule=0.3pt,
+        backgroundcolor=\color{black!3},showstringspaces=false,columns=fullflexible}
+
+% helpers used by the shared design sections
+\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\RR}{\mathbb{R}}
+
+% team and course details: edit here
+\newcommand{\guidename}{Ms.~Nirmala Patil}
+\newcommand{\uditausn}{01FE23BCS095}
+\newcommand{\laxmiusn}{01FE23BCS146}
+\ifdefined\aiversion
+  \newcommand{\hodname}{Dr.~Narayan D.G.}\newcommand{\hoddept}{CSE (AI)}
+  \newcommand{\deptfull}{Computer Science \& Engineering (Artificial Intelligence)}
+\else
+  \newcommand{\hodname}{Dr.~Vijayalakshmi M}\newcommand{\hoddept}{CSE}
+  \newcommand{\deptfull}{Computer Science \& Engineering}
+\fi
+
+\input{../paper/ieee/generated/numbers}
+\makeatletter\newcommand{\papertable}[1]{\@@input ../paper/ieee/generated/#1.tex }\makeatother
+\let\tablebody\papertable
+\input{generated/macros}
+
+\titleformat{\chapter}[display]
+{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{18pt}{\Huge\centering}
+\titlespacing*{\chapter}{0pt}{-15pt}{20pt}
+
+\begin{document}
+\onehalfspacing \input{titlepage.tex}
+\onehalfspacing \input{Certificate.tex}
+\onehalfspacing \input{abstract.tex}
+\onehalfspacing \input{ack.tex}
+\pagenumbering{roman}
+\onehalfspacing \input{contents.tex}
+\onehalfspacing \input{Head_Footer.tex}
+\onehalfspacing \input{chapters/chap1.tex}
+\onehalfspacing \input{chapters/chap2.tex}
+\onehalfspacing \input{chapters/chap3.tex}
+\onehalfspacing \input{chapters/chap4.tex}
+\onehalfspacing \input{chapters/chap5.tex}
+\onehalfspacing \input{chapters/chap6.tex}
+\onehalfspacing \input{chapters/chap7.tex}
+\onehalfspacing \input{chapters/chap8.tex}
+\bibliographystyle{unsrt}
+\renewcommand{\bibname}{REFERENCES}
+\bibliography{Bibliography}
+\addcontentsline{toc}{chapter}{REFERENCES}
+\begin{appendices}
+\onehalfspacing \input{chapters/app.tex}
+\end{appendices}
+\end{document}

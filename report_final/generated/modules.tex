@@ -1,0 +1,23 @@
+\begin{table}[ht]
+\centering\small
+\caption{Status of the designed modules. Source lines exclude blank and comment lines. A test can cover more than one module, so the test column is not additive.}
+\label{tab:modules}
+\begin{tabular}{lL{3.2cm}L{3.3cm}rrrl}
+\toprule
+ID & Module & Main files & \shortstack{Source\\lines} & Tests & Coverage & Status \\
+\midrule
+M1 & API facade & \texttt{main.py, schemas.py +1} & 190 & 21 & 100\% & built \\
+M2 & Cascade router & \texttt{router.py} & 48 & 14 & 100\% & built \\
+M3 & Deferral policy and calibration & \texttt{policy.py, calibrate.py +3} & 367 & 46 & 99\% & built \\
+M4 & Model backends & \texttt{backend.py, engines.py +1} & 280 & 12 & 55\% & built \\
+M5 & Agent workflow (LangGraph) & \texttt{graph\_agent.py} & 71 & 14 & 100\% & built \\
+M6 & Study pipeline & \texttt{collect.py, records.py +6} & 946 & 71 & 92\% & built \\
+M7 & Sovereignty monitor & \texttt{egress\_monitor.py} & 201 & 26 & 87\% & built \\
+M8 & Evaluation harness & \texttt{harness.py} & 141 & 17 & 92\% & built \\
+M9 & Packaging (Docker) & --- & --- & --- & --- & planned \\
+M10 & Trained difficulty predictor & --- & --- & --- & --- & planned \\
+\midrule
+\multicolumn{3}{l}{Implemented: 8 of 10 modules (80\%)} & 2244 & 236 & 88\% & \\
+\bottomrule
+\end{tabular}
+\end{table}

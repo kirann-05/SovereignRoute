@@ -1,0 +1,81 @@
+\chapter{RESULTS \& DISCUSSIONS}
+\label{chap:results}\label{sec:results}
+\justify
+This chapter reports what was measured. All numbers are generated from the logs in \code{runs/main} by \code{paper/ieee/make_paper_data.py}, not typed by hand.
+
+\section{Real-model Baseline}
+On \realN{} real MMLU questions (5-shot) the 3B 4-bit model is \realAccuracy{} accurate with mean confidence \realMeanConfidence{}: it is over-confident by \realOverconfidence{}. Its confidence still ranks right answers above wrong ones (AUROC \realAUROC{}), which is what a threshold needs.
+
+\section{Does the Guarantee Hold?}
+\begin{table}[H]
+\centering\small
+\caption{Real data, no shift, 300 trials. Share of calibrations whose kept-answer error exceeded the target (lower is better) and share of questions kept.}\label{tab:realguarantee}
+\begin{tabular}{lrr}
+\toprule
+Rule & Target broken & Kept by 3B \\
+\midrule
+Fixed threshold 0.9 & \realViolFixed{} & \realKeptFixed{} \\
+Plug-in empirical & \realViolPlugin{} & \realKeptPlugin{} \\
+Isotonic regression & \realViolIso{} & \realKeptIso{} \\
+\textbf{Learn-then-Test (ours)} & \textbf{\realViolLtt{}} & \realKeptLtt{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+The certified rule never broke its target, while the plug-in rule broke it in more than a quarter of calibrations and isotonic regression in two out of five. The price is that the certified rule keeps fewer answers than the plug-in rule.
+
+\section{Quantization and Domain Shift}
+Calibrated at 16-bit and deployed at 4-bit (target 0.30, miss probability 0.10), the certified rule broke its target in 77\% of calibrations; calibrated on the deployed model it broke it in 4\%. Calibrated on one set of subjects and deployed on STEM subjects, it broke it in 53\% against 1\% when matched. Recalibrating on the target domain becomes useful from about 150--200 labelled questions; pooling target labels with source labels does not restore the guarantee. \textbf{This is why the deployed policy is calibrated on the 4-bit model.}
+
+\section{Comparison with the Base Methods}
+\begin{table}[H]
+\centering\small
+\caption{End-to-end cascade with the 8B 4-bit model at target error 0.25 (mean of \ccSplits{} splits). Kept: share answered by the 3B model; Kept err.: error of those answers; Compute: time relative to always 8B.}\label{tab:compare}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Method} & \textbf{Acc.\,\%} & \textbf{Kept} & \textbf{Kept err.} & \textbf{Compute} \\
+\midrule
+\papertable{tab_compare_cascade}
+\bottomrule
+\end{tabular}
+\end{table}
+The UCCI-style and Conformal-Cascade-style rules were re-implemented on our logs (single-pass scores, not the authors' code) and deployed as published, calibrated at 16-bit. They kept 28--31\% of their answers wrong, against 21\% for ours, and broke a 0.25 target in 84--100\% of calibrations against 1--6\% for ours. Our cascade also matches the 8B model's accuracy at 82\% of its compute.
+
+\section{Choosing the Error Target}
+\begin{table}[H]
+\centering\small
+\caption{Effect of the error target $\alpha$ (8B 4-bit tier, $\delta=0.10$, mean of 20 splits). Err.: error of the answers the 3B model kept; Kept: share it kept; Comp.: compute relative to always calling the 8B model.}\label{tab:targets}
+\begin{tabular}{lrrrr}
+\toprule
+$\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} & \textbf{Comp.} \\
+\midrule
+\papertable{tab_targets}
+\bottomrule
+\end{tabular}
+\end{table}
+Tightening the target from 0.25 to 0.15 cost 23\% more compute and cut the error of the kept answers by 54\%, and the cascade became slightly more accurate than the 8B model alone (64.2\% against 63.9\%). At 0.15 it costs about the same as the 8B model, so its value there is a certified fast path, not a saving in compute. The deployed policy therefore uses $\alpha=0.15$.
+
+\section{Live Deployment and Production Tests}
+\begin{table}[H]
+\centering\small
+\caption{Live runs on the service under the deployed $\alpha=0.15$ policy (95\% Wilson intervals). S: 3B model alone; Err.: error of the answers the 3B model kept; Fail: failed requests.}\label{tab:production}
+\begin{tabular}{lrccc r}
+\toprule
+\textbf{Set} & $\boldsymbol{n}$ & \textbf{Acc.\,\%} & \textbf{S} & \textbf{Err.\,\%} & \textbf{Fail} \\
+\midrule
+\papertable{tab_production}
+\bottomrule
+\end{tabular}
+\end{table}
+ARC-Challenge is a second data set the policy was never calibrated on. The kept-answer error was 9.5\%, inside the 15\% target; accuracy was 78.1\% against 69.7\% for the 3B model alone. On 500 held-out MMLU questions the kept-answer error was 15.5\%, at the target. No request failed (0 of 1\,665) and the monitor saw no outside connection.
+
+\section{Discussion}
+\begin{itemize}
+\item The guarantee is a statement about the kept answers over many calibrations, not about each run: a single 100-question run can land above the target by chance.
+\item The 8B 8-bit model is more accurate (cascade 65.0\%, better in 20 of 20 splits) but, resident with the 3B model, does not fit the GPU memory of a 16\,GB Mac (30--45\,s answers); it is reported as an offline finding that needs a 24\,GB machine.
+\item Combining both models' probabilities on escalation helped with the 8-bit tier and hurt with the 4-bit tier, so it is not used.
+\item A difficulty predictor trained on the question text reached a held-out AUROC of 0.760--0.761, no better than the raw top probability (0.765), so the design keeps the top probability.
+\item Per-question latency in the recorded runs depends on prompt caching, memory pressure and heat on a fanless Mac; it is not a controlled benchmark.
+\end{itemize}
+
+\section{Conclusion of Results}
+On real models the certified rule kept its promise where common alternatives did not, the promise survives only if calibration is done on the deployed model, and a tighter target buys accuracy and reliability at the price of compute.

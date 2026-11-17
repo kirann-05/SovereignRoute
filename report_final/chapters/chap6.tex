@@ -1,0 +1,55 @@
+\chapter{TESTING}
+\label{chap:testing}
+\justify
+Testing has four layers: unit tests for every module, integration tests of the API and the cascade, fault injection to prove the tests can fail, and production-style tests on the running service. The tests need no model, GPU or network; the live tests use the real models.
+
+\section{Test Plan and Test Cases}
+\begin{table}[H]
+\centering\small
+\caption{Automated tests (264 in total, all passing; \code{uv run pytest}).}\label{tab:tests}
+\begin{tabular}{L{4.2cm}L{8.6cm}}
+\toprule
+Area & What is checked \\
+\midrule
+Calibration rules & Fixed, plug-in, isotonic and Learn-then-Test rules; the certified rule's violation rate over repeated draws stays within $\delta$ \\
+Policy and router & Large model asked exactly when the policy defers; an uncalibrated or unreachable policy escalates \\
+LangGraph workflow & Same decisions as the plain router; trace order \\
+API (FastAPI) & Every endpoint's contract, error cases, \code{/demo/questions}, production results, sovereignty with and without \code{lsof} \\
+Collection and records & Resumable logs, no finished record lost on interruption \\
+Backends & Mock and MLX adapters; one dedicated thread per model \\
+Prefix cache & LRU eviction, never the current subject \\
+Datasets & ARC loader, pinned checksum, four-option filter \\
+Evaluation & Percentile interpolation, answer parsing, Wilson intervals \\
+Egress monitor & Flags any peer that is not this machine; inbound clients are listed apart \\
+Frontend page & The page script parses (\code{node --check}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Fault Injection}
+Twenty-two deliberate bugs were planted one at a time (a wrong percentile, an off-by-one in the threshold, a skipped escalation and so on). All 22 were caught by the test suite, which shows that the tests can fail.
+
+\section{Robustness Tests on the Live Service}
+Twenty-two hostile and malformed inputs were sent to the real service: empty and oversized questions, wrong option counts, non-JSON, a 1\,MB body, Hindi and Kannada text, HTML and a prompt-injection attempt. All 22 were handled (22 of 22); the injected instruction did not change the answer.
+
+\section{Concurrency}
+\begin{table}[H]
+\centering\small
+\caption{Throughput with several clients at once (real models, one Mac).}\label{tab:conc}
+\begin{tabular}{rrrr}
+\toprule
+Clients & Answers per minute & Median s & Errors \\
+\midrule
+1 & 95 & 0.55 & 0 \\
+2 & 148 & -- & 0 \\
+4 & 211 & -- & 0 \\
+8 & 254 & 1.84 (p95 2.55) & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Verification Against the Requirements}
+Each functional requirement FR-1 to FR-12 and non-functional requirement NFR-1 to NFR-8 of Chapter~\ref{chap:srs} is mapped to the test or recorded run that verifies it in the tables of that chapter. The sovereignty requirement is verified by the live monitor: no outside connection in about 1\,900 checks over every recorded run.
+
+\section{Pre-demo Check}
+\code{scripts/preflight.py} runs 22 checks against the running service (models, policy, page, results, evaluation pool, sovereignty, agent trace, the 13 demo questions against their recorded route and answer, and a cached second pass under 3 s).

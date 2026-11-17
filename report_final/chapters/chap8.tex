@@ -1,0 +1,16 @@
+\chapter{CONCLUSIONS AND FUTURE SCOPE}
+\justify
+SovereignRoute serves a 3B and an 8B Llama model on one laptop with no outside connection, and decides by a calibrated, certified rule when to escalate. On real data the rule broke its target in 0 of 300 trials, where the plug-in and isotonic rules broke it in 27\% and 43\%. Calibration done at 16-bit does not survive 4-bit deployment (77\% violation against 4\% when calibrated on the deployed model), which motivates calibrating on the model as served. At the deployed target of 0.15 the cascade matched the 8B model's accuracy (64.2\% against 63.9\%) with 9.5\% error on the kept answers, and on a second data set it had never seen the live service kept its promise (9.5\% kept-answer error) with no failed request and no outside connection. A workbench, an evaluation harness, 264 tests and two notebooks complete the system. The study is empirical: no new calibration algorithm is proposed.
+
+\section*{Limitations}
+\justify
+The two models are a single family (Llama) and the benchmarks are multiple choice. The 4-bit 8B tier is the one that fits; the 8-bit tier needs more memory. A refinery-specific question set, a packet-capture proof of sovereignty (it needs administrator rights) and a controlled latency benchmark are not yet done.
+
+\section*{Future Scope}
+\justify
+\begin{itemize}
+\item A process-industry question set (target $n\ge 500$, each question verified by a second person) to test the shift result on the real domain.
+\item Retrieval-augmented answering, document and image input, and multi-tool agents, which the problem statement names and the scope here excluded.
+\item A 24\,GB machine or an NVIDIA GPU, to serve the 8-bit large tier and run a controlled latency study.
+\item Packet capture to confirm the egress monitor's result from outside the process.
+\end{itemize}

@@ -1,0 +1,45 @@
+\chapter{APPENDIX}
+\section{Screen Shots}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{ui_policy.png}
+\caption{Policy and privacy page: the calibrated threshold, its target and the live sovereignty check.}
+\end{figure}
+
+\section{Description of Tools and Technology Used}
+\begin{table}[H]
+\centering\small
+\caption{Tools and technologies.}
+\begin{tabular}{L{4.4cm}L{8.4cm}}
+\toprule
+Purpose & Tool \\
+\midrule
+Language, tests & Python, pytest, ruff \\
+Models & Llama-3.2-3B and Llama-3.1-8B Instruct, 4-bit, from mlx-community (pinned in \code{models.lock.json}) \\
+Inference & Apple MLX (\code{mlx-lm}) \\
+Service & FastAPI, Uvicorn; LangGraph workflow \\
+Packaging & Docker (OrbStack), \code{uv} for the environment \\
+UML & PlantUML \\
+Report and paper & LaTeX (Tectonic) \\
+Notebooks & Jupyter in VS Code \\
+Hardware & MacBook Air, Apple M5, 16\,GB, no fan \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Individual Contributions}
+\begin{itemize}
+\item \textbf{Kiran Patil:} routing and calibration (study pipeline, rules, comparison with published methods), deployment, live evaluation and stress tests.
+\item \textbf{Udita Banchhode:} orchestration API and Docker packaging.
+\item \textbf{Laxmi Bankadamani:} evaluation harness, task taxonomy, sovereignty monitor.
+\item \textbf{Pramod:} presentation slides and project documentation.
+\end{itemize}
+
+\section{Paper and Venue}
+The research paper (\code{paper/ieee/main.pdf}) is drafted in the IEEE conference template. Target venue: EACL 2027 Student Research Workshop; fallback NAACL 2027 SRW (dates to be confirmed on the call for papers).
+
+\section{Statement on the Use of AI Assistance}
+Generative AI coding assistants (Claude, by Anthropic) were used in this project to help write and refactor code, tests, scripts and drafts of the report and paper. All reported numbers are produced by code and logs in the repository (\code{runs/}, \code{scripts/}, \code{paper/ieee/make_paper_data.py}) that the team can re-run, and the notebooks are run live. Each team member reviewed the work and is responsible for explaining their own modules.
+
+\section{Plagiarism Report}
+\todo{Attach the similarity report for this report and the paper.}
