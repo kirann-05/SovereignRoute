@@ -210,12 +210,12 @@ s.addNotes("Ten modules: M1 API, M2 cascade router, M3 policy and calibration, M
 s = content("Key design choices", "Design and build");
 table(s, ["Need", "Choice", "Main reason"], [
   ["Run models locally", "MLX", "Suits the laptop’s GPU"],
-  ["Set the cut-off", "Learn-then-Test", "Proven limit under stated conditions"],
+  ["Set the cut-off", "Learn-then-Test", "Statistical limit under stated conditions"],
   ["Serve requests", "FastAPI", "Checks input, documents itself"],
   ["Trace the decision", "LangGraph", "Records each step"],
   ["Watch connections", "lsof polling", "Needs no administrator rights"],
 ], { x: L, y: 1.65, w: W, colW: [3.5, 3.0, 5.33], rowH: 0.74, fontSize: 20, boldFirst: true });
-takeaway(s, "Built to fail safe: if no cut-off can be certified, every question goes to the large model.");
+takeaway(s, "If no cut-off can be certified, every question goes to the large model.");
 s.addNotes("Each choice was scored against alternatives; the scores are the team's judgement and the alternatives were not benchmarked. Patterns used: Strategy, Adapter, Factory, Facade, Repository, dependency injection, state machine, plus one thread per model (added after the first live run failed on every request, because MLX ties the GPU to the thread that created the model). Ten design principles are listed in the report.");
 
 // ================================================================ 7 implementation

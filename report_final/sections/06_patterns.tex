@@ -47,7 +47,7 @@ The decision is also built as a \emph{state machine} (Figure~\ref{fig:state}). A
 
 \subsection{User Experience}
 \begin{itemize}[nosep]
-\item \textbf{Self-documenting.} The running service offers an interactive documentation page at \code{/docs}, generated from the same declarations the code uses, so the documentation can never fall out of date.
+\item \textbf{Self-documenting.} The running service offers an interactive documentation page at \code{/docs}, generated from the same declarations the code uses, so its list of routes and data formats follows the code.
 \item \textbf{Honest replies.} Every reply includes the confidence, the threshold, the small model's answer, the large model's answer when it was asked, and a record of how the rule was made, so a user can judge how far to trust the answer.
 \item \textbf{Plain errors.} A refused request says what was wrong, for example the unknown subject, and uses the standard error code.
 \item \textbf{Predictable tools.} The command-line tools in Table~\ref{tab:libs} have a help option, and long runs can be paused and show their progress.

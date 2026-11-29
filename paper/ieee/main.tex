@@ -37,13 +37,11 @@ Hubballi, India\\
 \and
 \IEEEauthorblockN{Udita Banchhode}
 \IEEEauthorblockA{KLE Technological University\\
-Hubballi, India\\
-\fillin{email}}
+Hubballi, India}
 \and
 \IEEEauthorblockN{Laxmi Bankadamani}
 \IEEEauthorblockA{KLE Technological University\\
-Hubballi, India\\
-\fillin{email}}
+Hubballi, India}
 }
 
 \maketitle
@@ -756,7 +754,7 @@ ones by construction, so the large model handles a harder remainder. With the 8B
 gives \tierAccEightbit{}, \tierGainEightbit{} points higher, in \tierBetterEightbit{} of the \cascSplits{} splits;
 the kept answers, and their error, are unchanged because only the escalated answers differ. These 8-bit figures are
 offline results at the 25\% target. With the 8-bit model (8.5\,GB of weights) beside the 3B model, the 16\,GB laptop
-paged heavily in informal trials and was too slow to use (timings were not saved), so the deployed service escalates
+paged heavily in informal trials and was too slow to use (timings were not saved), so the running service escalates
 to the 4-bit tier.
 
 Latency and the cost of the cascade relative to the 8B model have not been measured in a controlled run with cold and
@@ -776,7 +774,7 @@ cascade accuracy. At $\alpha=0.15$ the cascade therefore saves no compute agains
 the small model under an LTT threshold; because 0.15 was chosen after seeing results, the stated probability does not
 cover that choice. At 0.10, accuracy was no higher than at 0.15 and compute was higher.
 
-The deployed service uses $\alpha=0.15$. This target was chosen after looking at results across several targets on
+The running service uses $\alpha=0.15$. This target was chosen after looking at results across several targets on
 the same logs, so the stated probability, which applies to a target fixed in advance, does not account for the
 choice. The deployed rule was set from 3\,000 logged MMLU questions: 600 placed the candidate thresholds and 2\,400
 calibrated it. The figures in Table~\ref{tab:targets} are offline averages over splits, each with about 400
@@ -799,7 +797,7 @@ $\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} & 
 \end{table}
 
 \subsection{Live Deployment}
-The deployed service (FastAPI, both 4-bit models resident, policy loaded from a file produced by the calibration
+The running service (FastAPI, both 4-bit models resident, policy loaded from a file produced by the calibration
 step) was exercised over HTTP on \liveNFifteen{} MMLU test questions whose IDs are in no collection log, once under
 the $\alpha=0.25$ policy and once under the $\alpha=0.15$ policy, with the same questions in both runs.
 Table~\ref{tab:live} reports the outcome. The stricter policy escalated \liveEscFifteen{} of the questions instead of
@@ -822,8 +820,8 @@ $\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Esc.\,\%
 \end{tabular}
 \end{table}
 
-\subsection{Production Tests}
-The deployed service, under the $\alpha=0.15$ policy and with no change between runs, was then exercised on a larger
+\subsection{Live Service Tests}
+The running service, under the $\alpha=0.15$ policy and with no change between runs, was then exercised on a larger
 MMLU sample and on a second dataset it was never calibrated on: ARC-Challenge, grade-school science examinations
 from a different source \cite{arc}. The run used the \prodArcN{} four-option questions of its 1\,172-question test
 split; the other 7 (four with three options and three with five) were skipped because the service accepts exactly
@@ -888,7 +886,7 @@ toolchain, and no claim is made about GPTQ or AWQ checkpoints. The re-splitting 
 a single split had been seen. The design of the threshold grid was also revised during development, and the deployed
 0.15 target was chosen after seeing results. The two simpler rules are not reproductions of the published cascades.
 The subject shift is a controlled proxy; the
-deployment-realistic condition, a process-industry question set written for this study, has not been built, so no result is reported for it. The guarantee is marginal over queries, not conditional on subject or difficulty.
+deployment-realistic condition, a process-industry question set planned for this study, has not been built, so no result is reported for it. The guarantee is marginal over queries, not conditional on subject or difficulty.
 Finally, risks are exact for the logged question pool, which stands in for the population of future
 questions.
 
@@ -918,7 +916,7 @@ within the allowance, but with few labels it mostly kept nothing; adding those l
 weight did not bring the rate down to the allowance. The cross-precision failure did not appear in every case, and the
 label-free estimates, used outside their intended setting, sometimes missed badly, though the evidence for a general
 pattern is weak. The study is narrow: multiple-choice questions, one quantization toolchain and a controlled subject
-shift. Three directions follow. A process-industry question set will test a realistic domain shift, covariate-shift
+shift. Three directions follow. A process-industry question set would test a realistic domain shift, covariate-shift
 weighting and online updates will be compared with plain recalibration, and other quantization algorithms such as GPTQ
 and AWQ will test whether the estimator errors persist.
 

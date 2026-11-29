@@ -112,7 +112,6 @@ Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.ven
 | Path | What it holds |
 |---|---|
 | `paper/ieee/` | The paper in IEEE conference format (`main.tex`, `main.pdf`); most numbers come from `make_paper_data.py`; the compression results are copied from `quant_audit.json` |
-| `paper/draft.md` | Earlier working draft: framing and full methodology |
 | `paper/related-work-notes.md` | Per-paper evidence behind the novelty claim; entries marked `[re-read]` need a human check against the PDF |
 | `docs/collection-harness-spec.md` | How data is collected and analysed |
 | `study/collect.py`, `mlx_engine.py`, `engines.py` | Resumable collector, the real MLX engine, and a deterministic mock engine |
@@ -167,7 +166,7 @@ uv run python scripts/archive.py --out ~/Desktop            # write SovereignRou
 uv run python scripts/archive.py --verify SovereignRoute-20261215-1030.zip
 ```
 
-Upload the `.zip` file to Google Drive (or copy it to the external drive), not the unpacked folder: Drive copes far better with one file than with thousands of small ones. The package contains `ARCHIVE_MANIFEST.json` with a SHA-256 for every file, so `--verify` proves a copy that has been through Drive is intact.
+Upload the `.zip` file to Google Drive (or copy it to the external drive), not the unpacked folder: Drive copes far better with one file than with thousands of small ones. The package contains `ARCHIVE_MANIFEST.json` with a SHA-256 for every file, so `--verify` can check that a copy that has been through Drive still matches the recorded files.
 
 To restore on a new machine:
 

@@ -30,8 +30,8 @@ Working title: *Does the Guarantee Survive Deployment? Calibrated Model Escalati
 
 Question studied (wording corrected 29 Nov): what happens to a calibrated escalation threshold when it is reused after quantization or a change of domain, and how it behaves as in-domain labels are added. The UCCI and Conformal Cascade papers are evaluated on splits of one workload or benchmark and do not discuss numeric precision; neither promises a limit on the error of kept answers. **We propose no new method and claim no new general finding.** The study is a small, partly exploratory measurement in one setting.
 
-- **IEEE paper:** `paper/ieee/main.tex` (built with the `ieee-paper-generator` skill's structure; team as authors, red placeholders for emails, guide and the AI-use statement). Most numbers come from `paper/ieee/make_paper_data.py` reading `runs/main`. Results so far: precision transfer, subject shift, label budget, and the end-to-end cascade with the 8B tier. Pending: process-industry set, controlled latency, packet capture.
-- Earlier working draft (framing + full methodology): `paper/draft.md`
+- **IEEE paper:** `paper/ieee/main.tex` (built with the `ieee-paper-generator` skill's structure; team as authors; the teammates' emails are left out until they agree to publish them). Most numbers come from `paper/ieee/make_paper_data.py` reading `runs/main`. Results so far: precision transfer, subject shift, label budget, and the end-to-end cascade with the 8B tier. Pending: process-industry set, controlled latency, packet capture.
+- The earlier working draft is superseded and kept only on the author's computer, in `_set_aside/superseded/paper_draft.md`. Its claims are not current.
 - Per-paper evidence for the novelty claim: `paper/related-work-notes.md`. Entries marked **[re-read]** need a human to confirm them against the PDF before they go into a submitted draft.
 - Target venues (dates from search results, confirm on the CFPs): EACL 2027 Student Research Workshop (mentorship Nov 6 2026, paper Dec 15 2026, first author must be a student); NAACL 2027 SRW (mentorship Nov 16 2026, paper Jan 11 2027) as fallback.
 
@@ -107,7 +107,7 @@ study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (
                  verify_model, bench, check_engine, synthetic, demo, replay/ (rules, metrics, experiment)
 tests/           285 tests, no model or network needed
 notebooks/       results_walkthrough.ipynb (training, evaluation, tests; built by scripts/build_notebook.py)
-paper/           ieee/ (IEEE paper + make_paper_data.py), draft.md, related-work notes;  docs/  collection spec, team update
+paper/           ieee/ (IEEE paper + make_paper_data.py), related-work notes;  docs/  study, review notes, audit, UML, collection spec
 runs/            collection logs and manifests (committed: the evidence behind every table)
 policies/        calibrated policy files the service loads (s4bit_r2_alpha025.json for the demo)
 docs/uml/        nine PlantUML diagram sources

@@ -863,7 +863,7 @@ function production(runs, stress) {
       h("tbody", {}, stress.concurrency.map((c) => h("tr", {}, h("td", {}, c.clients), h("td", { class: "r num" }, c.throughput_per_min), h("td", { class: "r num" }, `${fix(c.p50_ms / 1000, 2)} s`), h("td", { class: "r num" }, `${fix(c.p95_ms / 1000, 2)} s`), h("td", { class: "r num" }, c.errors)))))));
     parts.push(h("p", { class: "note" }, "Concurrent users share the two models, so requests queue. One run with 6 questions per user, all from one subject whose prompt was already cached; the first question in a new subject takes longer. Not a controlled speed benchmark."));
   }
-  return section("Production tests", "The deployed service under the policy in force: on more questions, on a dataset it was never calibrated on, in a robustness check and with concurrent users.", ...parts);
+  return section("Live service tests", "The running service under the policy in force: on more questions, on a dataset it was never calibrated on, in a robustness check and with concurrent users.", ...parts);
 }
 const RULES = { isotonic: "Isotonic rule (UCCI-inspired)", conformal: "Set-size rule (one-pass, Conformal-Cascade-inspired)", ltt: "Learn-then-Test" };
 function headToHead(cmp) {

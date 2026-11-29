@@ -1,6 +1,6 @@
 # Data collection and analysis (paper track)
 
-How the study gets from "a model" to the tables in `paper/draft.md`. The pipeline is built and tested; the parts that still wait on data or on decisions are marked **pending**.
+How the study gets from "a model" to the tables in the paper (`paper/ieee/main.tex`). References such as "draft §5.2" point to an earlier working draft that is no longer part of the repository. The pipeline is built and tested; the parts that still wait on data or on decisions are marked **pending**.
 
 ## Idea
 

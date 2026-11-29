@@ -508,7 +508,7 @@ TEST_DESCRIPTIONS = {
     "test_egress_monitor.py": "Parser, loopback rules, allow-list, process tree, a live loopback connection",
     "test_setup_tools.py": "Checksum refusal, safe archive extraction, tool checks",
     "test_models_lock.py": "Model revision pinning",
-    "test_archive.py": "Project packaging and verification, tamper detection",
+    "test_archive.py": "Project packaging and verification, detecting changed files",
 }
 
 
