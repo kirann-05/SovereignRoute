@@ -6,15 +6,15 @@ This chapter asks: \emph{what did we decide to build, and why?}
 \section{Description of Proposed System}
 A person types a four-option question into the workbench, or another program sends it to the service. The small model gives each option a probability, and the highest is its confidence score. If the score reaches the threshold, the small model's answer is returned. If not, the question goes to the large model.
 
-The threshold is not chosen by hand. Learn-then-Test \cite{lt2021} sets it using practice questions with known answers, first answered by the same compressed model that will be used. With probability at least $1-\delta$, no more than a share $\alpha$ of the answers the small model keeps will be wrong. In the final system $\alpha=0.15$ and $\delta=0.10$. In simpler words, in at least 90 of 100 times that the practice questions are drawn and the threshold set, that threshold lets through no more than 15 wrong answers per 100 kept, over the long run. This holds only when new questions are like the practice questions and the model has not changed. It says nothing about one particular answer, or about questions passed to the large model.
+The threshold is not chosen by hand. Learn-then-Test \cite{lt2021} sets it using practice questions with known answers, first answered by the same compressed model that will be used. With probability at least $1-\delta$ over the draw of these questions, the long-run share of wrong answers among those the small model keeps is at most $\alpha$. In the final system $\alpha=0.15$ and $\delta=0.10$. In simpler words, in at least 90 of 100 times that the practice questions are drawn and the threshold set, that threshold lets through no more than 15 wrong answers per 100 kept, over the long run. This holds only if the candidate thresholds are fixed without using those questions, if practice and later questions are random draws from the same source, and if the model and prompt do not change. It says nothing about one particular answer or batch, or about questions passed to the large model. The 15\% target was also chosen after looking at results across several targets on the same logs. The stated probability applies to a target fixed in advance and does not account for that choice.
 
 \section{Features of the System}
 \begin{description}[leftmargin=0.6cm,style=nextline,itemsep=3pt]
-\item[Two-model cascade.] Llama-3.2-3B answers first, and only the questions it is unsure about reach Llama-3.1-8B. Both stay in memory in 4-bit form, using about 6.3\,GB of the 12.7\,GB available to them.
+\item[Two-model cascade.] Llama-3.2-3B answers first, and only the questions it is unsure about reach Llama-3.1-8B. The weights of the two 4-bit models total about 6.3\,GB (prompt caches are extra), within the 12.7\,GB limit.
 \item[Calibrated escalation rule.] Possible thresholds are tested one at a time, starting with the strictest, on questions with known answers. The method keeps moving lower while the error among kept answers can be shown to be within the target. If even the first test fails, every question goes to the large model. The rule and a record of how it was made are saved in a file.
 \item[Agent workflow.] The same decision runs as five recorded steps in LangGraph: classify, answer with the small model, verify the score, escalate if needed, and finalize. A test checks that it agrees with the plain cascade.
-\item[Sovereignty monitor.] It repeatedly lists the network connections of the service and its helper programs, and reports any to another machine. In about 1\,900 checks during the recorded runs it saw none. A connection that opened and closed between two checks could be missed, so a packet capture is planned. Models are also loaded in offline mode.
-\item[Browser workbench.] Its pages are \emph{Ask}, \emph{Demo questions} (thirteen prepared questions), \emph{Evaluate} (a live marked run on questions not used to set the rule), \emph{Results}, and \emph{Policy and privacy}. It loads nothing from the internet.
+\item[Sovereignty monitor.] At intervals it lists the sockets of the service and its helper programs, and it reports any it sees connected to another machine. In 1\,948 checks over four recorded live runs it saw none. It can miss a connection that opened and closed between two checks, and it does not see DNS lookups made by the operating system, so a clean report is evidence, not proof. A packet capture is planned. Models are loaded from local files only.
+\item[Browser workbench.] Its pages are \emph{Ask}, \emph{Demo questions} (thirteen prepared questions, picked from 36 tried on the live service), \emph{Evaluate} (a live marked run on questions not used to set the rule), \emph{Results}, and \emph{Policy and privacy}. It loads nothing from the internet.
 \item[Study pipeline.] It follows \emph{collect once, replay offline}: each model answers a set of questions once, the probabilities are logged, and later analysis works from the logs. A separate tool evaluates the running service from outside.
 \end{description}
 
@@ -22,14 +22,14 @@ The threshold is not chosen by hand. Learn-then-Test \cite{lt2021} sets it using
 \begin{itemize}[nosep]
 \item \textbf{Client applications and end users} ask questions through the workbench or the web interface.
 \item \textbf{Operators} collect labelled answers, set the rule and evaluate the running service.
-\item \textbf{Auditors} check how the rule was made and that nothing leaves the machine.
+\item \textbf{Auditors} check how the rule was made and what the connection monitor reports.
 \end{itemize}
 
 \section{Advantages and Applications of the Proposed System}
 \begin{itemize}[nosep]
 \item It replaces a threshold chosen by feel with a stated promise about the kept answers, which holds under stated conditions and can be tested.
-\item It matches the accuracy of the large model, 64.2\% against 63.9\%, while the small model answers about 29\% of the questions on its own.
-\item The models, the data and the monitor all run on one machine, and no outside connection was seen in the recorded checks.
+\item In an offline replay at the 15\% limit, averaged over 20 splits, it was about as accurate as the large model alone (64.2\% against 63.9\%), while the small model answered about 29\% of the questions on its own.
+\item The models, the data and the monitor all run on one machine, and no connection to another machine was seen in the checks made during the recorded live runs.
 \item It is aimed at organisations that must keep their data on their own hardware, such as refineries and other process industries, hospitals, and legal or government offices.
 \end{itemize}
 
@@ -43,7 +43,7 @@ The scope was kept narrow so that its central part, deciding which model answers
 \toprule
 Goal & What was built \\
 \midrule
-Sovereign, on-premise & The models and the service run on one machine, offline mode is forced, and the monitor and the live check saw no outside connection. \\
+Sovereign, on-premise & The models and the service run on one machine, models are loaded from local files only, and the monitor saw no outside connection in its checks during the live runs. \\
 Open-weight models & Llama-3.2-3B and Llama-3.1-8B Instruct in 4-bit form, each pinned to an exact version. \\
 Agent workflow & A LangGraph workflow that classifies, answers, checks, escalates and finalizes, and records every step. \\
 Browser workbench & A browser page with Ask, Demo questions, Evaluate, Results, and Policy and privacy. \\
@@ -57,7 +57,7 @@ With the real models the service runs directly on the Mac. It can also run in a 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.82\linewidth]{ui_ask.png}
-\caption{The workbench. The 3B model was only 47\% confident on this physics question, below the 86\% threshold, so the 8B model answered instead. Both chose 2, and the correct answer is $\sqrt{2}$.}\label{fig:wb}
+\caption{The workbench. The 3B model was only 47\% confident on this physics question, below the 86\% threshold, so the 8B model answered instead. Both chose 2, and the correct answer is $\sqrt{2}$. This is an earlier version of the page; its side-bar status lines claim more than interval checks can show.}\label{fig:wb}
 \end{figure}
 
 \input{sections/04_principles}

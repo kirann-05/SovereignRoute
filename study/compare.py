@@ -1,21 +1,31 @@
-"""Head-to-head comparison: the base papers' deferral rules as published vs our deployment protocol.
+"""Comparison with rules based on published methods: two simpler one-pass rules against Learn-then-Test.
 
-    uv run python -m study.compare --run-dir runs/main --alpha 0.25 0.30
+    uv run python -m study.compare --run-dir runs/main --alpha 0.25 0.30 --draws 2000
 
-Base methods, re-implemented on our logs with the same splits and draws:
-  * UCCI-style isotonic rule (Kotte 2026): isotonic map from confidence to error, threshold where the
-    estimated error of kept answers reaches alpha. No finite-sample guarantee.
-  * Conformal-Cascade-style set-size rule (Dou et al. 2026): split-conformal prediction sets over the
-    four options (score 1 - p_gold); the small model keeps a question when its set is a singleton. Its
-    promise is accepting-tier coverage >= 1 - alpha, i.e. error of kept answers <= alpha on average.
-    We use the single-pass letter probabilities, not their 16-sample agreement score.
-Both papers calibrate once, at full precision and in-distribution, and name recalibration under shift as
-future work. Our protocol: the Learn-then-Test certified threshold, recalibrated on the deployed model
-(4-bit scores) and on in-domain labels.
+Neither published system is reproduced here. Each simpler rule is based on one part of a published cascade:
+  * Isotonic rule (UCCI-inspired; UCCI is Kotte 2026): an isotonic map from the highest option probability to
+    the chance of being right, with the threshold lowered while the estimated error of kept answers stays
+    within alpha. UCCI itself scores a query by the top-two token margin and picks the cheapest threshold that
+    meets a target cascade accuracy; it sets no limit on the error of kept answers. So these results say nothing
+    about how UCCI itself would perform. This rule has no finite-sample guarantee and no violation allowance.
+  * Set-size rule (one-pass, Conformal-Cascade-inspired; Conformal Cascade is Dou et al. 2026): split-conformal
+    prediction sets over the four options (score 1 - p_gold) on the small model only; its answer is kept when
+    the set holds exactly one option, and every other question takes the large model's top answer. The paper's
+    default score is agreement over 16 samples (it also permits a one-pass log-probability score, used here),
+    and it calibrates each tier. Its guarantee is on a different, marginal quantity (set coverage, or the chance
+    that a question is both kept and wrong), not on the error among kept answers. `conformal_tau` is one rank
+    more cautious than the textbook quantile.
 
-Every row reports the mean realised error of kept answers (the promise of the base methods, on average),
-how often it exceeds alpha (Learn-then-Test promises at most delta of calibrations), and the share of
-questions the small model keeps.
+Calibrating at 16-bit (BF16) and deploying at 4-bit, and calibrating on other subjects and deploying on STEM,
+are scenarios constructed in this project; neither paper prescribes them. The cascade table shows all three
+rules calibrated at each precision, so the effect of the calibration data and of the rule can be read apart.
+The isotonic rule and Learn-then-Test threshold the same score and differ only in where the line falls.
+
+Every guarantee row reports the mean error of kept answers, how often it exceeds alpha (the criterion that
+Learn-then-Test is built for: at most delta of calibrations; a rule aimed at an average may exceed alpha often),
+the share of questions the small model keeps, the share both kept and wrong, and, for the set-size rule, the
+share of questions whose correct option is missing from the small model's set (miscoverage). The error among
+kept answers is a common yardstick of this project, not a promise made by either published method.
 """
 
 from __future__ import annotations
@@ -90,7 +100,11 @@ def align_probs(*sets: ProbSet) -> list[ProbSet]:
 
 def conformal_tau(p_gold: np.ndarray, alpha: float) -> float:
     """Split-conformal threshold on option probability: the set {c : p_c >= tau} covers the gold
-    option with probability >= 1 - alpha (score 1 - p_gold, finite-sample corrected quantile)."""
+    option with probability >= 1 - alpha on exchangeable data (score 1 - p_gold).
+
+    The textbook quantile is the k-th smallest score, k = ceil((n + 1)(1 - alpha)). `np.quantile` with
+    level k / n and method="higher" returns the (k + 1)-th smallest when k < n, so this threshold is one rank
+    more cautious (sets are never smaller). When k >= n it returns the largest score."""
     n = len(p_gold)
     level = min(1.0, np.ceil((n + 1) * (1 - alpha)) / n)
     qhat = float(np.quantile(1.0 - p_gold, level, method="higher"))
@@ -112,6 +126,8 @@ class Row:
     acceptance: float  # mean share of questions the small model keeps
     n_test: int
     n_cal: int
+    joint_error: float  # mean share of all questions that are both kept and answered wrongly
+    miscoverage: float | None  # set-size rule only: mean share whose correct option is missing from the set
 
 
 def _risk(accept: np.ndarray, correct: np.ndarray) -> tuple[float, float]:
@@ -119,32 +135,49 @@ def _risk(accept: np.ndarray, correct: np.ndarray) -> tuple[float, float]:
     return (float((~correct[accept]).mean()) if kept else 0.0), kept / len(accept)
 
 
-def run_method(method: str, cal: ProbSet, test: ProbSet, grid: np.ndarray, alpha: float, delta: float) -> tuple[float, float]:
-    """One repetition: fit `method` on the calibration sample, return (error of kept answers, share kept)."""
+def run_method(
+    method: str, cal: ProbSet, test: ProbSet, grid: np.ndarray, alpha: float, delta: float
+) -> tuple[float, float, float | None]:
+    """One repetition: fit `method` on the calibration sample, return (error of kept answers, share kept,
+    miscoverage of the small model's prediction sets, or None for a rule that builds no sets)."""
+    accept, miscoverage = accept_mask(method, cal, test, grid, alpha, delta)
+    return (*_risk(accept, test.correct), miscoverage)
+
+
+def accept_mask(
+    method: str, cal: ProbSet, test: ProbSet, grid: np.ndarray, alpha: float, delta: float
+) -> tuple[np.ndarray, float | None]:
+    """Which test questions the small model keeps under `method` fitted on `cal`, and the miscoverage."""
     if method == "conformal":
-        accept = conformal_accept(test, conformal_tau(cal.p_gold, alpha))
-    else:
-        rule = IsotonicPlugIn(grid) if method == "isotonic" else LearnThenTest(grid)
-        accept = test.p1 >= rule.fit(cal.p1, cal.correct, alpha, delta)
-    return _risk(accept, test.correct)
+        tau = conformal_tau(cal.p_gold, alpha)
+        return conformal_accept(test, tau), float(np.mean(test.p_gold < tau))
+    rule = IsotonicPlugIn(grid) if method == "isotonic" else LearnThenTest(grid)
+    return test.p1 >= rule.fit(cal.p1, cal.correct, alpha, delta), None
 
 
-def _aggregate(got: list[tuple[float, float]], alpha: float) -> tuple[float, float, float]:
-    risks = np.array([r for r, _ in got])
-    return float(risks.mean()), float((risks > alpha).mean()), float(np.mean([a for _, a in got]))
+def _aggregate(got: list[tuple[float, float, float | None]], alpha: float) -> dict:
+    risks = np.array([r for r, _, _ in got])
+    kept = np.array([a for _, a, _ in got])
+    return {
+        "mean_risk": float(risks.mean()),
+        "violation": float((risks > alpha).mean()),
+        "acceptance": float(kept.mean()),
+        "joint_error": float((risks * kept).mean()),
+        "miscoverage": None if got[0][2] is None else float(np.mean([m for _, _, m in got])),
+    }
 
 
 LABEL = {
-    "isotonic": "UCCI-style isotonic",
-    "conformal": "Conformal-Cascade-style set size",
+    "isotonic": "Isotonic rule (UCCI-inspired)",
+    "conformal": "Set-size rule (one-pass, Conformal-Cascade-inspired)",
     "ltt": "Learn-then-Test (certified)",
 }
 
 
 def precision_rows(full: ProbSet, quant: ProbSet, alphas, delta, n_cal, draws, seed) -> list[Row]:
-    """Deployed model: 3B at 4-bit. Base methods as published calibrate at full precision; the same
-    methods recalibrated on the 4-bit model are shown too, so the rule and the protocol are separated.
-    Every repetition re-splits, and every method sees the same split and the same calibration questions."""
+    """Deployed model: 3B at 4-bit. The two simpler rules are calibrated on the BF16 model (a scenario
+    constructed here) and also on the 4-bit model; Learn-then-Test is calibrated on the 4-bit model. Every
+    repetition re-splits, and every method sees the same split and the same calibration questions."""
     full, quant = align_probs(full, quant)
     rows = []
     for alpha in alphas:
@@ -164,14 +197,15 @@ def precision_rows(full: ProbSet, quant: ProbSet, alphas, delta, n_cal, draws, s
                     result = run_method(method, cal.take(cal_idx), test, grid, alpha, delta)
                     got.setdefault((method, cal_name), []).append(result)
         for (method, cal_name), results in got.items():
-            m, v, a = _aggregate(results, alpha)
-            rows.append(Row(LABEL[method], f"precision shift, {cal_name}", alpha, m, v, a, n_test, n_cal))
+            stats = _aggregate(results, alpha)
+            rows.append(Row(LABEL[method], f"precision shift, {cal_name}", alpha, n_test=n_test, n_cal=n_cal, **stats))
     return rows
 
 
 def shift_rows(s: ProbSet, alphas, delta, n_cal, k, draws, seed) -> list[Row]:
-    """Deployed on STEM questions. Base methods calibrate on the source subjects (n_cal); the same methods and
-    Learn-then-Test are also given k labelled STEM questions. Every repetition re-splits the source pilot."""
+    """Deployed on STEM questions. The two simpler rules are calibrated on the source subjects (n_cal); the same
+    rules and Learn-then-Test are also given k labelled STEM questions. Every repetition re-splits the source
+    pilot."""
     src_idx = np.flatnonzero(np.isin(s.group, ["humanities", "social_sciences", "other"]))
     tgt_idx = np.flatnonzero(s.group == "stem")
     test = s.take(tgt_idx)
@@ -192,8 +226,8 @@ def shift_rows(s: ProbSet, alphas, delta, n_cal, k, draws, seed) -> list[Row]:
                         continue
                     got.setdefault((method, cal_name, n), []).append(run_method(method, cal, test, grid, alpha, delta))
         for (method, cal_name, n), results in got.items():
-            m, v, a = _aggregate(results, alpha)
-            rows.append(Row(LABEL[method], f"subject shift, {cal_name}", alpha, m, v, a, len(test), n))
+            stats = _aggregate(results, alpha)
+            rows.append(Row(LABEL[method], f"subject shift, {cal_name}", alpha, n_test=len(test), n_cal=n, **stats))
     return rows
 
 
@@ -205,36 +239,45 @@ def throughput(run_dir: Path, config_id: str) -> float:
 
 N_SPLITS = 20
 
+# The cascade table is 3 rules x 2 calibration precisions; every cell is deployed on the 4-bit models.
+CASCADE_RULES = {"isotonic": "Isotonic", "conformal": "Set-size", "ltt": "Learn-then-Test"}
+CASCADE_CALIBRATIONS = {"BF16": "calibrated at BF16", "4-bit": "recalibrated at 4-bit"}
+
+
+def cascade_method(rule: str, calibration: str) -> str:
+    """The `method` string of one cascade cell, e.g. "Set-size, calibrated at BF16"."""
+    return f"{CASCADE_RULES[rule]}, {CASCADE_CALIBRATIONS[calibration]}"
+
 
 def _cascade_split(full, quant, large, t_s, t_l, alphas, delta, seed) -> list[dict]:
-    """One random pilot/calibration/test split: always-8B, always-3B, and the cascade under each method."""
+    """One random pilot/calibration/test split: always-8B, always-3B, and the cascade under each of the three
+    rules calibrated on BF16 scores and on 4-bit scores of the same pilot and calibration questions."""
     split = three_way_split(len(quant), seed)
     t = split.test
     out = [
-        {"method": "Always 8B (4-bit)", "alpha": None, "accuracy": float(large.correct[t].mean()), "kept": 0.0,
+        {"method": "Always 8B (4-bit)", "rule": None, "calibration": None, "alpha": None,
+         "accuracy": float(large.correct[t].mean()), "kept": 0.0,
          "kept_error": None, "compute": 1.0},
-        {"method": "Always 3B (4-bit)", "alpha": None, "accuracy": float(quant.correct[t].mean()), "kept": 1.0,
+        {"method": "Always 3B (4-bit)", "rule": None, "calibration": None, "alpha": None,
+         "accuracy": float(quant.correct[t].mean()), "kept": 1.0,
          "kept_error": float((~quant.correct[t]).mean()), "compute": t_s / t_l},
     ]  # fmt: skip
     test_q, test_l = quant.take(t), large.take(t)
-    grid_full = grid_from_pilot(full.p1[split.pilot], top_acceptance=0.2)
-    grid_quant = grid_from_pilot(quant.p1[split.pilot], top_acceptance=0.2)
-    pool_full, pool_quant = full.take(split.pool), quant.take(split.pool)
+    calibrations = {
+        name: (side.take(split.pool), grid_from_pilot(side.p1[split.pilot], top_acceptance=0.2))
+        for name, side in (("BF16", full), ("4-bit", quant))
+    }
     for alpha in alphas:
-        accepts = {
-            "UCCI-style isotonic, calibrated at BF16": test_q.p1
-            >= IsotonicPlugIn(grid_full).fit(pool_full.p1, pool_full.correct, alpha, delta),
-            "Conformal-Cascade-style, calibrated at BF16": conformal_accept(test_q, conformal_tau(pool_full.p_gold, alpha)),
-            "Learn-then-Test, recalibrated at 4-bit": test_q.p1
-            >= LearnThenTest(grid_quant).fit(pool_quant.p1, pool_quant.correct, alpha, delta),
-        }
-        for name, acc in accepts.items():
-            final = np.where(acc, test_q.correct, test_l.correct)
-            err, kept = _risk(acc, test_q.correct)
-            out.append(
-                {"method": name, "alpha": alpha, "accuracy": float(final.mean()), "kept": kept, "kept_error": err,
-                 "compute": (t_s + (1 - kept) * t_l) / t_l}
-            )  # fmt: skip
+        for rule in CASCADE_RULES:
+            for calibration, (pool, grid) in calibrations.items():
+                accept, _ = accept_mask(rule, pool, test_q, grid, alpha, delta)
+                final = np.where(accept, test_q.correct, test_l.correct)
+                err, kept = _risk(accept, test_q.correct)
+                out.append(
+                    {"method": cascade_method(rule, calibration), "rule": rule, "calibration": calibration,
+                     "alpha": alpha, "accuracy": float(final.mean()), "kept": kept, "kept_error": err,
+                     "compute": (t_s + (1 - kept) * t_l) / t_l}
+                )  # fmt: skip
     for r in out:
         r["n_test"] = len(t)
     return out
@@ -257,6 +300,8 @@ def cascade_rows(run_dir: Path, alphas, delta, seed, n_splits: int = N_SPLITS) -
         out.append(
             {
                 "method": first["method"],
+                "rule": first["rule"],
+                "calibration": first["calibration"],
                 "alpha": first["alpha"],
                 "accuracy": float(np.mean([r["accuracy"] for r in rows])),
                 "accuracy_sd": float(np.std([r["accuracy"] for r in rows])),
@@ -353,10 +398,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
     res = comparison(a.run_dir, a.alpha, a.delta, a.n_cal, a.k, a.draws, a.seed)
-    print(f"{'method':36} {'condition':48} {'alpha':>5} {'mean err':>8} {'broken':>7} {'kept':>6}")
+    print(f"{'method':52} {'condition':48} {'alpha':>5} {'mean err':>8} {'broken':>7} {'kept':>6}")
     for r in res["guarantee"]:
         print(
-            f"{r['method']:36} {r['condition']:48} {r['alpha']:5.2f} "
+            f"{r['method']:52} {r['condition']:48} {r['alpha']:5.2f} "
             f"{r['mean_risk']:8.3f} {r['violation']:7.2f} {r['acceptance']:6.2f}"
         )
     print(f"\n{'cascade method':46} {'alpha':>5} {'acc':>6} {'kept':>5} {'kept err':>8} {'compute':>7}")

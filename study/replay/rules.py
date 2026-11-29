@@ -85,7 +85,7 @@ class EmpiricalRisk:
 
 
 class IsotonicPlugIn:
-    """R1 (UCCI-style): isotonic regression maps score -> P(correct); scan down the grid while
+    """R1, the isotonic rule (UCCI-inspired): isotonic regression maps score -> P(correct); scan down the grid while
     the *estimated* accepted error (mean of 1 - p_hat over accepted calibration points) is <= alpha.
     Trusts the calibrator; has no finite-sample guarantee."""
 

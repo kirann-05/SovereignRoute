@@ -1,11 +1,18 @@
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from study.analyze import three_way_split
 from study.collect import collect
 from study.compare import (
+    CASCADE_CALIBRATIONS,
+    CASCADE_RULES,
     ProbSet,
+    align_probs,
+    cascade_method,
     cascade_rows,
     conformal_accept,
     conformal_tau,
@@ -13,11 +20,13 @@ from study.compare import (
     load_probs,
     main,
     precision_rows,
+    run_method,
     shift_rows,
     throughput,
 )
 from study.engines import MockEngine
 from study.mmlu import shots_by_subject
+from study.replay.rules import IsotonicPlugIn, LearnThenTest, grid_from_pilot
 from tests.conftest import make_items
 
 SUBJECTS = ("college_physics", "high_school_us_history", "econometrics", "professional_accounting")
@@ -42,6 +51,14 @@ def test_conformal_threshold_covers_the_gold_option_at_the_promised_rate():
     for alpha in (0.1, 0.25, 0.3):
         tau = conformal_tau(p_gold[:500], alpha)
         assert np.mean(p_gold[500:] >= tau) >= 1 - alpha - 0.03  # coverage on fresh data
+
+
+def test_conformal_threshold_is_one_rank_more_cautious_than_the_textbook_quantile():
+    p_gold = np.random.default_rng(1).permutation(np.linspace(0.001, 0.999, 300))
+    for alpha in (0.1, 0.25, 0.3):
+        k = int(np.ceil(301 * (1 - alpha)))  # textbook: the k-th smallest score
+        scores = np.sort(1 - p_gold)
+        assert conformal_tau(p_gold, alpha) == pytest.approx(1 - scores[k])  # index k is the (k + 1)-th smallest
 
 
 def test_conformal_accept_keeps_only_singleton_sets():
@@ -71,6 +88,52 @@ def test_certified_rule_keeps_its_promise_where_the_calibrate_once_baselines_are
     assert ours[0].violation <= 0.15 and ours[0].mean_risk <= 0.3
     shift = shift_rows(quant, [0.3], 0.1, 300, 100, 50, 0)
     assert len(shift) == 5 and all(0 <= r.acceptance <= 1 for r in shift)
+
+
+def test_a_kept_wrong_answer_is_always_a_miscovered_question(run_dir):
+    s = load_probs(run_dir, "S_4bit")
+    cal, test = s.take(np.arange(1000)), s.take(np.arange(1000, 3000))
+    risk, kept, miscoverage = run_method("conformal", cal, test, np.array([0.5]), 0.25, 0.1)
+    assert risk * kept <= miscoverage + 1e-12  # a wrong one-option set cannot contain the correct option
+
+
+def test_cascade_covers_three_rules_at_two_calibration_precisions(run_dir):
+    full, quant, large = align_probs(*(load_probs(run_dir, c) for c in ("S_bf16", "S_4bit", "L_4bit")))
+    rows = cascade_rows(run_dir, [0.25, 0.3], 0.1, 7, n_splits=1)
+    assert [(r["rule"], r["calibration"], r["alpha"]) for r in rows[2:]] == [
+        (rule, cal, a) for a in (0.25, 0.3) for rule in CASCADE_RULES for cal in CASCADE_CALIBRATIONS
+    ]
+    split = three_way_split(len(quant), 7)
+    test = quant.take(split.test)
+    for r in rows[2:]:  # each cell recomputed here: fitted on one precision, always deployed on the 4-bit scores
+        side = full if r["calibration"] == "BF16" else quant
+        pool = side.take(split.pool)
+        if r["rule"] == "conformal":
+            accept = conformal_accept(test, conformal_tau(pool.p_gold, r["alpha"]))
+        else:
+            fitter = IsotonicPlugIn if r["rule"] == "isotonic" else LearnThenTest
+            grid = grid_from_pilot(side.p1[split.pilot], top_acceptance=0.2)
+            accept = test.p1 >= fitter(grid).fit(pool.p1, pool.correct, r["alpha"], 0.1)
+        assert r["method"] == cascade_method(r["rule"], r["calibration"])
+        assert r["kept"] == pytest.approx(accept.mean())
+        assert r["accuracy"] == pytest.approx(np.where(accept, test.correct, large.correct[split.test]).mean())
+        if accept.any():
+            assert r["kept_error"] == pytest.approx((~test.correct[accept]).mean())
+
+
+def test_the_generated_cascade_table_matches_the_saved_comparison():
+    """The 3x2 table in the report and paper is written by make_paper_data from comparison.json, never by hand."""
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("make_paper_data", root / "paper" / "ieee" / "make_paper_data.py")
+    paper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(paper)
+    saved = json.loads((root / "runs" / "main" / "analysis" / "comparison.json").read_text(encoding="utf-8"))
+    body, macros = paper.compare_cascade_tex(saved["cascade"])
+    generated = root / "paper" / "ieee" / "generated"
+    assert (generated / "tab_compare_cascade.tex").read_text(encoding="utf-8") == body + "\n"
+    assert body.count("(BF16)") == 3 and body.count("(4-bit)") == 3  # three rules, two calibration precisions
+    assert sum(line.endswith("\\\\") for line in body.splitlines()) == 8  # the six cells and the two single models
+    assert set(macros) <= set((generated / "numbers.tex").read_text(encoding="utf-8").splitlines())
 
 
 def test_cascade_compute_follows_measured_throughput(run_dir):

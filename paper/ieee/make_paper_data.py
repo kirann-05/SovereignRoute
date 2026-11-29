@@ -272,40 +272,35 @@ def figures(cfgs: dict, budget_rows: list[dict]) -> None:
         plt.close(fig)
 
 
-CMP_METHOD = {"UCCI-style isotonic": ("Iso", "UCCI-style"), "Conformal-Cascade-style set size": ("Conf", "CC-style"),
-              "Learn-then-Test (certified)": ("Ours", r"\textbf{LTT}")}  # fmt: skip
+CMP_METHOD = {
+    "Isotonic rule (UCCI-inspired)": ("Iso", "Isotonic"),
+    "Set-size rule (one-pass, Conformal-Cascade-inspired)": ("Conf", "Set-size"),
+    "Learn-then-Test (certified)": ("Ours", r"\textbf{LTT}"),
+}
+CASCADE_TAG = {"isotonic": ("Iso", "Isotonic"), "conformal": ("Conf", "Set-size"), "ltt": ("Ours", "LTT")}
+# Macro suffix for each cascade cell. The unsuffixed names are the two simpler rules calibrated at BF16 and LTT
+# calibrated at 4-bit; "Re" is a simpler rule recalibrated at 4-bit and "Bf" is LTT calibrated at BF16.
+CASCADE_SUFFIX = {
+    ("isotonic", "BF16"): "", ("isotonic", "4-bit"): "Re",
+    ("conformal", "BF16"): "", ("conformal", "4-bit"): "Re",
+    ("ltt", "BF16"): "Bf", ("ltt", "4-bit"): "",
+}  # fmt: skip
+SINGLE_MODEL = {"Always 8B (4-bit)": ("Large", "Always 8B"), "Always 3B (4-bit)": ("Small", "Always 3B")}
 
 
-def compare_tables() -> tuple[str, str, list[str]]:
-    """Base papers' rules (as published, and recalibrated) against Learn-then-Test recalibrated; see study/compare.py."""
-    res = comparison(RUN, ALPHAS, DELTA, N_CAL, 200, DRAWS, SEED)
-    macros, rows = [], []
-    for r in res["guarantee"]:
-        mtag, mname = CMP_METHOD[r["method"]]
-        ctag = "Prec" if r["condition"].startswith("precision") else "Subj"
-        published = "calibrated at BF16" in r["condition"] or "source subjects" in r["condition"]
-        tag = f"{mtag}{ctag}{'Pub' if published else 'Re'}A{int(round(r['alpha'] * 100))}"
-        macros += [
-            macro(f"cmpViol{tag}", f"{100 * r['violation']:.0f}\\%"),
-            macro(f"cmpErr{tag}", f"{r['mean_risk']:.3f}"),
-            macro(f"cmpKept{tag}", f"{r['acceptance']:.2f}"),
-        ]
-        if abs(r["alpha"] - 0.25) < 1e-9:
-            cal = ("BF16" if ctag == "Prec" else "source") if published else ("4-bit" if ctag == "Prec" else "200 STEM")
-            rows.append(
-                (ctag, f"{mname} & {cal} & {r['mean_risk']:.3f} & {100 * r['violation']:.0f} & {r['acceptance']:.2f} \\\\")
-            )
-    body = [r"\multicolumn{5}{l}{\textit{Precision shift: deployed at 4-bit}} \\"]
-    body += [b for c, b in rows if c == "Prec"]
-    body += [r"\midrule", r"\multicolumn{5}{l}{\textit{Subject shift: deployed on STEM}} \\"]
-    body += [b for c, b in rows if c == "Subj"]
-    ctab = []
-    names = {"Always 8B (4-bit)": ("Large", "Always 8B"), "Always 3B (4-bit)": ("Small", "Always 3B"),
-             "UCCI-style isotonic, calibrated at BF16": ("Iso", "UCCI-style (BF16)"),
-             "Conformal-Cascade-style, calibrated at BF16": ("Conf", "CC-style (BF16)"),
-             "Learn-then-Test, recalibrated at 4-bit": ("Ours", r"\textbf{LTT} (4-bit)")}  # fmt: skip
-    for r in res["cascade"]:
-        tag, name = names[r["method"]]
+def compare_cascade_tex(cascade: list[dict]) -> tuple[str, list[str]]:
+    """The cascade table (two single models, then three rules x two calibration precisions at alpha 0.25)
+    and the cascade macros for every alpha, from study.compare cascade_rows."""
+    macros, table, last_rule = [], [], None
+    for r in cascade:
+        if r["rule"] is None:
+            tag, name = SINGLE_MODEL[r["method"]]
+        else:
+            base, label = CASCADE_TAG[r["rule"]]
+            tag = base + CASCADE_SUFFIX[r["rule"], r["calibration"]]
+            if r["rule"] == "ltt" and r["calibration"] == "4-bit":
+                label = rf"\textbf{{{label}}}"
+            name = f"{label} ({r['calibration']})"
         a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
         macros += [
             macro(f"ccAcc{tag}{a}", pct(r["accuracy"]) + "\\%"),
@@ -315,17 +310,49 @@ def compare_tables() -> tuple[str, str, list[str]]:
         ]
         if r["kept_error"] is not None:
             macros.append(macro(f"ccErr{tag}{a}", f"{r['kept_error']:.3f}"))
-        if r["alpha"] in (None, 0.25):
-            err = "--" if r["kept_error"] is None else f"{r['kept_error']:.3f}"
-            ctab.append(f"{name} & {pct(r['accuracy'])} & {r['kept']:.2f} & {err} & {r['compute']:.2f} \\\\")
-    macros.append(macro("ccNtest", res["cascade"][0]["n_test"]))
-    macros.append(macro("ccSplits", res["cascade"][0]["n_splits"]))
-    for r in res["cascade"]:
-        if r["method"].startswith("Learn-then-Test") or r["method"].startswith("Always 8B"):
-            tag = "Ours" if r["method"].startswith("Learn-then-Test") else "Large"
-            a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
+        if tag in ("Ours", "Large"):
             macros.append(macro(f"ccSd{tag}{a}", f"{100 * r['accuracy_sd']:.1f}"))
-    return "\n".join(body), "\n".join(ctab), macros, res
+        if r["alpha"] in (None, 0.25):
+            if r["rule"] != last_rule:
+                table.append(r"\midrule")
+                last_rule = r["rule"]
+            err = "--" if r["kept_error"] is None else f"{r['kept_error']:.3f}"
+            table.append(f"{name} & {pct(r['accuracy'])} & {r['kept']:.2f} & {err} & {r['compute']:.2f} \\\\")
+    macros.append(macro("ccNtest", cascade[0]["n_test"]))
+    macros.append(macro("ccSplits", cascade[0]["n_splits"]))
+    return "\n".join(table), macros
+
+
+def compare_tables() -> tuple[str, str, list[str], dict]:
+    """Two simpler rules (calibrated before the change, and recalibrated) against Learn-then-Test; see
+    study/compare.py. In the macro names, "Pub" marks calibration before the change (BF16, or the source
+    subjects) and "Re" calibration on the deployed model or on STEM labels."""
+    res = comparison(RUN, ALPHAS, DELTA, N_CAL, 200, DRAWS, SEED)
+    macros, rows = [], []
+    for r in res["guarantee"]:
+        mtag, mname = CMP_METHOD[r["method"]]
+        ctag = "Prec" if r["condition"].startswith("precision") else "Subj"
+        before = "calibrated at BF16" in r["condition"] or "source subjects" in r["condition"]
+        tag = f"{mtag}{ctag}{'Pub' if before else 'Re'}A{int(round(r['alpha'] * 100))}"
+        macros += [
+            macro(f"cmpViol{tag}", f"{100 * r['violation']:.0f}\\%"),
+            macro(f"cmpErr{tag}", f"{r['mean_risk']:.3f}"),
+            macro(f"cmpKept{tag}", f"{r['acceptance']:.2f}"),
+            macro(f"cmpJoint{tag}", f"{r['joint_error']:.3f}"),
+        ]
+        if r["miscoverage"] is not None:
+            macros.append(macro(f"cmpMiscov{tag}", f"{r['miscoverage']:.3f}"))
+        if abs(r["alpha"] - 0.25) < 1e-9:
+            cal = ("BF16" if ctag == "Prec" else "source") if before else ("4-bit" if ctag == "Prec" else "200 STEM")
+            rows.append(
+                (ctag, f"{mname} & {cal} & {r['mean_risk']:.3f} & {100 * r['violation']:.0f} & {r['acceptance']:.2f} \\\\")
+            )
+    body = [r"\multicolumn{5}{l}{\textit{Precision shift: deployed at 4-bit}} \\"]
+    body += [b for c, b in rows if c == "Prec"]
+    body += [r"\midrule", r"\multicolumn{5}{l}{\textit{Subject shift: deployed on STEM}} \\"]
+    body += [b for c, b in rows if c == "Subj"]
+    ctable, m = compare_cascade_tex(res["cascade"])
+    return "\n".join(body), ctable, macros + m, res
 
 
 LIVE_RUNS = {25: "live_eval.json", 15: "live_eval_alpha015.json"}  # alpha in force (percent) -> recorded run
@@ -424,6 +451,13 @@ def production_table() -> tuple[str, list[str]]:
             macro(f"prod{tag}Polls", r["egress"]["polls"]),
             macro(f"prod{tag}Seconds", r["egress"]["seconds"]),
             macro(f"prod{tag}Pfifty", f"{r['latency_ms_p50'] / 1000:.2f}"),
+        ]
+        kept_ms = np.array([q["ms"] for q in map(json.loads, qs.read_text(encoding="utf-8").splitlines()) if not q["escalated"]])
+        macros += [  # end-to-end time of the answers the small model kept (caching is not logged)
+            macro(f"prod{tag}KeptLatN", len(kept_ms)),
+            macro(f"prod{tag}KeptLatMedian", f"{np.median(kept_ms) / 1000:.2f}"),
+            macro(f"prod{tag}KeptLatPninetyfive", f"{np.percentile(kept_ms, 95) / 1000:.2f}"),
+            macro(f"prod{tag}KeptUnderSecond", pct(float((kept_ms < 1000).mean())) + "\\%"),
         ]
         free = [x["memory_free_pct"] for x in r.get("resources", []) if x.get("memory_free_pct") is not None]
         if free:

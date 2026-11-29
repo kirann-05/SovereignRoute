@@ -1,4 +1,4 @@
-"""Draw the two result charts for the Review 2 PowerPoint deck as PNGs.
+"""Draw the three result charts for the PowerPoint deck as PNGs.
 
 Images rather than native charts because Keynote drops native PowerPoint charts on import, and the deck
 must show the same thing in Keynote, PowerPoint and Google Slides. Numbers come from the generated report
@@ -81,37 +81,38 @@ def violations(m: dict[str, str]) -> None:
 
 
 def head_to_head() -> None:
-    """How often each method broke its error promise: base methods as published, Learn-then-Test recalibrated (target 0.25)."""
+    """Share of calibrations whose kept-answer error exceeded 0.25: each simpler rule calibrated before the change and
+    on the deployed setting, next to Learn-then-Test on the deployed setting. Calibration and rule effects stay apart."""
     import json
 
     res = json.loads((ROOT / "runs" / "main" / "analysis" / "comparison.json").read_text())
-    rows = [r for r in res["guarantee"] if abs(r["alpha"] - 0.25) < 1e-9]
-
-    def pick(method: str, cond: str) -> float:
-        return next(100 * r["violation"] for r in rows if r["method"].startswith(method) and r["condition"].startswith(cond))
-
-    groups = ["Model quantized\n(BF16 → 4-bit)", "Subjects changed\n(→ STEM)"]
-    prec, subj = ("precision shift, calibrated at BF16", "subject shift, calibrated on source")
-    series = [
-        ("UCCI-style (as published)", FAINT, [pick("UCCI", prec), pick("UCCI", subj)]),
-        ("Conformal Cascade-style (as published)", MUTED, [pick("Conformal", prec), pick("Conformal", subj)]),
-        (
-            "Learn-then-Test (published rule), recalibrated",
-            ACCENT,
-            [pick("Learn-then-Test", "precision"), pick("Learn-then-Test", "subject")],
-        ),
+    rows = {(r["method"], r["condition"]): 100 * r["violation"] for r in res["guarantee"] if abs(r["alpha"] - 0.25) < 1e-9}
+    iso, conf = "Isotonic rule (UCCI-inspired)", "Set-size rule (one-pass, Conformal-Cascade-inspired)"
+    ltt = "Learn-then-Test (certified)"
+    old = ("precision shift, calibrated at BF16", "subject shift, calibrated on source subjects")
+    new = ("precision shift, recalibrated at 4-bit", "subject shift, recalibrated on 200 STEM labels")
+    groups = ["Model quantized\n(BF16 to 4-bit)", "Subjects changed\n(to STEM)"]
+    series = [  # legend label, fill, hatch, method, conditions
+        ("Isotonic, calibrated before change", "white", "////", iso, old),
+        ("Isotonic, on deployed setting", FAINT, "", iso, new),
+        ("Set-size, calibrated before change", "white", "xxxx", conf, old),
+        ("Set-size, on deployed setting", MUTED, "", conf, new),
+        ("Learn-then-Test, on deployed setting", ACCENT, "", ltt, new),
     ]
-    fig, ax = plt.subplots(figsize=(6.3, 4.0), dpi=220)
-    w = 0.26
-    for i, (name, color, vals) in enumerate(series):
-        bars = ax.bar([g + (i - 1) * w for g in range(len(groups))], vals, w, color=color, label=name)
-        box = {"facecolor": "white", "edgecolor": "none", "pad": 0.5}
-        ax.bar_label(bars, fmt="%.0f%%", fontsize=11, color=INK, padding=3, bbox=box, zorder=4)
-    ax.axhline(10, color=INK, linestyle=":", linewidth=1.2, label="Allowed: 10%", zorder=2.5)
+    fig, ax = plt.subplots(figsize=(6.0, 4.0), dpi=220)
+    w = 0.18
+    for i, (name, color, hatch, method, conds) in enumerate(series):
+        vals = [rows[(method, c)] for c in conds]
+        edge = MUTED if hatch else color
+        bars = ax.bar([g + (i - 2) * w for g in range(len(groups))], vals, w, facecolor=color, edgecolor=edge,
+                      linewidth=0.8, hatch=hatch, label=name)  # fmt: skip
+        box = {"facecolor": "white", "edgecolor": "none", "pad": 0.4}
+        ax.bar_label(bars, fmt="%.0f%%", fontsize=9.5, color=INK, padding=3, bbox=box, zorder=4)
+    ax.axhline(10, color=INK, linestyle=":", linewidth=1.2, label="10%: LTT's allowance", zorder=2.5)
     ax.set_xticks(range(len(groups)), groups, fontsize=12)
-    ax.set_ylim(0, 158)
+    ax.set_ylim(0, 150)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.legend(frameon=False, fontsize=10, loc="upper left", ncol=1)
+    ax.legend(frameon=False, fontsize=9.5, loc="upper left", ncol=2, columnspacing=0.8, handlelength=1.4)
     style(ax)
     fig.tight_layout()
     fig.savefig(OUT / "head_to_head.png")

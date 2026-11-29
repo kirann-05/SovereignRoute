@@ -30,23 +30,29 @@ SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestr
 | 0:40 | **Escalated.** Second group ("The 3B model is unsure"): click one. Under 86%: the 8B answers. Open **Details**: both models' probabilities, timing. The last card is one the models get wrong, if you want to show that answers can be wrong. | Demo questions |
 | 1:30 | **Agent mode.** Switch the top toggle to *Agent*, ask again, open Details: the LangGraph trace `classify → answer_small → verify → escalate → finalize`. | Ask |
 | 2:15 | **Live evaluation.** Evaluate, 10 questions, Start (a new random sample each time; new subjects take a few seconds the first time). Say first: ten questions shows the parts working, not accuracy. Accuracy, share escalated and kept-answer error fill in as answers arrive, with every answer checked against the key, and *Outside connections: 0* throughout. | Evaluate |
-| 3:30 | **Sovereignty.** Policy and privacy: the live check lists every socket the service holds; all on loopback. Say: *the page itself loads nothing from the internet either.* | Policy and privacy |
-| 4:00 | **Results.** The same 100 held-out questions run live under both policies: target 0.15 scored 64% (kept answers wrong 15.6%), target 0.25 scored 61% (22%); no outside connection in either. Then the target table (0.15 beats always-8B: 64.2% vs 63.9%, 20 splits), then the head-to-head with the base papers (their rules break the promise in 92 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
+| 3:30 | **Sovereignty.** Policy and privacy: the live check lists the sockets the service holds at that moment; none to another machine. Say its limits: it polls, so it can miss short connections, and it does not see DNS lookups made by the operating system. *The page itself loads nothing from the internet.* | Policy and privacy |
+| 4:00 | **Results.** The same 100 held-out questions run live under both policies: target 0.15 scored 64% (kept answers wrong 15.6%), target 0.25 scored 61% (22%); no outside connection was seen in either run's checks. Then the target table (an offline 20-split average at 0.15: 64.2% against 63.9% for always-8B, about the same), then the comparison with rules based on published methods: with calibration reused from the 16-bit model or from other subjects, the two simpler rules went over the 25% limit in 92 to 100% of calibrations; calibrated on the deployed setting, 56 to 96%; Learn-then-Test on the deployed setting, 4 to 7% (after the subject change it kept only 12% of questions). Neither published system was reproduced. | Results |
 | 4:45 | **Training, evaluation, tests in the editor.** VS Code, the notebook: *Run All* (about a minute). Calibration fit, reliability diagram, the difficulty predictor's training and learning curve, then the full test suite runs in the last cell. | VS Code |
 
 ## What to say about the numbers
 
 - A run of 10 or 25 questions **shows the parts working together; it is not an accuracy claim.** Small samples land
-  either side of the long-run figures. The claim rests on the recorded 100-question run and on the study (3,000
-  questions, 20 random splits).
-- The target (15% in the live service, 25% in the study's headline) is on **answers the 3B model keeps**, over many
-  calibrations, with at most a 10% chance of missing it.
-- **Why 0.15?** The target is a setting. Tightening it from 0.25 to 0.15 cut kept-answer error from 20.8% to 9.5% and
-  lifted accuracy from 63.0% to 64.2%, slightly above always using the 8B (63.9%), because on the questions the 3B
-  is surest of it is right slightly more often than the 8B. The cost: the 8B runs on about 70% of questions, not 52%.
-- **Why not the 8B 8-bit model?** It is more accurate (cascade 65.0%, better in 20 of 20 splits) but with the 3B it
-  does not fit in the GPU memory of a 16 GB Mac: live answers took 30 to 45 s. A 24 GB machine would run it.
-  It does not promise any single answer is right.
+  either side of the long-run figures, and no single run confirms or disproves the promise.
+- The demo questions are curated: 13 picked from 36 tried on the live service.
+- The target (15% in the live service, 25% in the study's headline) limits the long-run error of **answers the 3B model
+  keeps**. With at least 90% probability over the draw of calibration questions, the chosen threshold meets it, if the
+  candidate thresholds were fixed without those questions, calibration and later questions are random draws from one
+  source, and the model and prompt are the same. It does not promise any single answer or batch is right. The 15% target
+  was chosen after seeing results on the same logs, so that probability does not cover the choice.
+- **Why 0.15?** The target is a setting. In the offline 20-split replay (not the single deployed threshold), tightening
+  it from 0.25 to 0.15 cut mean kept-answer error from 20.8% to 9.5%. Cascade accuracy went from 63.0% to 64.2%, about
+  the same as always using the 8B (63.9%). The cost: the 8B runs on about 71% of questions, not 52%.
+- **Neither UCCI nor Conformal Cascade was reproduced.** Neither paper promises a limit on the error of kept answers.
+  On the same 4-bit data (target 0.25), Learn-then-Test had the lowest kept-answer error (21.3% against 25.4% isotonic
+  and 26.0% set-size) but kept fewer answers and used more compute.
+- **Why not the 8B 8-bit model?** Offline, at the 25% target, it is more accurate (cascade 65.0%, better in 20 of 20
+  splits). Beside the 3B model the 16 GB Mac paged heavily in informal trials and was too slow to use; timings were not
+  saved.
 - Latency on a fanless laptop is an indication, not a benchmark.
 
 ## If something goes wrong

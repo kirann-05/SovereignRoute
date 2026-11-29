@@ -45,4 +45,4 @@ Model fails while answering & Returned as an error with code 500. \\
 \end{table}
 
 \subsection{Limits and Trade-offs}
-The two 4-bit models use about 6.3\,GB of the 12.7\,GB available, so both stay in memory. The 8-bit large model alone takes 8.5\,GB and cannot comfortably stay beside the small one. Each model handles one request at a time. A subject that is not in the prompt cache needs its worked examples prepared first, about 0.6 seconds for the small model. These limits suit one person on one machine (assumption A4).
+The weights of the two 4-bit models total about 6.3\,GB (prompt caches are extra), within the 12.7\,GB limit, so both are kept loaded. The 8-bit large model alone takes 8.5\,GB and cannot comfortably stay beside the small one. Each model handles one request at a time. A subject that is not in the prompt cache needs its worked examples prepared first, which makes that answer slower. These limits suit one person on one machine (assumption A4).

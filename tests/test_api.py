@@ -220,6 +220,8 @@ def test_sovereignty_flags_an_outside_peer_and_accepts_loopback():
 
 def test_sovereignty_runs_against_the_real_operating_system(client):
     body = client.get("/sovereignty").json()  # lsof on this machine; the test client opens no sockets
+    if body.get("available") is False:  # a sandbox can block lsof; report that as not checked, never as passed
+        pytest.skip(f"lsof cannot run here: {body.get('reason')}")
     assert set(body) >= {"clean", "checked_at", "pid", "sockets", "external", "exposed_listeners"}
 
 

@@ -1,6 +1,6 @@
 \section{System Requirements}\label{sec:req}
 \subsection{Stakeholders and Use Cases}
-Three kinds of user deal with the system (Figure~\ref{fig:usecases}). A \emph{client}, a person or program, asks questions. The \emph{operator} collects test data, sets the rule and checks the service. The \emph{auditor} checks that the rule was set properly and that no data leaves the machine.
+Three kinds of user deal with the system (Figure~\ref{fig:usecases}). A \emph{client}, a person or program, asks questions. The \emph{operator} collects test data, sets the rule and checks the service. The \emph{auditor} checks how the rule was set and what the connection monitor reports.
 
 \begin{figure}[ht]
 \centering
@@ -29,9 +29,9 @@ FR-4 & Set the rule from labelled answers of the model as deployed, for a chosen
 FR-5 & Report the rule in force and whether it has been calibrated. & \cite{routenlp2026}, auditor need & M1 & \code{test_api} \\
 FR-6 & Run either with the real local models or with a predictable stand-in model, chosen by a setting. & Constraint C6 & M4 & \code{test_backend}, live run \\
 FR-7 & Collect labelled answers from a model at a chosen precision, without needing the network and with the ability to resume after an interruption. & Lesson L4 & M6 & \code{test_collect}, \code{test_records} \\
-FR-8 & Measure how far the guarantee weakens when the precision or the subject area changes, and how many new labels restore it. & Lesson L3 \cite{cc2026,kotte2026ucci,dscp2025,zellinger2024} & M6 & \code{test_analyze}, \code{test_ltt_validity} \\
+FR-8 & Measure how far the guarantee weakens when the precision or the subject area changes, and how the rule behaves as new labels are added. & Lesson L3 \cite{cc2026,kotte2026ucci,dscp2025,zellinger2024} & M6 & \code{test_analyze}, \code{test_ltt_validity} \\
 FR-9 & Make the same decision as a LangGraph workflow that records every step it takes. & Team decision & M5 & \code{test_router} \\
-FR-10 & Detect any connection from the service to anything other than this machine. & Sovereignty need & M7 & \code{test_egress_monitor} \\
+FR-10 & Report any connection from the service to another machine that is open when the monitor checks. & Sovereignty need & M7 & \code{test_egress_monitor} \\
 FR-11 & Evaluate the running service from outside, reporting accuracy, how often it escalates, and typical and slow response times. & Operator need & M8 & \code{test_harness} \\
 FR-12 & Check that a stored model file is complete and has not been changed. & Reproducibility & M6 & \code{test_verify_model} \\
 \bottomrule
@@ -40,7 +40,7 @@ FR-12 & Check that a stored model file is complete and has not been changed. & R
 \subsection{Non-functional Requirements}
 Table~\ref{tab:nfr} says how well the system must do it, and how that is checked.
 
-\begingroup\footnotesize\begin{longtable}{L{1.3cm}L{2.6cm}L{4.6cm}L{5.3cm}}
+\begingroup\footnotesize\setstretch{1.2}\begin{longtable}{L{1.3cm}L{2.4cm}L{5.0cm}L{5.1cm}}
 \caption{Non-functional requirements with measurable targets.}\label{tab:nfr}\\
 \toprule
 ID & Quality & Target & How it is checked \\
@@ -51,14 +51,14 @@ ID & Quality & Target & How it is checked \\
 \midrule
 \endhead
 NFR-1 & Statistical reliability & When test questions resemble calibration questions, the certified rule misses its target in no more than a share $\delta$ of calibrations. & A repeated-draw test and a check on real data (Table~\ref{tab:realguarantee}). \\
-NFR-2 & Sovereignty & No connection from the service to anything other than the local machine while it answers. & The monitor's report, and offline mode forced when models load. \\
-NFR-3 & Performance & The small model answers a question in under one second once its worked examples are cached. & Measured at 0.16\,s for a 150-token question. \\
+NFR-2 & Sovereignty & The monitor sees no connection from the service to another machine while it answers. & The polling report (evidence only; it cannot show that there was none), and loading models from local files. \\
+NFR-3 & Performance & The small model answers a question in under one second once its worked examples are cached. & Kept answers in live runs, end to end: median \prodArcKeptLatMedian\,s (ARC) and \prodMmluKeptLatMedian\,s (MMLU), with \prodArcKeptUnderSecond{} and \prodMmluKeptUnderSecond{} within 1\,s. Cached subjects are not separated, so only partly shown. \\
 NFR-4 & Operational reliability & No finished record is lost if a run is interrupted, and if the target cannot be met the service escalates everything instead of accepting everything. & \code{test_collect}, \code{test_policy}. \\
 NFR-5 & Maintainability & Modules sit behind clear interfaces, the code passes the linter, and tests cover at least 80\% of lines overall and 95\% of the service. & The linter and the coverage report (Chapter~\ref{chap:testing}). \\
 NFR-6 & Portability & Runs on an Apple Silicon laptop with 16\,GB. The stand-in mode runs anywhere, and the whole project archives to a few megabytes. & The archive script and the stand-in test suite. \\
 NFR-7 & Reproducibility & Software versions, tools and model versions are pinned, random seeds are fixed, and the same input gives the same output in stand-in mode. & Lock files and \code{test_collect}. \\
-NFR-8 & Security and privacy & Request sizes are limited, no secrets are stored in the code, and the service does not log questions. & \code{test_api} and a scan of the repository. \\
-NFR-9 & Usability & The interface documents itself, errors are explained in plain words, and every command-line tool has a help option. & The \code{/docs} page and \code{test_api}. \\
+NFR-8 & Security and privacy & Request sizes are limited, no secrets are stored in the code, and the service does not log questions. & \code{test_api} (size limits); code inspection for logging and secrets (no automated test). \\
+NFR-9 & Usability & The interface documents itself, errors are explained in plain words, and the command-line tools in Table~\ref{tab:libs} have a help option. & The \code{/docs} page; error cases in \code{test_api}; each help option run by hand. \\
 NFR-10 & Scalability within limits & One machine, one copy of each model in memory, and one request at a time per model, with these limits stated openly. & The design in Section~\ref{sec:arch}. \\
 \bottomrule
 \end{longtable}\endgroup

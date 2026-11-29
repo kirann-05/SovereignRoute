@@ -328,7 +328,7 @@ tr.fresh { animation: in 220ms var(--ease) both; }
         <div class="thread" id="thread" aria-live="polite">
           <div class="welcome" id="welcome">
             <h1>What would you like to ask?</h1>
-            <p>A small local model answers first. If it is not confident enough, a larger local model takes over. Nothing leaves this machine.</p>
+            <p>A small local model answers first. If it is not confident enough, a larger local model takes over. Both models run on this machine.</p>
             <div class="suggestions" id="suggestions"></div>
             <button class="btn" type="button" style="margin-top:16px" onclick="show('demo')">More demo questions</button>
           </div>
@@ -406,23 +406,23 @@ tr.fresh { animation: in 220ms var(--ease) both; }
     <section class="view" id="view-policy" hidden aria-label="Policy and privacy">
       <div class="scroll"><div class="page">
         <h1>Policy and privacy</h1>
-        <p class="lede">How the workbench decides which model to trust, and how to check that nothing leaves this machine.</p>
+        <p class="lede">How the workbench decides which model to trust, and how to check for connections to other machines.</p>
         <div class="section">
           <h2>Live sovereignty check</h2>
-          <p class="sub">Lists every network socket the service process and its children hold right now, and flags any connection the service opens to another machine. Requests coming in to the service (in a container, from the host) are listed separately. It refreshes every few seconds while this page is open.</p>
+          <p class="sub">Lists every network socket the service process and its children hold right now, and flags any connection the service opens to another machine. Requests coming in to the service (in a container, from the host) are listed separately. It refreshes every few seconds while this page is open. A check can miss short connections and does not see DNS lookups made by the operating system.</p>
           <div id="sov"></div>
           <button class="btn" id="sov-now" type="button">Check now</button>
         </div>
         <div class="section">
           <h2>Deferral policy in force</h2>
-          <p class="sub">The small model's answer is kept when its confidence is at least the threshold. Otherwise the large model answers. A calibrated policy promises that, in at least 1 &minus; &delta; of calibrations, the kept answers are wrong at most &alpha; of the time.</p>
+          <p class="sub">The small model's answer is kept when its confidence is at least the threshold. Otherwise the large model answers. For a calibrated policy, with probability at least 1 &minus; &delta; over the draw of calibration questions, the long-run share of wrong answers among those kept is at most &alpha;. This needs candidate thresholds fixed without those questions, calibration and later questions drawn at random from one source, and the same model and prompt. It promises nothing about a single answer or batch. A target chosen after seeing results, as the 15% target was, is not covered by that probability.</p>
           <dl class="kv" id="policy"></dl>
         </div>
         <div class="section">
           <h2>Watching over a longer window</h2>
-          <p class="sub">Both models load from local files with network access switched off, the service listens on this machine only, and this page fetches nothing from the internet. A snapshot can miss a connection that opens and closes between checks, so for a longer record run the egress monitor in a second terminal:</p>
+          <p class="sub">Both models load from local files, the service listens on this machine only, and this page fetches nothing from the internet. A snapshot can miss a connection that opens and closes between checks, so for a longer record run the egress monitor in a second terminal:</p>
           <pre>uv run python -m sovereignty.egress_monitor --pid $(pgrep -f "uvicorn --factory" | head -1) --children --seconds 30</pre>
-          <p class="note">Expected result: clean, no connection to anything but this machine.</p>
+          <p class="note">A clean report means no outside connection was seen at the times checked. It is evidence, not proof.</p>
         </div>
       </div></div>
     </section>
@@ -532,8 +532,8 @@ async function loadSubjects() {
   const { subjects } = await getJSON("/subjects");
   const groups = {};
   for (const s of subjects) (groups[s.group] ||= []).push(s.name);
-  // "General" first and selected: MMLU's general category, which the 1,165-question ARC run used and where the 15%
-  // promise held. Specific subjects follow, grouped, for when the subject is known.
+  // "General" first and selected: MMLU's general category, which the 1,165-question ARC run used (kept-answer error
+  // was within 15% there). Specific subjects follow, grouped, for when the subject is known.
   const label = { stem: "STEM", humanities: "Humanities", social_sciences: "Social sciences", other: "Other" };
   $("#subject").replaceChildren(h("option", { value: "miscellaneous" }, "General (any topic)"),
     ...Object.entries(groups).map(([g, names]) => h("optgroup", { label: `${label[g] || nice(g)}: specific subjects` },
@@ -664,7 +664,7 @@ async function loadDemo() {
   try { demoData = await getJSON("/demo/questions"); } catch (e) { $("#demo-list").replaceChildren(h("p", { class: "error" }, "Could not load the demo questions: " + e.message)); return; }
   const qs = demoData.questions || [];
   if (!qs.length) { $("#demo-list").replaceChildren(h("p", { class: "note" }, "No demo questions yet. Run scripts/pick_demo_questions.py with the real models.")); return; }
-  if (demoData.tested) $("#demo-lede").textContent = `Questions the policy never saw, each tested on the live models on ${demoData.tested}. Click one to ask it now.`;
+  if (demoData.tested) $("#demo-lede").textContent = `Questions the policy never saw, picked from those tried on the live models on ${demoData.tested}, so they are examples and not a measure of accuracy. Click one to ask it now.`;
   const groups = [
     ["The 3B model is sure, so it answers", (q) => q.expected_route === "small" && q.right_when_tested, "kept"],
     ["The 3B model is unsure, so the 8B model answers", (q) => q.expected_route === "large" && q.right_when_tested, "esc"],
@@ -708,11 +708,11 @@ async function checkSovereignty() {
     const r = await getJSON("/sovereignty");
     if (r.available === false) throw new Error(r.reason || "unknown reason");
     const t = new Date(r.checked_at).toLocaleTimeString();
-    $("#st-net").replaceChildren(h("span", { class: "dot " + (r.clean ? "on" : "off") }), r.clean ? "No outside connections" : `${r.external.length} outside connection(s)`);
+    $("#st-net").replaceChildren(h("span", { class: "dot " + (r.clean ? "on" : "off") }), r.clean ? "No outside connection seen" : `${r.external.length} outside connection(s)`);
     const box = $("#sov");
     if (box) box.replaceChildren(h("div", { class: "check " + (r.clean ? "ok" : "no") },
       h("span", { class: "big" }, icon(r.clean ? ICON.shield : ICON.alert)),
-      h("div", {}, h("h3", {}, r.clean ? "Clean: no connection to anything but this machine" : `${r.external.length} connection(s) to another machine`),
+      h("div", {}, h("h3", {}, r.clean ? "Clean at this check: no connection to another machine seen" : `${r.external.length} connection(s) to another machine`),
         h("p", { class: "num" }, `Checked ${t} · process ${r.pid} · ${r.sockets} socket${r.sockets === 1 ? "" : "s"} open${r.clean ? ", none opened by the service to another machine" : ""}${(r.inbound_clients || []).length ? ` · ${r.inbound_clients.length} client(s) connected in from another address (requests to the service, not egress)` : ""}${r.exposed_listeners.length ? ` · listening on all interfaces` : ""}`),
         r.external.length ? h("ul", {}, r.external.map((x) => h("li", {}, x))) : null)));
     return r;
@@ -852,45 +852,50 @@ function production(runs, stress) {
       h("tbody", {}, runs.map((r) => h("tr", {}, h("td", {}, r.label), h("td", { class: "r num" }, r.summary.questions.toLocaleString()), h("td", { class: "r num" }, ci(r.summary.accuracy)),
         h("td", { class: "r num" }, pct(r.summary.small_alone_accuracy.rate, 1)), h("td", { class: "r num" }, ci(r.summary.kept_error)), h("td", { class: "r num" }, r.summary.errors),
         h("td", { class: "r num" }, r.egress ? (r.egress.clean ? `none (${r.egress.polls.toLocaleString()} checks)` : r.egress.violations.length) : NA)))))));
-    parts.push(h("p", { class: "note" }, "ARC-Challenge is grade-school science exam questions from a different source (AI2). The policy was calibrated on MMLU only and was not changed; every ARC question was sent under MMLU's general category, chosen before any result was seen. The 8B model answered only the escalated questions, so its accuracy alone on these sets is not known."));
+    parts.push(h("p", { class: "note" }, "ARC-Challenge is grade-school science exam questions from a different source (AI2): the 1,165 four-option questions of its 1,172-question test split (the other 7 were skipped). The policy was calibrated on MMLU only and was not changed; every ARC question was sent under MMLU's general category, chosen before any result was seen. The 8B model answered only the escalated questions, so its accuracy alone on these sets is not known."));
   }
   if (stress) {
     const fails = stress.robustness.filter((r) => !r.passed);
-    parts.push(h("p", { class: "callout", style: "margin-top:22px" }, h("strong", {}, `Hostile and malformed input: ${stress.robustness_passed} of ${stress.robustness_total} checks passed. `),
-      "Empty, oversized and malformed requests were refused with a clear error; non-English text, HTML and a prompt-injection attempt were answered normally (the injection did not change the answer); the service stayed healthy after every one."));
+    parts.push(h("p", { class: "callout", style: "margin-top:22px" }, h("strong", {}, `Robustness check: ${stress.robustness_passed} of ${stress.robustness_total} requests got the expected status and left the service healthy. `),
+      "They were 2 ordinary, 16 malformed or invalid, and 4 unusual but valid requests. Answers were not scored, and this is not a security audit. In the one prompt-injection attempt the text asked for option D and the service answered A, the correct option; one attempt does not show resistance to prompt injection."));
     if (fails.length) parts.push(h("p", { class: "error" }, "Failed: " + fails.map((f) => `${f.case} (${f.status})`).join(", ")));
     parts.push(h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Users at once"), h("th", { class: "r" }, "Questions a minute"), h("th", { class: "r" }, "Median time"), h("th", { class: "r" }, "95th percentile"), h("th", { class: "r" }, "Errors"))),
       h("tbody", {}, stress.concurrency.map((c) => h("tr", {}, h("td", {}, c.clients), h("td", { class: "r num" }, c.throughput_per_min), h("td", { class: "r num" }, `${fix(c.p50_ms / 1000, 2)} s`), h("td", { class: "r num" }, `${fix(c.p95_ms / 1000, 2)} s`), h("td", { class: "r num" }, c.errors)))))));
-    parts.push(h("p", { class: "note" }, "Concurrent users share the two models, so requests queue: throughput grows with users while each answer takes longer. Measured with one subject's prompt already cached; the first question in a new subject takes longer."));
+    parts.push(h("p", { class: "note" }, "Concurrent users share the two models, so requests queue. One run with 6 questions per user, all from one subject whose prompt was already cached; the first question in a new subject takes longer. Not a controlled speed benchmark."));
   }
-  return section("Production tests", "The deployed service under the policy in force, on more questions, on a dataset it was never calibrated on, and under hostile input and concurrent users.", ...parts);
+  return section("Production tests", "The deployed service under the policy in force: on more questions, on a dataset it was never calibrated on, in a robustness check and with concurrent users.", ...parts);
 }
+const RULES = { isotonic: "Isotonic rule (UCCI-inspired)", conformal: "Set-size rule (one-pass, Conformal-Cascade-inspired)", ltt: "Learn-then-Test" };
 function headToHead(cmp) {
   const g = cmp.guarantee.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);
-  const published = (r) => /calibrated at BF16|source subjects/.test(r.condition);
-  const label = (r) => r.method.startsWith("Learn-then-Test") ? "Learn-then-Test, recalibrated" : (r.method.startsWith("UCCI") ? "UCCI-style" : "Conformal Cascade-style") + ", as published";
+  const isLtt = (r) => r.method.startsWith("Learn-then-Test");
+  const calibration = (r) => r.condition.includes("calibrated at BF16") ? "calibrated at 16-bit" : r.condition.includes("source subjects") ? "calibrated on other subjects"
+    : r.condition.startsWith("precision") ? "calibrated at 4-bit" : "calibrated on 200 STEM labels";
+  const label = (r) => `${isLtt(r) ? "Learn-then-Test" : r.method}, ${calibration(r)}`;
   const grid = h("div", { class: "hbars" });
-  for (const [title, key] of [["Model quantized (full precision to 4-bit)", "precision"], ["Subjects changed (to STEM)", "subject"]]) {
+  for (const [title, key] of [["Model quantized (16-bit calibration reused at 4-bit)", "precision"], ["Subjects changed (to STEM)", "subject"]]) {
     grid.append(h("div", { class: "g" }, title));
-    for (const r of g.filter((x) => x.condition.startsWith(key) && (published(x) || x.method.startsWith("Learn-then-Test")))) {
+    for (const r of g.filter((x) => x.condition.startsWith(key))) {
       grid.append(h("span", { class: "lab" }, label(r)),
-        h("div", { class: "t", role: "img", "aria-label": `${label(r)}: ${pct(r.violation)}` }, h("i", { class: r.method.startsWith("Learn-then-Test") ? "ours" : "", style: `width:${(100 * r.violation).toFixed(1)}%` }), h("span", { class: "lim", "aria-hidden": "true" })),
+        h("div", { class: "t", role: "img", "aria-label": `${label(r)}: ${pct(r.violation)}` }, h("i", { class: isLtt(r) ? "ours" : "", style: `width:${(100 * r.violation).toFixed(1)}%` }), h("span", { class: "lim", "aria-hidden": "true" })),
         h("span", { class: "v" }, pct(r.violation)));
     }
   }
-  const ours = g.filter((r) => r.method.startsWith("Learn-then-Test")).map((r) => pct(r.violation));
-  return section("Does the error promise survive deployment?", "Promise: the 3B model's kept answers are wrong at most 25% of the time, in at least 90% of calibrations.",
-    h("p", { class: "callout" }, "Calibrated the way the base papers publish them, both methods break the promise once the model is quantized or the subjects change. ", h("strong", {}, `Learn-then-Test, a published certified rule, recalibrated on the deployed setting, breaks it in ${ours.join(" and ")}, inside the 10% allowed.`)),
-    grid, h("p", { class: "note" }, `Share of ${cmp.settings.draws} calibrations that broke the promise; the line marks the 10% allowed. Base methods re-implemented on the same logs and splits with single-pass scores.`));
+  const stem = g.find((r) => isLtt(r) && r.condition.startsWith("subject"));
+  return section("Comparison with rules based on published methods", "Common yardstick: the share of calibrations in which more than 25% of the 3B model's kept answers were wrong. This is this project's requirement, not a promise made by UCCI or Conformal Cascade.",
+    h("p", { class: "callout" }, "Calibration and rule have separate effects: compare each simpler rule before and after it is calibrated on the deployed setting, then compare rules on that setting. Only Learn-then-Test is built to keep this share within 10%. The other two are not built for that level, so these shares alone do not test their aims. On average the isotonic rule's kept error was still above 25%, and the set-size rule missed its coverage aim when its calibration was reused."),
+    grid, h("p", { class: "note" }, `Share of ${cmp.settings.draws} calibrations over the limit; the line marks Learn-then-Test's 10% allowance.${stem ? ` After the subject change, Learn-then-Test kept only ${pct(stem.acceptance)} of questions.` : ""} Neither published system is reproduced: these are simpler one-pass rules run on the same logs. Reusing a 16-bit calibration at 4-bit is a scenario constructed in this project.`));
 }
 function endToEnd(cmp) {
   const rows = cmp.cascade.filter((r) => r.alpha === null || Math.abs(r.alpha - 0.25) < 1e-9);
-  const name = { "Always 8B (4-bit)": "Always the 8B model", "Always 3B (4-bit)": "Always the 3B model", "UCCI-style isotonic, calibrated at BF16": "UCCI-style", "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Learn-then-Test, recalibrated at 4-bit": "Learn-then-Test, recalibrated" };
+  const base = { "Always 8B (4-bit)": "Always the 8B model", "Always 3B (4-bit)": "Always the 3B model" };
+  const name = (r) => r.rule ? `${RULES[r.rule]}, calibrated at ${r.calibration === "BF16" ? "16-bit" : "4-bit"}` : base[r.method] || r.method;
+  const ours = (r) => r.rule === "ltt" && r.calibration === "4-bit";
   const n = rows[0] && rows[0].n_splits;
-  return section("End to end with the 8B model", n ? `Average of ${n} random splits, ${rows[0].n_test} test questions each.` : null,
+  return section("End to end with the 8B model", n ? `Target 25%. Three rules, each calibrated on the 16-bit and on the 4-bit 3B model and used on the 4-bit models. Average of ${n} random splits, ${rows[0].n_test} test questions each.` : null,
     h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Method"), h("th", { class: "r" }, "Accuracy"), h("th", { class: "r" }, "Kept by 3B"), h("th", { class: "r" }, "Kept answers wrong"), h("th", { class: "r" }, "Compute vs 8B"))),
-      h("tbody", {}, rows.map((r) => h("tr", { class: r.method.startsWith("Learn-then-Test") ? "ours" : "" }, h("td", {}, name[r.method] || r.method), h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept)), h("td", { class: "r" }, r.kept_error === null ? NA : pct(r.kept_error)), h("td", { class: "r" }, pct(r.compute))))))),
-    h("p", { class: "note" }, "Learn-then-Test, recalibrated, stays within a point of the 8B model's accuracy, keeps its promise, and uses less compute. The base methods save more compute, but their kept answers are wrong more often than promised."));
+      h("tbody", {}, rows.map((r) => h("tr", { class: ours(r) ? "ours" : "" }, h("td", {}, name(r)), h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept)), h("td", { class: "r" }, r.kept_error === null ? NA : pct(r.kept_error, 1)), h("td", { class: "r" }, pct(r.compute))))))),
+    h("p", { class: "note" }, "Calibrating on the deployed 4-bit model lowered kept-answer error for all three rules. On the same 4-bit data Learn-then-Test had the lowest kept-answer error, but kept fewer answers and used more compute. The isotonic rule and Learn-then-Test use the same score, so they differ only in where the line falls. This does not show that it beats either published system. Kept-answer error here pools all splits."));
 }
 function largeTier(rows) {
   const r25 = rows.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);
@@ -900,7 +905,7 @@ function largeTier(rows) {
     h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Escalate to"), h("th", { class: "r" }, "Cascade accuracy"), h("th", { class: "r" }, "That model alone"), h("th", { class: "r" }, "Kept answers wrong"), h("th", { class: "r" }, "Better in"))),
       h("tbody", {}, r25.map((r, i) => h("tr", { class: i === r25.length - 1 ? "ours" : "" }, h("td", {}, label[r.large] || r.large), h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.always_large_accuracy, 1)), h("td", { class: "r" }, pct(r.kept_error, 1)),
         h("td", { class: "r" }, i === 0 ? "baseline" : `${r.splits_better} of ${r.n_splits} splits`)))))),
-    h("p", { class: "note" }, "The 8-bit build is the more accurate 8B model, and escalating to it lifts the cascade without touching the error promise on the kept answers. It is measured on the logs, not deployed: with the 3B model it needs more memory than this 16 GB laptop gives the GPU (live answers took 30 to 45 seconds), so the live service escalates to the 4-bit build. A machine with 24 GB or more would run it."));
+    h("p", { class: "note" }, "Target 25%. The 8-bit build is the more accurate 8B model, and escalating to it lifts the cascade without changing which answers are kept. It is measured on the logs, not deployed: beside the 3B model, this 16 GB laptop paged heavily in informal trials and was too slow to use (timings were not saved), so the live service escalates to the 4-bit build. A machine with more memory is needed."));
 }
 function targets(rows) {
   const live = rows.filter((r) => r.large === "L_4bit");
@@ -910,7 +915,7 @@ function targets(rows) {
       h("tbody", {}, live.map((r) => h("tr", { class: Math.abs(r.alpha - (currentAlpha ?? 0.25)) < 1e-9 ? "ours" : "" }, h("td", {}, fix(r.alpha, 2) + (Math.abs(r.alpha - (currentAlpha ?? 0.25)) < 1e-9 ? " (in force)" : "")),
         h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept_error, 1)), h("td", { class: "r" }, pct(r.kept)),
         h("td", { class: "r" }, r.compute === null || r.compute === undefined ? NA : `${fix(r.compute, 2)}×`)))))),
-    h("p", { class: "note" }, `Always asking the 8B model scores ${pct(live[0].always_large_accuracy, 1)}. Every row keeps its own promise: the kept-answer error stays under its target. The 3B model runs on every question, so at strict targets the cascade costs about as much as the 8B model alone (1.00×); what it adds there is a certified fast path, not a saving.`));
+    h("p", { class: "note" }, `Always asking the 8B model scores ${pct(live[0].always_large_accuracy, 1)}. These are offline averages over the splits, not the single deployed threshold; in each row the mean kept-answer error is under its target (an unweighted mean over splits, so it differs slightly from the pooled figure above). The 15% target was chosen after seeing these results. The 3B model runs on every question, so at strict targets the cascade costs about as much as the 8B model alone (about 1.01× at 15%); what it adds there is a share of answers from the small model under a Learn-then-Test threshold, and the stated probability does not cover a target chosen after seeing results, not a saving.`));
 }
 function models(rows) {
   const label = { S_bf16: "3B, full precision", S_4bit: "3B, 4-bit", L_8bit: "8B, 8-bit", L_4bit: "8B, 4-bit" };

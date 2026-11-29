@@ -97,7 +97,7 @@ print(f"mean confidence {s.msp.mean():.3f} vs accuracy {s.accuracy:.3f}: over-co
 
 The questions are split into a pilot part (places the candidate thresholds), a calibration part (fits the rule) and
 a held-out test part (evaluates it). Four rules are fitted for a target error of **α = 0.25** with **δ = 0.10**:
-a fixed threshold, the plug-in empirical rule, the isotonic rule (UCCI-style) and Learn-then-Test (Angelopoulos et al., 2021)."""),
+a fixed threshold, the plug-in empirical rule, the isotonic rule (UCCI-inspired) and Learn-then-Test (Angelopoulos et al., 2021)."""),
     ("code", """from study.analyze import three_way_split
 from study.replay.rules import EmpiricalRisk, FixedThreshold, IsotonicPlugIn, LearnThenTest, grid_from_pilot
 
@@ -113,12 +113,13 @@ for rule in (FixedThreshold(0.9), EmpiricalRisk(grid), IsotonicPlugIn(grid), Lea
     keep = test_s >= theta
     err = (~test_c[keep]).mean() if keep.any() else 0.0
     print(f"{rule.name:22} {theta:9.4f} {keep.mean():11.1%} {err:28.3f}")"""),
-    ("md", """## 4. Evaluation: does each rule keep its promise?
+    ("md", """## 4. Evaluation: how often does each rule go over the target?
 
-One calibration can be lucky. The promise is *"error at most α in at least 90% of calibrations"*, so the calibration is
-repeated 1,000 times. Each time the questions are split afresh: a pilot places the thresholds, 300 questions drawn from
-the rest calibrate the rule, and the error is measured on that rest. A rule keeps its promise if it breaks α in at most
-10% of the repeats."""),
+One calibration can be lucky. The requirement is *"error of kept answers at most α in at least 90% of calibrations"*,
+so the calibration is repeated 1,000 times. Each time the questions are split afresh: a pilot places the thresholds, 300 questions drawn from
+the rest calibrate the rule, and the error is measured on all of that rest, including the questions drawn. Only
+Learn-then-Test is built to break α in at most 10% of the repeats. The plug-in and isotonic rules only estimate an
+average error and carry no such allowance, so it is expected that they go over α often."""),
     ("code", """from study.replay.experiment import resplit
 from study.replay.metrics import SelectiveOracle
 
@@ -133,7 +134,7 @@ for _ in range(1000):
     for name, rule in zip(names, (EmpiricalRisk(grid_b), IsotonicPlugIn(grid_b), LearnThenTest(grid_b)), strict=True):
         stats_by_rule[name].append(oracle.stats(rule.fit(items.score[cal], items.correct[cal], ALPHA, DELTA)))
 fig, ax = plt.subplots(figsize=(7, 3.2))
-print(f"{'rule':22} {'broke the promise':>18} {'mean kept by 3B':>16}")
+print(f"{'rule':22} {'went over target':>18} {'mean kept by 3B':>16}")
 for name, color in zip(names, ("#9aa9ad", "#4b6b73", "#0f766e"), strict=True):
     stats = stats_by_rule[name]
     risks = np.array([st.risk for st in stats])
@@ -144,38 +145,60 @@ ax.set_xlabel("error of the kept answers on held-out questions")
 ax.set_ylabel("calibrations")
 ax.legend()
 plt.show()"""),
-    ("md", """## 5. Deployment changes, and the head-to-head with the base papers
+    ("md", """## 5. Deployment changes, and a comparison with rules based on published methods
 
-On-premise deployments **quantize** the model and serve **different questions** than the calibration data. Below,
-the base papers' rules (UCCI-style isotonic, Conformal-Cascade-style set size), calibrated the way they publish them
-(once, at full precision or on the original subjects), are compared with Learn-then-Test, a published certified rule, recalibrated on
-the deployed 4-bit model or on 200 in-domain labels."""),
+On-premise deployments **quantize** the model and serve **different questions** than the calibration data. Neither
+UCCI (Kotte, 2026) nor Conformal Cascade (Dou et al., 2026) is reproduced here. Two simpler one-pass rules, each
+based on one part of them, are run next to Learn-then-Test (a published certified rule, not ours):
+
+* **Isotonic rule (UCCI-inspired)**: an isotonic map from the highest option probability, with a limit on the
+  *estimated* error of kept answers. UCCI itself uses a token-margin score and picks the cheapest threshold that meets
+  a target cascade accuracy.
+* **Set-size rule (one-pass, Conformal-Cascade-inspired)**: keeps an answer when exactly one option passes a
+  split-conformal threshold, which is one rank more cautious than the textbook quantile. Conformal Cascade defaults to
+  16 samples (it also permits a one-pass score), and its guarantee is on a different, marginal quantity.
+
+Neither paper promises a limit on the error of kept answers; that is this project's yardstick. Calibrating on the
+16-bit model and deploying at 4-bit is a scenario constructed here. Each simpler rule is also calibrated on the
+deployed setting, so the effect of the calibration data can be read apart from the effect of the rule. Only
+Learn-then-Test is built to go over the target in at most 10% of calibrations."""),
     ("code", """from study.compare import comparison
 
 cmp = comparison(RUN, [0.25], 0.10, 300, 200, 2000, 0)
-print(f"{'method':34} {'condition':46} {'mean error':>10} {'broke promise':>13} {'kept':>6}")
+print(f"{'method':52} {'condition':48} {'mean error':>10} {'over target':>11} {'kept':>6}")
 for r in cmp["guarantee"]:
-    print(f"{r['method']:34} {r['condition']:46} {r['mean_risk']:10.3f} {r['violation']:13.0%} {r['acceptance']:6.0%}")
+    print(f"{r['method']:52} {r['condition']:48} {r['mean_risk']:10.3f} {r['violation']:11.0%} {r['acceptance']:6.0%}")
 
-rows = [r for r in cmp["guarantee"] if "calibrated at BF16" in r["condition"] or "source" in r["condition"] or r["method"].startswith("Learn-then-Test")]
-short = {"UCCI": "UCCI-style", "Conformal": "CC-style", "Learn": "LTT"}
-labels = [short[r["method"].split(":")[0].split("-")[0].split(" ")[0]] + "\\n" + ("quantized" if r["condition"].startswith("precision") else "STEM") for r in rows]
-fig, ax = plt.subplots(figsize=(8, 3.2))
-ax.bar(labels, [100 * r["violation"] for r in rows], color=["#0f766e" if r["method"].startswith("Learn-then-Test") else "#b91c1c" for r in rows])
-ax.axhline(10, color="black", linestyle="--", label="allowed 10%")
-ax.set_ylabel("% of calibrations broken")
-ax.legend()
+short = {"Isotonic": "Iso", "Set-size": "Set-size", "Learn-then-Test": "LTT"}
+fig, axes = plt.subplots(2, 1, figsize=(8, 5.6), sharey=True)
+for ax, shift, title in zip(axes, ("precision", "subject"), ("Model quantized (to 4-bit)", "Subjects changed (to STEM)"), strict=True):
+    rows = [r for r in cmp["guarantee"] if r["condition"].startswith(shift)]
+    before = [("calibrated at BF16" in r["condition"]) or ("source subjects" in r["condition"]) for r in rows]
+    labels = [short[r["method"].split(" ")[0]] + "\\n" + ("before change" if b else "deployed setting") for r, b in zip(rows, before, strict=True)]
+    colors = ["#0f766e" if r["method"].startswith("Learn-then-Test") else "#cbd5d1" if b else "#6b7f7c" for r, b in zip(rows, before, strict=True)]
+    ax.bar(labels, [100 * r["violation"] for r in rows], color=colors)
+    ax.axhline(10, color="black", linestyle="--", label="10%: Learn-then-Test's allowance")
+    ax.set_title(title)
+    ax.set_ylabel("% over target")
+axes[0].legend()
+plt.tight_layout()
 plt.show()"""),
-    ("code", """print(f"End to end with the 8B model (average of {cmp['cascade'][0]['n_splits']} random splits, {cmp['cascade'][0]['n_test']} test questions each)\\n")
-print(f"{'method':46} {'accuracy':>9} {'kept by 3B':>11} {'3B kept wrong':>14} {'compute':>8}")
+    ("code", """print(f"End to end with the 8B model, target 0.25 (average of {cmp['cascade'][0]['n_splits']} random splits, {cmp['cascade'][0]['n_test']} test questions each)\\n")
+print(f"{'method':40} {'accuracy':>9} {'kept by 3B':>11} {'3B kept wrong':>14} {'compute':>8}")
 for r in cmp["cascade"]:
-    err = "-" if r["kept_error"] is None else f"{r['kept_error']:.0%}"
-    print(f"{r['method']:46} {pct(r['accuracy']):>9} {r['kept']:11.0%} {err:>14} {r['compute']:8.0%}")"""),
+    err = "-" if r["kept_error"] is None else pct(r["kept_error"])
+    print(f"{r['method']:40} {pct(r['accuracy']):>9} {r['kept']:11.0%} {err:>14} {r['compute']:8.0%}")"""),
+    ("md", """**Reading the table.** Calibrating on the deployed 4-bit model lowered kept-answer error for all three rules. On
+the same 4-bit data Learn-then-Test had the lowest kept-answer error, but kept fewer answers and used more compute.
+The isotonic rule and Learn-then-Test use the same score, so they differ only in where the line falls. This does not
+show that Learn-then-Test beats either published system."""),
     ("md", """### Which checks can be trusted after compression?
 
 Seven compression cases (rules in `docs/study/preregistration_2026-11-29.md`, full results in
 `docs/study/results_2026-11-29.md`). `*` marks a label-free estimate that is wrong by more than chance.
 Six of the nine significant errors in the four new cases come from the mixed 3/6-bit build; without it, 3 of 6.
+DoC and ATC were designed for one fixed model facing new data. Here the model changes and the data stay fixed, outside
+that design. That most errors follow the change in average confidence is partly built into the estimators.
 "Did not break" does not mean safe: see the miss rates in the results file."""),
     ("code", """audit = json.loads((RUN / "analysis" / "quant_audit.json").read_text())["cells"]
 print(f"{'case':34} {'real':>6} {'DoC':>8} {'ATC':>8} {'ATC-ent':>8}  old threshold broke")

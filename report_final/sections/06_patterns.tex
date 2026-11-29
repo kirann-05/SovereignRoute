@@ -1,5 +1,5 @@
 \section{Design Patterns and User Experience}\label{sec:patterns}
-A design pattern is a known, reusable solution to a common software problem. Table~\ref{tab:patterns} lists the seven used.
+A design pattern is a known, reusable solution to a common software problem. Table~\ref{tab:patterns} lists seven patterns chosen in the design. An eighth, thread confinement, was added after a real failure. Names follow \cite{gamma1994,fowler2002} where those books cover them.
 
 \begin{table}[ht]
 \centering\small
@@ -7,7 +7,7 @@ A design pattern is a known, reusable solution to a common software problem. Tab
 \label{tab:patterns}
 \begin{tabular}{L{2.3cm}L{4.0cm}L{4.0cm}L{2.8cm}}
 \toprule
-Pattern \cite{gamma1994} & Problem solved & Where it appears & Figure \\
+Pattern & Problem solved & Where it appears & Figure \\
 \midrule
 Strategy & There are several ways to set a threshold, run a model and supply worked examples, and they must be swappable. & \code{Rule}, \code{McEngine}, \code{ShotProvider} & \ref{fig:classbackend} \\
 Adapter & The service expects one interface for a model, but the study's model engines offer another. & \code{EngineBackend} & \ref{fig:classbackend} \\
@@ -20,7 +20,7 @@ State machine & The decision should be a visible, testable series of steps. & \c
 \end{tabular}
 \end{table}
 
-Three of them connect models to the service (Figure~\ref{fig:classbackend}). An \emph{adapter}, \code{EngineBackend}, translates between the study's model code and the service. A \emph{factory} builds the real or stand-in models from a setting. \emph{Dependency injection} hands the models to the code that needs them, so tests can use stand-ins. \emph{Strategy} lets all threshold methods work through one function, so a method can be added or swapped without changing other code. One further pattern came from the threading bug: \emph{thread confinement}, where each model is used from only one thread. A simple lock was tried first and was not enough.
+Four of them concern how models are connected to the service (Figure~\ref{fig:classbackend}). An \emph{adapter}, \code{EngineBackend}, translates between the study's model code and the service. A \emph{factory} builds the real or stand-in models from a setting. \emph{Dependency injection} hands the models to the code that needs them, so tests can use stand-ins. \emph{Strategy} lets all threshold methods work through one function, so a method can be added or swapped without changing other code. The eighth came from the threading bug: \emph{thread confinement}, where each model is used from only one thread. A simple lock was tried first and was not enough.
 
 \begin{figure}[ht]
 \centering
@@ -48,7 +48,7 @@ The decision is also built as a \emph{state machine} (Figure~\ref{fig:state}). A
 \subsection{User Experience}
 \begin{itemize}[nosep]
 \item \textbf{Self-documenting.} The running service offers an interactive documentation page at \code{/docs}, generated from the same declarations the code uses, so the documentation can never fall out of date.
-\item \textbf{Honest replies.} Every reply includes the confidence, the threshold, both models' answers and a record of how the rule was made, so a user can judge how far to trust the answer.
+\item \textbf{Honest replies.} Every reply includes the confidence, the threshold, the small model's answer, the large model's answer when it was asked, and a record of how the rule was made, so a user can judge how far to trust the answer.
 \item \textbf{Plain errors.} A refused request says what was wrong, for example the unknown subject, and uses the standard error code.
-\item \textbf{Predictable tools.} Every command-line tool has a help option, and long runs can be paused and show their progress.
+\item \textbf{Predictable tools.} The command-line tools in Table~\ref{tab:libs} have a help option, and long runs can be paused and show their progress.
 \end{itemize}

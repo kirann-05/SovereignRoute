@@ -112,3 +112,29 @@ round 1.
 3. Replace "safe" and "0 of 4 broke" with the miss rates, or "did not meet our rule for broken".
 4. Make `--reuse` recompute, with a test.
 5. Cite arXiv:2606.29054 after reading the PDF.
+
+## Dated correction, 29 Nov 2026 (added after a later review)
+
+The text above is left as written. Where it differs from this section, this section applies. The later review was also
+done with AI assistance and by search; a person has not checked every cited passage against its PDF.
+
+* **Prior work missed (finding 7).** The two short searches missed Dominguez et al.,
+  [arXiv:2609.31155](https://arxiv.org/abs/2609.31155): teacher-labelled versions of ATC and DoC have already been
+  tested on quantized image classifiers. In limited searches the labelled-source forms were not found tested on
+  compressed language models; this does not show that no such study exists. Reuse of a calibration across precision
+  and temperature settings has also been measured, for prediction-set coverage: Doula and Muhlhauser,
+  [arXiv:2610.28937](https://arxiv.org/abs/2610.28937). Both are now cited in the report. No new method and no new
+  general finding is claimed.
+* **arXiv:2606.29054 (finding 7).** The link to quantized models attributed to a search summary is not supported. A
+  text search of the HTML found a statement that violations were too rare to support a pattern about quantization
+  (AWQ); the full paper has not been read. Do not cite it for a quantization effect. The "smaller models" half was not
+  checked. The report cites this paper for a different result.
+* **The estimators (not raised above).** DoC and ATC were designed for one fixed model facing new data. This study
+  changes the model and keeps the data fixed, which is outside that design. The 8-of-9 same-direction count is partly
+  built into the estimators: DoC's prediction is the change in mean confidence, and ATC uses only the compressed
+  model's scores.
+* **Comparison rules (outside the scope above).** Neither UCCI nor Conformal Cascade was reproduced. Earlier wording
+  that they were used "as published", or that they promise a limit on kept-answer error, was wrong. See
+  `study/compare.py`.
+* **Fix status.** In the "Fixes, status" paragraph, the numbers do not all follow the numbering of the findings. This
+  section does not re-check those fixes.

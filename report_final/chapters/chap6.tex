@@ -4,53 +4,54 @@
 This chapter asks: \emph{how do we know the software does what it should?} These tests check the software's behaviour. How often the models' answers are right is measured in Chapter~\ref{chap:results}.
 
 \section{Test Plan and Test Cases}
-There are 281 automated tests, all passing (Table~\ref{tab:tests}). They use pytest, run with \code{uv run pytest}, and need no model, graphics processor or network. They cover 82\% of code lines overall and 98\% of the service, which meets requirement NFR-5.
+There are 285 automated tests, all passing (Table~\ref{tab:tests}). They use pytest, run with \code{uv run pytest}, and need no model, graphics processor or network. They cover 82\% of code lines overall and 98\% of the service, which meets requirement NFR-5.
 
 \begin{table}[H]
 \centering\footnotesize
-\caption{Automated tests, 281 in total, all passing.}\label{tab:tests}
+\caption{Automated tests, 285 in total, all passing.}\label{tab:tests}
 \begin{tabular}{L{4.2cm}L{8.6cm}}
 \toprule
 Area & What is checked \\
 \midrule
 Threshold methods & The fixed, plug-in, isotonic and Learn-then-Test methods. Over repeated random draws, the certified method misses its target no more often than allowed. \\
-Rule and router & The large model is asked exactly when the rule says so. An uncalibrated rule or an unreachable target sends everything to the large model. \\
+Rule and router & The large model is asked exactly when the rule says so. A rule with no threshold (unreachable target, or withdrawn after a model change) sends everything to the large model. \\
 LangGraph workflow & It makes the same decisions as the plain router, and its steps run in the right order. \\
 Web interface & Every endpoint's request and reply format, the error cases, the demo questions, the recorded results, and the sovereignty check with and without the listing tool. \\
 Collection and records & Logs can be resumed, and no finished record is lost if a run is interrupted. \\
 Model backends & The stand-in and MLX adapters, and one dedicated thread per model. \\
 Prompt cache & The least recently used subject is dropped first, and the current subject is never dropped. \\
+Rule comparison & The rank used by the set-size threshold, the six cells of the cascade table recomputed directly, and a check that the printed table matches the saved results. \\
 Datasets & The ARC loader, its pinned checksum, and the filter that keeps four-option questions. \\
 Evaluation & Percentile calculation, answer reading and confidence intervals. \\
 Model build check & A threshold calibrated on a different model build is withdrawn, so every question goes to the large model. \\
 Compression tests & The label-free estimators and the pass or fail rules used on the seven compression cases, and that a requested rerun computes the threshold results again. \\
 Second-round scoring & For a planned second set of cases, one compressed model or too few cases cannot carry the result. \\
-Sovereignty monitor & Any connection to another machine is flagged, and incoming connections are listed separately. \\
+Sovereignty monitor & A listed connection to another machine is flagged, and incoming connections are listed separately. \\
 Frontend page & The page's script is valid. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Fault Injection and Robustness}
-To check that the tests can fail, 22 deliberate bugs were planted one at a time, such as a wrong percentile formula or a skipped escalation. The tests caught all 22, which does not show they would catch every possible mistake. The running service with real models was also sent 22 unusual or hostile inputs, including empty, very long and badly formed requests, Hindi and Kannada text, HTML code and a prompt-injection attempt. All were handled correctly, and the injected instruction did not change the answer.
+\section{Robustness Check}
+The running service with real models was also sent 22 requests: 2 ordinary, 16 malformed or invalid, and 4 unusual but valid (Hindi and Kannada text with emoji, HTML code, the longest allowed question and one prompt-injection attempt). A request passed if it got the expected status code and the service stayed healthy. All 22 passed. The test did not score whether answers were correct, and it is not a security audit. In the one injection attempt, the text asked for option D and the service answered A, the correct option. One attempt does not show resistance to prompt injection.
 
 \section{Concurrency}
-No request failed with up to eight users asking at once (Table~\ref{tab:conc}). These are measurements on a fanless laptop, not a controlled speed benchmark.
+No request failed with up to eight users asking at once (Table~\ref{tab:conc}). This was one run with 6 questions per user, so 6 to 48 requests per row, all from one subject whose worked examples were already cached. Each could be kept or passed on, and the route was not recorded. These are measurements on a fanless laptop, not a controlled speed benchmark.
 
 \begin{table}[H]
 \centering\small
-\caption{Throughput with several users at once, on the real models and one laptop.}\label{tab:conc}
-\begin{tabular}{rrrr}
+\caption[Throughput with several users at once.]{Throughput with several users at once, on the real models and one laptop. Times are the typical (50th percentile) and slow (95th percentile) response times.}\label{tab:conc}
+\begin{tabular}{rrrrr}
 \toprule
-Users & Answers per minute & Typical time (s) & Errors \\
+Users & Answers per minute & Typical time (s) & Slow time (s) & Errors \\
 \midrule
-1 & 95 & 0.55 & 0 \\
-2 & 148 & -- & 0 \\
-4 & 211 & -- & 0 \\
-8 & 254 & 1.84, with 2.55 at the 95th percentile & 0 \\
+1 & \concOneRate{} & \concOnePfifty{} & \concOnePninetyfive{} & \concOneErrors{} \\
+2 & \concTwoRate{} & \concTwoPfifty{} & \concTwoPninetyfive{} & \concTwoErrors{} \\
+4 & \concFourRate{} & \concFourPfifty{} & \concFourPninetyfive{} & \concFourErrors{} \\
+8 & \concEightRate{} & \concEightPfifty{} & \concEightPninetyfive{} & \concEightErrors{} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Verification and Pre-demo Check}
-Tables~\ref{tab:fr} and~\ref{tab:nfr} link every requirement to its check. The live monitor saw no outside connection in about 1\,900 checks across the recorded runs. Before each demonstration, \code{scripts/preflight.py} runs 22 checks on the running service, including the thirteen demo questions with their recorded answers and routes.
+Tables~\ref{tab:fr} and~\ref{tab:nfr} link every requirement to its check. The monitor saw no connection to another machine in 1\,948 socket checks across four recorded live runs. Polling can miss short connections, and the robustness run has no monitor record. Before each demonstration, \code{scripts/preflight.py} runs 22 checks on the running service, including the thirteen demo questions with their recorded answers and routes.

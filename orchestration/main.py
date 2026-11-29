@@ -97,7 +97,7 @@ def create_app(
         lifespan=lifespan,
         description="Answers multiple-choice questions with a small local model and escalates to a larger one "
         "only when a calibrated policy says the small model's answer cannot be trusted. "
-        "Nothing leaves the machine.",
+        "The models run on this machine from local files; a polling monitor lists any outside connection it sees.",
     )
 
     @app.exception_handler(UnknownSubjectError)
@@ -170,7 +170,7 @@ def create_app(
             "external": [c.describe() for c in external],
             "exposed_listeners": [c.describe() for c in exposed],
             "inbound_clients": [c.describe() for c in inbound_clients(conns)],
-            "method": "lsof snapshot of the service and its children; any connection it opens to another machine is flagged",
+            "method": "lsof snapshot of the service and its children; flags other-machine connections open when checked",
         }
 
     @app.get("/health", response_model=HealthResponse, summary="Is the service up, and what is it running?")

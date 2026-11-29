@@ -1,5 +1,5 @@
 \section{Literature Review}\label{sec:lit}
-The published work covers three themes: choosing between language models, making that choice reliable, and what happens to reliability when a model is compressed or the subject changes. Table~\ref{tab:lit} summarises the thirteen papers studied closely and the requirement in Chapter~\ref{chap:srs} that each led to.
+The published work covers three themes: choosing between language models, making that choice reliable, and what happens to reliability when a model is compressed or the subject changes. Table~\ref{tab:lit} summarises seventeen papers and the requirement in Chapter~\ref{chap:srs} that each led to. The last four bear on the compression study and led to no new requirement.
 
 \begingroup\footnotesize\begin{longtable}{L{3.0cm}L{4.9cm}L{3.9cm}L{1.6cm}}
 \caption{Literature reviewed and the requirements it produced.}\label{tab:lit}\\
@@ -11,26 +11,32 @@ Work & What it does & What it leaves open & Requirement \\
 Work & What it does & What it leaves open & Requirement \\
 \midrule
 \endhead
-UCCI \cite{kotte2026ucci} & Cascade routing from calibrated uncertainty. & One task and domain; no compression. & FR-4, FR-8 \\
-Conformal Cascade \cite{cc2026} & Cascade with a coverage guarantee. & Assumes test data like calibration data; many samples per question. & NFR-1, FR-8 \\
+UCCI \cite{kotte2026ucci} & Cascade routing from calibrated uncertainty: a cost-minimising threshold under a cascade-accuracy target. & One task and domain; no compression experiment. & FR-4, FR-8 \\
+Conformal Cascade \cite{cc2026} & Cascade with a marginal coverage guarantee for its prediction sets. & Guarantee assumes test data like calibration data; compression is not discussed; default score needs 16 samples per question (a one-pass log-probability score is also allowed). & NFR-1, FR-8 \\
 RACER \cite{racer2026} & Controls the risk of choosing the wrong model. & Assumes calibration data match deployment. & FR-3 \\
-RouteNLP \cite{routenlp2026} & Conformal starting thresholds for a production router. & Thresholds need monitoring. & FR-5 \\
-Jung et al. \cite{jung2025} & Cascade of model judges with certified thresholds. & No compressed models. & FR-3 \\
-Calibrate-Then-Delegate \cite{ctd2026} & Risk and budget guarantees for a cascade. & Built for safety monitoring. & FR-3 \\
-Zellinger and Thomson \cite{zellinger2024} & Chains that may abstain; effect of 50 to 100 labels. & No certified bound; no change of domain. & FR-8 \\
-Dekoninck et al. \cite{dekoninck2024} & How to combine routing and cascading. & Hosted models only. & FR-2 \\
-RouterBench \cite{routerbench2024} & Routing benchmark with over 400\,000 outcomes. & No small local models. & FR-7 \\
-Proskurina et al. \cite{proskurina2024} & 4-bit compression lowers a model's confidence. & No routing or cascade. & NFR-1, FR-4 \\
-Cacioli \cite{cacioli2026} & Compression changes how confidence tracks accuracy. & No routing or cascade. & FR-4 \\
-Salem et al. \cite{salem2026} & Certified error control under compression and a change of benchmark. & One abstaining model; no reuse of a threshold across precisions. & FR-8 \\
-DS-CP \cite{dscp2025} & Keeps a guarantee under a change of domain. & Not applied to cascades. & FR-8 \\
+RouteNLP \cite{routenlp2026} & Conformal starting thresholds for a production router, with one compressed (AWQ) model. & Reports they can fail under shift; reuse across precisions not measured. & FR-5 \\
+Jung et al. \cite{jung2025} & Cascade of model judges with certified thresholds; tests one distribution shift. & No quantization experiment found. & FR-3 \\
+Calibrate-Then-Delegate \cite{ctd2026} & Guarantees either a performance limit or an expert-call budget for a cascade, using Learn-then-Test. & Built for safety monitoring. & FR-3 \\
+Zellinger and Thomson \cite{zellinger2024} & Chains that may abstain; calibrators fitted on 50 to 100 labels. & No certified bound; no change of domain. & FR-8 \\
+Dekoninck et al. \cite{dekoninck2024} & How to combine routing and cascading. & No study of compressed models run locally. & FR-2 \\
+RouterBench \cite{routerbench2024} & Routing benchmark with over 400\,000 outcomes. & No study of compressed models run locally. & FR-7 \\
+Proskurina et al. \cite{proskurina2024} & 4-bit GPTQ compression lowered models' confidence in the correct answer and worsened calibration, by different amounts for different models. & No routing or cascade. & NFR-1, FR-4 \\
+Cacioli \cite{cacioli2026} & In one 8B model (Q5\_K\_M against 16-bit, TriviaQA), a measure of confidence quality (M-ratio) changed its pattern across four topics; the topic ranking by AUROC did not. & No routing or cascade. & FR-4 \\
+Salem et al. \cite{salem2026} & Calibration at each precision, and labels needed after a change of benchmark. & One abstaining model; reuse of a threshold across precisions not measured. & FR-8 \\
+DS-CP \cite{dscp2025} & Reweights calibration data to reduce lost coverage under a change of subject. & Its bound still has a shift-dependent gap; not applied to cascades. & FR-8 \\
+Doula and M\"uhlh\"auser \cite{doula2026} & Calibrates conformal prediction under one precision or temperature and uses it under another; effects differ across models and datasets. & Target is prediction-set coverage, not kept-answer error in a cascade. & --- \\
+Dominguez et al. \cite{dominguez2026} & Tests label-free estimators, including teacher-calibrated ATC and DoC, to choose among quantized image classifiers. & Image classifiers, not language models. & --- \\
+DoC \cite{doc2021} & Estimates accuracy on shifted data without labels, for a fixed model. & Not designed for a change of model. & --- \\
+ATC \cite{atc2022} & The same aim, from a threshold on confidence, for a fixed model. & Not designed for a change of model. & --- \\
 \bottomrule
 \end{longtable}\endgroup
 
 \subsection{The Gap in Existing Work}
-The calibrated cascades we reviewed \cite{kotte2026ucci,cc2026} are tested where their guarantees are easiest to meet: practice and test questions come from the same source, and the models are not compressed. Compression changes a model's confidence \cite{proskurina2024,cacioli2026}, and guarantees of this kind can fail when the subject changes \cite{dscp2025}. Kotte \cite{kotte2026crc} studied a single model that may decline to answer, and reports that conformal risk control, with the threshold set on one dataset and used unchanged on another, broke its target in 14 of 16 such transfers.
+The two cascades closest to ours \cite{kotte2026ucci,cc2026} are evaluated with calibration and test questions split from the same workload or benchmark, and neither paper discusses numeric precision or compression. Jung et al.\ \cite{jung2025} also test one distribution shift, and RouteNLP \cite{routenlp2026} reports a change of domain and includes a compressed model; we found no measurement of reusing a threshold across precisions in either. Compression can change a model's confidence \cite{proskurina2024,cacioli2026}, and standard conformal coverage can fail when the subject changes \cite{dscp2025}. Kotte \cite{kotte2026crc} studied abstention by single models, with no cascade, on extraction and question-answering tasks. A fixed conformal-risk-control threshold moved to a new dataset broke a 10\% target in 14 of 16 model-and-dataset runs. In all 16 the new data were far harder than the target (40--84\% base error).
 
-Some of this ground is already covered. Salem et al. \cite{salem2026} set a rule separately for a model stored with 16, 8 and 4 bits and found the error stayed under the limit. They also found that after moving to a different benchmark, fewer than 50 new labels certify nothing, and mixing old and new labels does no better than new labels alone. A cascade with certified thresholds has also been published \cite{jung2025}, and a cheap model backed by a stronger one is a common design. We claim none of these as new. We did not find a measurement of one tempting shortcut, reusing on a compressed model the threshold set on the uncompressed one. Salem et al. advise against it but do not measure its cost. Our experiments measure it inside a cascade; our results on the number of labels only confirm theirs. Our search was careful but limited, so it does not prove that no such study exists.
+Much of this ground is covered. Salem et al.\ \cite{salem2026} propose group-conditional risk control for selective prediction, where one model may decline to answer. Their robustness tests calibrate separately at 16, 8 and 4 bits on ARC-Challenge (the reported figures match their global baseline method). The average error of answered questions stayed under their 10\% limit, but the limit was broken in 8--15\% of trials, above their 5\% allowance (their Table~10). They also move from the MMLU-Pro benchmark to ARC-Challenge, with one model and a 10\% limit, and report the share of questions answered, not how often the limit was broken (their Table~7). New labels used alone let the model answer none with 25 labels and 27.7\% with 50. A mix of old and new labels let it answer more than new labels alone at 25 and 50, and fewer from 100 on. They advise recalibrating at the deployed precision. A cascade with certified thresholds has been published \cite{jung2025}, Learn-then-Test has been used in a cascade \cite{ctd2026}, and a cheap model backed by a stronger one is a common design.
+
+Doula and M\"uhlh\"auser \cite{doula2026} have already measured what happens when conformal prediction is calibrated under one precision or temperature and used under another, and report that the effect differs across models and datasets. Their target is the coverage of prediction sets. Dominguez et al.\ \cite{dominguez2026} have tested teacher-calibrated forms of two label-free estimators, DoC \cite{doc2021} and ATC \cite{atc2022}, on quantized image classifiers. Our experiments look at a related shortcut for a different target, reusing a Learn-then-Test error threshold for the answers a small model keeps inside a cascade, and at the labelled-source forms of the two estimators on compressed language models. We did not find these particular settings measured. Our search was limited, so this does not show that no such study exists. We claim no new method and no new general finding.
 
 \subsection{What the Review Requires of the Design}
 \begin{enumerate}[label=\textbf{L\arabic*.},nosep]

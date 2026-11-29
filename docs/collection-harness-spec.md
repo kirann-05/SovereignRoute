@@ -48,11 +48,11 @@ Logs are append-only. Correctness and the confidence signals (`msp`, `margin`, `
 
 ## What protects the numbers
 
-- **The prompt is checked, not assumed.** The query must end exactly at `Answer:` (no trailing space); a test enforces it. `study/check_engine.py` confirms on the real model that probability mass sits on the answer letters and that the cached prefix gives the same letter probabilities as one full pass (measured gap on the 3B 4-bit model: at most 0.03 in log-probability).
+- **The prompt is checked, not assumed.** The query must end exactly at `Answer:` (no trailing space); a test enforces it. `study/check_engine.py` confirms on the real model that probability mass sits on the answer letters and that the cached prefix gives the same letter probabilities as one full pass (a development note records a gap of at most 0.03 in log-probability on the 3B 4-bit model, on 8 hand-written questions; the output was not saved).
 - **Resumable.** Kill a run any time and rerun the same command; finished items are skipped and a line cut in half by the kill is dropped. A corrupt line anywhere else is an error.
-- **Offline.** `HF_HUB_OFFLINE=1` is forced in the MLX engine, so collection makes no network calls.
-- **No leakage in the analysis.** Every experiment splits the items into a pilot part (only used to place the threshold grid), a calibration pool, and a fixed test part. Paired comparisons between precisions use identical indices.
-- **The statistics are tested.** On exchangeable data Learn-then-Test must violate its target no more often than δ, and the plug-in rules must not; seven deliberate code breakages are all caught by the tests.
+- **Offline.** The MLX engine sets `HF_HUB_OFFLINE=1` by default (a value already in the environment is kept) and loads models with `local_files_only=True`. No network capture of a collection run was made.
+- **What is kept apart in the analysis.** The pilot part only places the threshold grid (from scores, not labels) and shares no question with the calibration sample. In the repeated-draw experiments there is a new split each repetition: calibration questions are drawn with replacement from the non-pilot questions, and the error is measured on all of those, including the drawn ones. This models calibration and later questions as draws from one pool; it is not a separate held-out test part. In the label-budget experiment and the recalibration arm of the subject-shift comparison (`study/compare.py`), the new labels are likewise drawn from the target questions on which the error is measured. The end-to-end cascade comparisons use 20 random pilot, calibration and test splits with disjoint parts. Paired comparisons between precisions use identical indices.
+- **The statistics are tested.** On exchangeable data Learn-then-Test must violate its target no more often than δ, and the tests also show that a plug-in rule goes over the target more often than δ on that data.
 
 ## Commands
 

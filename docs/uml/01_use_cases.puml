@@ -18,7 +18,7 @@ rectangle "SovereignRoute" {
   usecase "Calibrate a deferral policy\nfrom the logs" as UC8
   usecase "Measure the guarantee under\nquantization and domain shift" as UC9
   usecase "Evaluate the running\nservice end to end" as UC10
-  usecase "Check that nothing leaves\nthe machine" as UC11
+  usecase "Check for connections to\nother machines (polling)" as UC11
 }
 
 Client --> UC1

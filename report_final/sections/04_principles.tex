@@ -17,20 +17,20 @@ Single responsibility & Each module has one reason to change. & Modules M1 to M8
 Open for extension & A new rule or model can be added without changing the code that uses it. & Rules and model engines & An extra rule variant was added as one new class and one table entry. \\
 Dependency injection & Higher-level code receives the parts it needs instead of building them itself. & The service and the collector & All service tests run with the stand-in model, so no test needs a real model. \\
 Small interfaces & Each interface has only a few methods. & Model engine, example provider & Four methods and two methods. \\
-Safe defaults & When in doubt, the system escalates or refuses. & Rule, web interface & An unreachable target accepts nothing, a missing rule file stops start-up, and an unknown subject is refused before any model work. \\
+Safe defaults & When no threshold can be certified, it escalates; bad input is refused. & Rule, web interface & An unreachable target accepts nothing; a missing named rule file stops start-up; an unknown subject is refused (Table~\ref{tab:errors}). \\
 Explicit contracts & Every message has a declared and checked shape. & Request and record formats & Malformed requests are refused, and the interface description is generated automatically. \\
 Reproducible by design & Anything that affects a result is pinned or recorded. & Whole project & Lock files, model versions, fixed seeds and run records with checksums. \\
-Sovereign by design & No part of the system needs the network while it runs. & Model engines, monitor & Models load offline, the service listens only on the local machine, and the monitor checks it. \\
+Sovereign by design & No part of the system needs the network while it runs. & Model engines, monitor & Models load from local files, the service listens only on the local machine, and the monitor polls for outside connections. \\
 Testability & Time, waiting and randomness can be controlled in tests, and the stand-in model always gives the same output. & Collector, monitor & Pause and slow-down behaviour are tested without real waiting. \\
 \bottomrule
 \end{longtable}\endgroup
 
 \subsection{Method for Choosing Between Designs}
-For each major technology choice, realistic options were scored from 1 (poor) to 5 (excellent) on weighted criteria, including performance, scalability, reliability, maintainability and fit with sovereignty. The scores are the team's judgement, using measurements where available. A second total with equal weights shows how much the choice depends on the weights. Tables~\ref{tab:dm-engine} and~\ref{tab:dm-rule} show the two most important comparisons in full, and Table~\ref{tab:dm-summary} summarises all six.
+For each major technology choice, realistic options were scored from 1 (poor) to 5 (excellent) on weighted criteria, including performance, scalability, reliability, maintainability and fit with sovereignty. The scores and weights are the team's judgement, and the alternatives were not benchmarked against each other. A second total with equal weights shows how much the choice depends on the weights. Tables~\ref{tab:dm-engine} and~\ref{tab:dm-rule} show the two most important comparisons in full, and Table~\ref{tab:dm-summary} summarises all six.
 
 \begin{table}[ht]
 \centering\small
-\caption{Choosing the inference engine for an Apple Silicon laptop that must give the full probability of each answer letter. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
+\caption[Choosing the inference engine.]{Choosing the inference engine for an Apple Silicon laptop that must give the full probability of each answer letter. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
 \label{tab:dm-engine}
 \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lccccccrr}
@@ -50,7 +50,7 @@ Transformers on MPS & 2 & 5 & 3 & 4 & 4 & 3 & 3.45 & 3.50 \\
 
 \begin{table}[ht]
 \centering\small
-\caption{Choosing the escalation rule, that is, how the threshold is set. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
+\caption[Choosing the escalation rule.]{Choosing the escalation rule, that is, how the threshold is set. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
 \label{tab:dm-rule}
 \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
 \begin{tabular}{lccccccrr}
@@ -69,18 +69,18 @@ Conformal set size & 4 & 3 & 3 & 2 & 4 & 2 & 3.10 & 3.00 \\
 \end{table}
 
 \begin{table}[H]
-\centering\footnotesize
+\centering\footnotesize\setstretch{1.0}\renewcommand{\arraystretch}{0.95}
 \caption{The six technology decisions. Scores are weighted totals out of 5.}\label{tab:dm-summary}
 \begin{tabular}{L{2.2cm}L{3.5cm}L{2.5cm}L{5.0cm}}
 \toprule
 Decision & Alternatives & Chosen (score) & Main reason and weakness \\
 \midrule
-Inference engine & llama.cpp, Ollama, vLLM, Transformers & MLX (4.40) & Exact answer probabilities; a 150-token question read in 0.16\,s. Runs only on Apple hardware. \\
-Escalation rule & Fixed, plug-in, isotonic, conformal set size & Learn-then-Test (4.15) & A proven bound, not an estimate. Needs labels; ties with a fixed threshold under equal weights. \\
+Inference engine & llama.cpp, Ollama, vLLM, Transformers & MLX (4.40) & Gives the probability of every answer letter on this graphics processor. Runs only on Apple hardware. \\
+Escalation rule & Fixed, plug-in, isotonic, conformal set size & Learn-then-Test (4.15) & A proven bound under stated conditions. Needs labels; ties with a fixed threshold under equal weights. \\
 Web framework & Flask, Django REST, gRPC & FastAPI (4.45) & Checks requests and writes documentation automatically. \\
-Workflow & Plain Python, LangChain agent, Temporal or Prefect & LangGraph (4.25) & Traceable steps. Won narrowly, so the plain cascade is kept and tested against it. \\
+Workflow & Plain Python, LangChain agent, Temporal or Prefect & LangGraph (4.25) & Traceable steps. Won narrowly, and ties with plain Python at equal weights (4.20), so the plain cascade is kept and tested against it. \\
 Log format & SQLite, Parquet, CSV & JSON Lines (4.35) & A crash loses at most one half-written line. \\
-Connection check & psutil, nettop, packet capture, firewall & Connection listing (3.70) & Needs no administrator rights, but can miss short connections. A packet capture is planned. \\
+Connection check & psutil, nettop, packet capture, firewall & Connection listing (3.70) & Needs no administrator rights, but can miss short connections. Nearly tied with packet capture (3.65), which is planned. \\
 \bottomrule
 \end{tabular}
 \end{table}

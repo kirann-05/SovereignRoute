@@ -46,7 +46,8 @@ Open http://localhost:8000/. Four pages:
 
 - **Ask**: type a question and four options; see which model answered and why (confidence against the threshold, both
   models' probabilities, the agent workflow's trace).
-- **Demo questions**: 13 held-out questions, each tested on the live models (`scripts/pick_demo_questions.py`), grouped
+- **Demo questions**: 13 held-out questions picked from 36 tried on the live models (`scripts/pick_demo_questions.py`),
+  so they are curated examples, not a measure of accuracy; grouped
   by what happens (kept by the 3B model, sent to the 8B model, one the models get wrong). Click to ask; **Warm up** caches
   every demo subject's prompt so each then answers in about a second.
 - **Evaluate**: runs 10, 25 or 50 MMLU questions the policy never saw through the live service and scores them against
@@ -54,7 +55,8 @@ Open http://localhost:8000/. Four pages:
   checking for outside connections every two seconds. The same seed gives the same questions.
 - **Results**: the study's measured results, and the recorded end-to-end run of the service (`scripts/live_eval.py`).
 - **Policy and privacy**: the calibrated policy with its provenance, and a live sovereignty check (`GET /sovereignty`:
-  every socket the service holds; loopback is the only allowed peer).
+  every socket the service holds at that moment; loopback is the only allowed peer). The check polls, so it can miss
+  short connections and does not see DNS lookups made by the operating system: a clean result is evidence, not proof.
 
 Before a demonstration, start the real service and run `uv run python scripts/preflight.py`: it checks every page-facing
 endpoint, the sovereignty check and every demo question, and warms them up. Up to 4,096 tokens of subject prompts stay
@@ -91,14 +93,15 @@ behind the same `ModelBackend` interface.
 
 ## Training, evaluation and test results in VS Code
 
-**For a live check in front of an examiner:** `notebooks/live_checks.ipynb` is saved empty and runs top to bottom in
+**For a live check in front of an examiner:** `notebooks/live_checks.ipynb` is run again during the demonstration (the
+saved copy holds the outputs of a run on 17 November). It runs top to bottom in
 about 10 seconds: the date and code version, the over-confidence table, calibration, 500 recalibrations testing the
 promise, the cascade over 10 splits, training the difficulty predictor, a test subset, and a question to the running
 service. Change `ALPHA`, `SEED` or `REPEATS` in its first cell and press Run All. Rebuilt and verified by
 `uv run python scripts/build_live_notebook.py`.
 
 `notebooks/results_walkthrough.ipynb` runs the whole study step by step from the logs: over-confidence, fitting and
-evaluating the threshold, the repeated-calibration check, the head-to-head with the base papers, training the
+evaluating the threshold, the repeated-calibration check, the comparison with rules based on published methods, training the
 difficulty predictor (M10) with ROC and learning curves, and the full test suite. Open it in VS Code with the Python and
 Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.venv` kernel. It is saved with its outputs;
 `uv run python scripts/build_notebook.py` rebuilds and re-runs it (about a minute, CPU only). VS Code tasks
@@ -108,7 +111,7 @@ Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.ven
 
 | Path | What it holds |
 |---|---|
-| `paper/ieee/` | The paper in IEEE conference format (`main.tex`, `main.pdf`); every number comes from `make_paper_data.py` |
+| `paper/ieee/` | The paper in IEEE conference format (`main.tex`, `main.pdf`); most numbers come from `make_paper_data.py`; the compression results are copied from `quant_audit.json` |
 | `paper/draft.md` | Earlier working draft: framing and full methodology |
 | `paper/related-work-notes.md` | Per-paper evidence behind the novelty claim; entries marked `[re-read]` need a human check against the PDF |
 | `docs/collection-harness-spec.md` | How data is collected and analysed |
@@ -118,7 +121,7 @@ Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.ven
 | `study/difficulty.py` | M10: the difficulty predictor, trained and evaluated on held-out questions |
 | `notebooks/` | The results walkthrough notebook (training, evaluation, tests), built by `scripts/build_notebook.py` |
 | `orchestration/static/` | The workbench web page served at `/` |
-| `study/compare.py` | Head-to-head with the base papers' rules (UCCI-style, Conformal-Cascade-style) and the end-to-end cascade cost |
+| `study/compare.py` | Comparison of Learn-then-Test with an isotonic rule (UCCI-inspired) and a set-size rule (one-pass, Conformal-Cascade-inspired), three rules by two calibration precisions, and the end-to-end cascade cost. Neither published system is reproduced |
 | `study/replay/` | Deferral rules, selective-risk metrics and the repeated-draw experiments |
 | `study/synthetic.py`, `demo.py` | Synthetic data with a known ground truth, and the demo built on it |
 | `orchestration/` | The service: API contract, model backends, deferral policy and its calibration, the cascade, the LangGraph workflow, the FastAPI app |
@@ -128,9 +131,9 @@ Jupyter extensions (recommended in `.vscode/extensions.json`) and pick the `.ven
 | `slides/`, `docs/uml/` | The end-semester deck (`build_endsem.js`), earlier decks, and the UML diagram sources |
 | `report/` | Figures, data and generated numbers still used by the tools |
 | `policies/` | Calibrated policy files the service loads |
-| `docs/study/`, `docs/audit/` | Results, the rules written before the compression tests, and review material |
+| `docs/study/`, `docs/audit/` | Results, the rules for the compression tests, and review material |
 | `docs/review-final/` | Pitch, likely questions and demo script |
-| `tests/` | 281 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
+| `tests/` | 285 tests, including the check that Learn-then-Test keeps its error guarantee and that the workflow decides like the cascade |
 | `runs/` | Collection logs (small JSONL files) and manifests: the evidence behind every table |
 
 Not in the repo yet: the process-industry question set and a packet-capture check of the network monitor.

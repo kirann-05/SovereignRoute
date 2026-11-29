@@ -18,9 +18,9 @@ Endpoint & Request & Reply & Errors \\
 \end{tabular}
 \end{table}
 
-A request has a subject, which selects the worked examples, a question and exactly four options. Text lengths are limited and unknown fields are refused. Below is a shortened real reply for the first question in Section~\ref{sec:example}, from a rule set with an error target of 0.25.
+A request has a subject, which selects the worked examples, a question and exactly four options. Text lengths are limited and unknown fields are refused. Below is a shortened reply for the first question in Section~\ref{sec:example}, with the values noted from the earlier run under a 25\% rule. The reply itself was not saved to a file.
 
-\par\noindent\begin{minipage}{\linewidth}
+\par\medskip\noindent\begin{minipage}{\linewidth}
 \begin{lstlisting}
 POST /agent/run   {"subject": "high_school_geography",
                    "question": "What is the capital of Australia?",
