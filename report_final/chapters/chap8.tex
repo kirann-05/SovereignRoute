@@ -1,25 +1,29 @@
 \chapter{CONCLUSIONS AND FUTURE SCOPE}
 \justify
-This final chapter sums up what the project achieved, states its limitations honestly, and describes the work that would take it further. It is meant to be read on its own as a short summary of the whole report.
+We can now return to the question that started the report: can a small and a large model on one local machine share the work, with a stated limit on the mistakes of the small one, and do we know when that limit stops holding? This chapter sums up the answer, its limits and the next steps. It can be read on its own.
 
-SovereignRoute runs a 3B and an 8B Llama model on one laptop with no outside connection, and decides with a calibrated, certified rule when a question should go to the larger model. On real data the rule broke its target in 7\% of 2\,000 trials, within the 10\% allowed, while the plug-in and isotonic rules broke it in 45\% and 60\%. Tests on seven compression cases showed that two label-free accuracy estimators could be badly wrong after compression, and that reusing an old threshold was safe in some cases and unsafe in others. Recalibrating on the model as it is served stayed within its limit in every case and needs no new labels, and the service now refuses a threshold that was calibrated on a different model build.
+\textbf{What we built.} SovereignRoute runs a small and a large Llama model, with 3 billion and 8 billion learned numbers (3B and 8B), on one laptop, and no outside connection was seen while it ran. The small model answers first. A threshold set by a published, certified method decides when to ask the large model.
 
-At the deployed target of 0.15, the cascade matched the 8B model's accuracy, 64.2\% against 63.9\%, with 9.5\% error on the answers the small model kept. On a second set of questions it had never seen, the live service kept its promise with 9.5\% error on kept answers, no failed request and no outside connection. A browser workbench, an evaluation harness, 277 automated tests and two notebooks complete the system. The project does not propose a new algorithm. Learn-then-Test \cite{lt2021} and certified escalation in a cascade \cite{jung2025} are published work, and the label-budget results agree with Salem et al. \cite{salem2026}. Its contributions are a working, fully local system and a measurement of which approval checks for a compressed model can be trusted.
+\textbf{What we measured.} With practice and test questions from the same pool, the method broke its 25\% error limit in 7\% of 2\,000 trials, within the 10\% allowed. Two simpler methods, plug-in and isotonic, broke it in 45\% and 60\%. In seven compression cases, two methods that estimate accuracy without labels sometimes missed badly, but the evidence for a general pattern is weak. Reusing an old threshold broke the limit in some cases and not in others. Setting it again on the compressed model stayed within the allowance in every case. This needs no new labels if the earlier labelled questions were kept. The service now refuses a threshold that was set on a different model version.
+
+In the final system, with a 15\% limit, the cascade matched the large model's accuracy, 64.2\% against 63.9\%, with 9.5\% of the small model's kept answers wrong. In live runs of the service, 15.5\% of kept answers were wrong on 500 unused questions from the first set, just above the limit, although the 95\% interval includes it. On a second set that was never used to set the rule, 9.5\% were wrong. No request failed and no outside connection was seen. A browser page, an evaluation tool, 281 automated tests and two notebooks complete the system.
+
+\textbf{What is and is not new.} The project proposes no new algorithm. Learn-then-Test \cite{lt2021} and certified escalation in a cascade \cite{jung2025} are published work, and our results on the number of labels agree with Salem et al. \cite{salem2026}. What the project contributes is a working local system and a small study of which shortcuts for approving a compressed model went wrong. As the physics example in Chapter 1 showed, a question passed to the large model can still be answered wrongly.
 
 \section*{Limitations}
 \justify
-Every project has limits, and naming them makes the results easier to trust. The main limitations of this work are listed here.
+These results hold within clear limits, and knowing them is part of the answer.
 
 The compression tests cover two Llama sizes and one Qwen model, two benchmarks of multiple-choice questions and one quantization toolchain, MLX. Several cases share a model or a benchmark, so they are not independent, and nothing is claimed about GPTQ, AWQ or free-text answers. The 4-bit version of the 8B model is the one that fits the laptop, while the more accurate 8-bit version needs more memory. A question set from the refinery domain, a packet-capture proof of sovereignty, which needs administrator rights, and a controlled speed benchmark have not yet been done.
 
 \section*{Future Scope}
 \justify
-The project leaves several clear directions for further work. Each one below builds directly on what has already been built and measured.
+The limits point to the next steps, each building on what has been built and measured.
 
 \begin{itemize}
 \item The compression tests repeated with other quantization algorithms such as GPTQ and AWQ, on a machine with enough memory to build them, and on tasks with free-text answers.
-\item A question set from the process industry, with at least 500 questions each checked by a second person, to test the change-of-subject result on the sponsor's real domain.
-\item Document retrieval, document and image input, and agents that use many tools, which the problem statement names and the agreed scope left out.
+\item A question set from the process industry, with at least 500 questions each checked by a second person, to test the change-of-subject result on a real industrial domain.
+\item Document retrieval, document and image input, and agents that use many tools, which are outside this project's scope.
 \item A machine with 24\,GB of memory or an NVIDIA graphics card, to serve the 8-bit large model and run a controlled speed study.
 \item A packet capture to confirm the monitor's result from outside the service.
 \end{itemize}

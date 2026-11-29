@@ -68,9 +68,9 @@ than two points and broke their error promise. Tightening the target to 0.15 cut
 compute, about that of the 8B model alone. Reusing an LTT threshold fitted at BF16 on the 4-bit model raised its
 violation rate at a 0.30 target from \gvrLTTQuantQuantAThirty{} to \gvrLTTFullQuantAThirty{}, although the mean error of
 kept answers, \mrLTTFullQuantAThirty{}, was only slightly above the target. Across seven compression cases covering three
-models from two families and two benchmarks, such reuse was safe in some and unsafe in others, and two label-free accuracy
+models from two families and two benchmarks, such reuse broke in some and not in others, and two label-free accuracy
 estimators, Difference of Confidences and Average Thresholded Confidence, were significantly wrong in 9 of 12 new
-estimator-case combinations, in both directions. Recalibrating on the compressed model kept its violation rate at or
+estimator-case combinations, although six of the nine come from one aggressive build. Recalibrating on the compressed model kept its violation rate at or
 below 8\% in every case. Restoring the guarantee under subject
 shift needed about 150 to 200 in-domain labels, consistent with recent findings on risk control under domain shift.
 \end{abstract}
@@ -108,7 +108,8 @@ lower confidence unevenly across inputs \cite{proskurina} and to reshape calibra
 discrimination survives \cite{cacioli}. The queries come from the organization's own domain, for which no labeled
 calibration set exists on the first day. Weighted and online conformal methods relax exchangeability
 \cite{tibshirani}\cite{gibbs}, and a domain-shift-aware variant has been evaluated for language models
-\cite{dscp}, but none of these is studied inside a cascade. A hierarchical-abstention study reports that 50 to 100
+\cite{dscp}, but none of these is studied inside a cascade. For a single model with abstention, conformal risk control
+calibrated on one dataset has been reported to break its target on 14 of 16 transfers to another \cite{kottecrc}. A hierarchical-abstention study reports that 50 to 100
 labels halve calibration error without shift \cite{zellinger}. Group-conditional risk control for selective prediction
 has since been evaluated under both quantization and benchmark shift \cite{salem}. Calibrated separately at each
 precision, its risk stayed below target, and after a benchmark shift at least 50 target labels were needed, with pooled
@@ -624,8 +625,15 @@ excluding zero), held in the two cases that suggested it and in none of the four
 rejected as a general claim. A second hypothesis, that the estimators can be significantly wrong in either direction,
 was formed after the Qwen MMLU result and fixed before the last four cases existed. There, 9 of 12
 estimator-case results were significantly wrong, and in 8 of those 9 the error had the sign of the change in mean
-confidence. These results share models and benchmarks and are not independent. Reusing the threshold broke at least
-one target in three of the five new cases. The explanation fixed in advance, that reuse breaks when the compressed
+confidence. These results share models and benchmarks and are not independent. Checks added after the results show
+the support is weak. Six of the nine come from the mixed 3/6-bit build, which replaced a planned AWQ build. Without
+it, 3 of 6 results were wrong, which does not meet the majority rule, and all three overstated accuracy. After
+Bonferroni correction over the twelve, 7 remain, 6 from that build. We treat the second hypothesis as an early
+observation. Of the pre-specified secondary estimators, in the four new cases temperature-scaled DoC was
+significantly wrong in 4, temperature-scaled ATC in 2 and average confidence in 3. Mean absolute error was 3.7
+points for DoC, 5.6 for predicting no change, 7.9 for ATC and 9.3 for entropy ATC. Reusing the threshold broke at least
+one target in three of the five new cases; three results below the break rule still violated in 11\% to 14\% of
+repetitions. The explanation fixed in advance, that reuse breaks when the compressed
 model is more over-confident, matched six of all seven cases and failed on the mixed build with ARC. Recalibrating on
 the compressed build violated at most 8\% of repetitions in all seven cases and four targets. An AWQ build of the 3B
 model and the 8-bit 8B model on ARC did not fit in memory and were not run; the mixed recipe is a different bit
@@ -661,8 +669,8 @@ the kept answers, and their error, are unchanged because only the escalated answ
 8-bit tier did not fit beside the 3B model in the memory available to the GPU (live answers took 30 to 45\,s while
 weights were paged), so the deployed service escalates to the 4-bit tier.
 
-\pending{latency and relative cost of the cascade against the 8B model alone, measured in a controlled run with cold
-and sustained (thermally loaded) conditions}
+Latency and the cost of the cascade relative to the 8B model have not been measured in a controlled run with cold and
+sustained (thermally loaded) conditions, so no speed claim is made.
 
 \subsection{Choosing the Error Target}
 The target $\alpha$ is a deployment setting, and Table~\ref{tab:targets} shows what it trades. A stricter target
@@ -749,8 +757,8 @@ the policy was calibrated on another dataset. The 3B model kept \prodArcKept{} o
 \prodMmluKept{} of the MMLU ones: the threshold transferred, and the easier set was simply answered more often by the
 small model. The 8B model answered only the escalated questions, so its accuracy alone on ARC is not known. On
 \prodMmluN{} held-out MMLU questions the cascade reached \prodMmluAcc{} (\prodMmluAccLo{} to \prodMmluAccHi{}); the
-kept-answer error, \prodMmluErr{} with interval \prodMmluErrLo{} to \prodMmluErrHi{}, sits at the target, as a single
-sample of a promise made over calibrations can, and the split-averaged value is \tgtErrFifteen{}. No request failed in
+kept-answer error, \prodMmluErr{} with interval \prodMmluErrLo{} to \prodMmluErrHi{}, is just above the 15\% target; the interval includes it, and one
+sample cannot test a promise made over calibrations; the split-averaged value is \tgtErrFifteen{}. No request failed in
 either run, the median answer took \prodMmluPfifty{}\,s and \prodArcPfifty{}\,s, latency did not drift over the
 \prodMmluSeconds{}\,s MMLU run, and no thermal warning was recorded, although free memory fell to \prodMmluMinFree{}
 at its lowest.
@@ -769,15 +777,14 @@ the two 100-question runs the polling egress monitor observed the serving proces
 \livePollsFifteen{} polls over \liveSecondsTwentyFive{}\,s and \liveSecondsFifteen{}\,s) and found no connection
 opened by the service to any address other than the local machine; the same held over the production runs
 (\prodMmluPolls{} and \prodArcPolls{} polls). Polling can miss short-lived connections, so a
-packet capture is planned as ground truth. \pending{packet-capture result}
+packet capture is planned as ground truth and has not yet been run.
 
 \subsection{Threats to Validity}
 MMLU is public and probably seen in pre-training, which inflates absolute accuracy but should not change the relative
 behaviour of the rules. The cascade results come from the Llama family; the compression tests add one Qwen model, but all builds use the MLX
 toolchain, and no claim is made about GPTQ or AWQ checkpoints. The re-splitting protocol was adopted after results from
 a single split had been seen. The subject shift is a controlled proxy; the
-deployment-realistic condition, a process-industry question set written for this study, is still being built.
-\pending{process-industry results} The guarantee is marginal over queries, not conditional on subject or difficulty.
+deployment-realistic condition, a process-industry question set written for this study, has not been built, so no result is reported for it. The guarantee is marginal over queries, not conditional on subject or difficulty.
 Finally, risks are exact for the logged question pool, which stands in for the population of future
 questions.
 
@@ -797,16 +804,18 @@ Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLT
 \gvrLTTShiftThirty{}. Recalibrating on scores from the deployed precision removed the first effect; recalibrating on
 in-domain labels alone removed the second, but only became useful from roughly 150 to 200 labels, and pooling those
 labels with source data did not help, in line with earlier findings for selective prediction. The cross-precision
-effect did not appear in every case, and label-free estimates of the damage done by compression were unreliable in both
-directions, so a labeled re-run on the exact deployed build remained the dependable check. The study is narrow:
+effect did not appear in every case, and label-free estimates of the damage done by compression sometimes missed
+badly, though the evidence for a general pattern is weak. A labeled re-run on the exact deployed build stayed within
+its limit in every case. The study is narrow:
 multiple-choice questions, one quantization toolchain and a controlled subject shift. Three directions follow. A
 process-industry question set will test the realistic domain shift, covariate-shift weighting and online updates will
 be compared with plain recalibration as cheaper remedies, and further quantization algorithms such as GPTQ and AWQ will
 test whether the estimator errors persist.
 
 \section*{Acknowledgment}
-The authors thank Ms.~Nirmala Patil, KLE Technological University, for guidance. \fillin{Statement on the use of
-AI tools in this work, in the department's required wording.}
+The authors thank Ms.~Nirmala Patil, KLE Technological University, for guidance. Generative AI tools were used in this project. Claude (Anthropic) helped to write and revise code, tests and scripts,
+to run and check the analysis, and to draft the report and this paper. The reported numbers come from code and saved
+logs that can be rerun. The authors are responsible for reviewing the work.
 
 \begin{thebibliography}{00}
 \bibitem{frugalgpt} L. Chen, M. Zaharia, and J. Zou, ``FrugalGPT: How to use large language models while reducing cost
@@ -852,7 +861,9 @@ arXiv:2106.00170, 2021.
 large language models,'' arXiv:2510.05566, 2025.
 \bibitem{zellinger} M. J. Zellinger and M. Thomson, ``Efficiently deploying LLMs with controlled risk,''
 arXiv:2410.02173, 2024.
-\bibitem{salem} M. Salem, D. Pontes, L. B\"ohm, and A. Ferrugem, ``Hierarchical group-conditional conformal risk
+\bibitem{kottecrc} V. Kotte, ``When can conformal risk control certify LLM outputs? Bounds, impossibility, and adaptation
+for structured generation,'' arXiv:2606.29054, 2026.
+\bibitem{salem} M. Salem, L. B\"ohm, D. Pontes, and A. Ferrugem, ``Hierarchical group-conditional conformal risk
 control for selective prediction in language models,'' arXiv:2607.24562, 2026.
 \bibitem{doc} D. Guillory, V. Shankar, S. Ebrahimi, T. Darrell, and L. Schmidt, ``Predicting with confidence on unseen
 distributions,'' arXiv:2107.03315, 2021.

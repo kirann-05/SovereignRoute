@@ -41,3 +41,11 @@ node_modules/
 
 data/arc/
 .models/
+.round2/
+
+# Share copies and set-aside files (rebuilt or local only)
+SHARE/
+_set_aside/
+*.blg
+paper/ieee/main.log
+report_final/main_cseai.log

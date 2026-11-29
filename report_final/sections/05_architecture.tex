@@ -1,0 +1,48 @@
+\section{Architecture}\label{sec:arch}
+\subsection{Overview and Modules}
+The system has two paths that share code but run at different times (Figure~\ref{fig:arch}). The \textbf{serving path} answers questions: the web interface checks the request, the small model answers, and the rule decides whether to ask the large model. The \textbf{study path} runs beforehand: a collector saves a model's answers to many questions, and a calibration step turns them into the rule file that the service loads. Code is arranged in layers, no layer reaches upward, and the study code does not use the service. Table~\ref{tab:modules} lists the ten modules.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.74\linewidth]{02_architecture.png}
+\caption{Architecture as a UML component diagram. Solid arrows are calls, and dashed arrows are loading at start-up, checks or observation.}
+\label{fig:arch}
+\end{figure}
+
+\input{generated/modules}
+
+\subsection{Deployment}
+Everything needed to answer a question is on one laptop (Figure~\ref{fig:deploy}). The service accepts connections only from the laptop itself. Model files are downloaded once, checked against published checksums, and only read while the service runs. Settings such as the choice of real or stand-in models and the location of the rule file are environment variables.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{09_deployment.png}
+\caption{Deployment as a UML deployment diagram. The service and its models run on one laptop, and the only outside links are for setup and for publishing code.}
+\label{fig:deploy}
+\end{figure}
+
+\subsection{Several Requests at Once, and Errors}
+In the first live run with real models, every request failed although all tests with the stand-in model had passed. MLX ties a model's link to the graphics processor to the thread that created it, while the web server answers on other threads. Each model now has one thread of its own, which creates it and handles every use; other requests wait in a queue. A test fails if the old bug returns. The rule for other failures is to fail early and safely (Table~\ref{tab:errors}).
+
+\begin{table}[H]
+\centering\small
+\caption{How failures are handled.}
+\label{tab:errors}
+\begin{tabular}{L{5.2cm}L{7.6cm}}
+\toprule
+Situation & What the system does \\
+\midrule
+Badly formed request, such as the wrong number of options, blank or very long text, or an unknown field & Refused with code 422 before any model work. \\
+Subject with no worked examples & Refused with code 400, naming the subject. \\
+Rule file set but missing & The service does not start. \\
+No rule file set & A fixed threshold of 0.9 is used, and the service reports that it is not calibrated. \\
+Error target cannot be met during calibration & The rule has no threshold, so every question goes to the large model. \\
+Collection interrupted & It resumes. A half-written last line is dropped, and a damaged line anywhere else stops the run with the file and line named. \\
+Downloaded model damaged & The file check reports which file is wrong and how. \\
+Model fails while answering & Returned as an error with code 500. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limits and Trade-offs}
+The two 4-bit models use about 6.3\,GB of the 12.7\,GB available, so both stay in memory. The 8-bit large model alone takes 8.5\,GB and cannot comfortably stay beside the small one. Each model handles one request at a time. A subject that is not in the prompt cache needs its worked examples prepared first, about 0.6 seconds for the small model. These limits suit one person on one machine (assumption A4).

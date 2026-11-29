@@ -39,15 +39,23 @@
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
 \newcommand{\RR}{\mathbb{R}}
 
+% shorter contents list; tables and algorithms set a little tighter than running text
+\setcounter{tocdepth}{1}
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\setstretch{1.1}}
+\AtBeginEnvironment{algorithm}{\setstretch{1.05}}
+
 % team and course details: edit here
 \newcommand{\guidename}{Ms.~Nirmala Patil}
 \newcommand{\uditausn}{01FE23BCS095}
 \newcommand{\laxmiusn}{01FE23BCS146}
 \ifdefined\aiversion
   \newcommand{\hodname}{Dr.~Narayan D.G.}\newcommand{\hoddept}{CSE (AI)}
+  \newcommand{\coursecode}{22ECAW401}
   \newcommand{\deptfull}{Computer Science \& Engineering (Artificial Intelligence)}
 \else
   \newcommand{\hodname}{Dr.~Vijayalakshmi M}\newcommand{\hoddept}{CSE}
+  \newcommand{\coursecode}{20ECSW401}
   \newcommand{\deptfull}{Computer Science \& Engineering}
 \fi
 

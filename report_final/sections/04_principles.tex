@@ -1,0 +1,88 @@
+\section{Design Principles and Decision Analysis}\label{sec:principles}
+\subsection{Principles Applied}
+Table~\ref{tab:principles} lists the ten design principles used, each with something a reader can check.
+
+\begingroup\footnotesize\begin{longtable}{L{2.8cm}L{4.3cm}L{3.1cm}L{3.7cm}}
+\caption{Design principles, where they are applied and the evidence.}\label{tab:principles}\\
+\toprule
+Principle & Meaning here & Applied in & Evidence \\
+\midrule
+\endfirsthead
+\toprule
+Principle & Meaning here & Applied in & Evidence \\
+\midrule
+\endhead
+Separation of concerns & The interface, the decision logic, the model handling and the offline study are separate layers (Figure~\ref{fig:arch}). & All packages & The study package uses nothing from the service, and the service uses only a few shared pieces from the study. \\
+Single responsibility & Each module has one reason to change. & Modules M1 to M8 & The router, the rule, the model backends and the monitor are in separate files. \\
+Open for extension & A new rule or model can be added without changing the code that uses it. & Rules and model engines & An extra rule variant was added as one new class and one table entry. \\
+Dependency injection & Higher-level code receives the parts it needs instead of building them itself. & The service and the collector & All service tests run with the stand-in model, so no test needs a real model. \\
+Small interfaces & Each interface has only a few methods. & Model engine, example provider & Four methods and two methods. \\
+Safe defaults & When in doubt, the system escalates or refuses. & Rule, web interface & An unreachable target accepts nothing, a missing rule file stops start-up, and an unknown subject is refused before any model work. \\
+Explicit contracts & Every message has a declared and checked shape. & Request and record formats & Malformed requests are refused, and the interface description is generated automatically. \\
+Reproducible by design & Anything that affects a result is pinned or recorded. & Whole project & Lock files, model versions, fixed seeds and run records with checksums. \\
+Sovereign by design & No part of the system needs the network while it runs. & Model engines, monitor & Models load offline, the service listens only on the local machine, and the monitor checks it. \\
+Testability & Time, waiting and randomness can be controlled in tests, and the stand-in model always gives the same output. & Collector, monitor & Pause and slow-down behaviour are tested without real waiting. \\
+\bottomrule
+\end{longtable}\endgroup
+
+\subsection{Method for Choosing Between Designs}
+For each major technology choice, realistic options were scored from 1 (poor) to 5 (excellent) on weighted criteria, including performance, scalability, reliability, maintainability and fit with sovereignty. The scores are the team's judgement, using measurements where available. A second total with equal weights shows how much the choice depends on the weights. Tables~\ref{tab:dm-engine} and~\ref{tab:dm-rule} show the two most important comparisons in full, and Table~\ref{tab:dm-summary} summarises all six.
+
+\begin{table}[ht]
+\centering\small
+\caption{Choosing the inference engine for an Apple Silicon laptop that must give the full probability of each answer letter. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
+\label{tab:dm-engine}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccrr}
+\toprule
+Alternative & \shortstack{Perf.\\\scriptsize 0.25} & \shortstack{Probs\\\scriptsize 0.20} & \shortstack{Reliab.\\\scriptsize 0.15} & \shortstack{Maint.\\\scriptsize 0.15} & \shortstack{Sovereign\\\scriptsize 0.15} & \shortstack{Scale\\\scriptsize 0.10} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+\textbf{MLX (mlx-lm)} & 5 & 5 & 4 & 4 & 5 & 2 & \textbf{4.40} & 4.17 \\
+llama.cpp & 4 & 3 & 4 & 3 & 5 & 4 & 3.80 & 3.83 \\
+Ollama & 4 & 2 & 4 & 5 & 4 & 3 & 3.65 & 3.67 \\
+vLLM & 1 & 4 & 4 & 4 & 4 & 5 & 3.35 & 3.67 \\
+Transformers on MPS & 2 & 5 & 3 & 4 & 4 & 3 & 3.45 & 3.50 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Perf.: performance on the target hardware; Probs: access to full output probabilities; Reliab.: reliability; Maint.: maintainability and ecosystem; Sovereign: sovereignty fit (offline, no telemetry); Scale: scalability to larger hardware. vLLM scores 1 on performance because it targets NVIDIA GPUs and cannot use the Apple GPU of the target machine.}
+\end{table}
+
+\begin{table}[ht]
+\centering\small
+\caption{Choosing the escalation rule, that is, how the threshold is set. Scores run from 1 (poor) to 5 (excellent), and the weights are shown in small type.}
+\label{tab:dm-rule}
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lccccccrr}
+\toprule
+Alternative & \shortstack{Guarantee\\\scriptsize 0.30} & \shortstack{Labels\\\scriptsize 0.15} & \shortstack{Simple\\\scriptsize 0.15} & \shortstack{Generality\\\scriptsize 0.15} & \shortstack{Evidence\\\scriptsize 0.10} & \shortstack{Serve cost\\\scriptsize 0.15} & \shortstack{Weighted\\total} & \shortstack{Equal\\weights} \\
+\midrule
+Fixed threshold (R0) & 1 & 5 & 5 & 5 & 3 & 5 & 3.60 & 4.00 \\
+Plug-in empirical risk & 1 & 3 & 5 & 5 & 2 & 5 & 3.20 & 3.50 \\
+Isotonic calibration (R1) & 2 & 3 & 3 & 5 & 4 & 5 & 3.40 & 3.67 \\
+Conformal set size & 4 & 3 & 3 & 2 & 4 & 2 & 3.10 & 3.00 \\
+\textbf{Learn-then-Test (R2)} & 5 & 2 & 3 & 5 & 4 & 5 & \textbf{4.15} & 4.00 \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip{\footnotesize Criteria: Guarantee: statistical guarantee on accepted answers; Labels: label efficiency; Simple: simplicity; Generality: works for any confidence signal; Evidence: evidence in the literature; Serve cost: cost at serving time. With equal weights R2 and the fixed threshold tie: the choice rests on how much the guarantee matters, which is the central requirement of the project (NFR-1).}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{The six technology decisions. Scores are weighted totals out of 5.}\label{tab:dm-summary}
+\begin{tabular}{L{2.2cm}L{3.5cm}L{2.5cm}L{5.0cm}}
+\toprule
+Decision & Alternatives & Chosen (score) & Main reason and weakness \\
+\midrule
+Inference engine & llama.cpp, Ollama, vLLM, Transformers & MLX (4.40) & Exact answer probabilities; a 150-token question read in 0.16\,s. Runs only on Apple hardware. \\
+Escalation rule & Fixed, plug-in, isotonic, conformal set size & Learn-then-Test (4.15) & A proven bound, not an estimate. Needs labels; ties with a fixed threshold under equal weights. \\
+Web framework & Flask, Django REST, gRPC & FastAPI (4.45) & Checks requests and writes documentation automatically. \\
+Workflow & Plain Python, LangChain agent, Temporal or Prefect & LangGraph (4.25) & Traceable steps. Won narrowly, so the plain cascade is kept and tested against it. \\
+Log format & SQLite, Parquet, CSV & JSON Lines (4.35) & A crash loses at most one half-written line. \\
+Connection check & psutil, nettop, packet capture, firewall & Connection listing (3.70) & Needs no administrator rights, but can miss short connections. A packet capture is planned. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These choices settle what the system is made of. The next chapter shows how the pieces are arranged.

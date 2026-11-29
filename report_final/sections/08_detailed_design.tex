@@ -1,0 +1,122 @@
+\section{Detailed Design}\label{sec:detail}
+\subsection{Candidate Algorithms and Selection}
+Table~\ref{tab:candidates} lists the options considered for each job. The core methods are then given with their mathematics and pseudocode.
+
+\begingroup\footnotesize\begin{longtable}{L{2.6cm}L{5.8cm}L{2.5cm}L{2.4cm}}
+\caption{Algorithms considered for each job, and the one selected.}\label{tab:candidates}\\
+\toprule
+Job & Options considered & Selected & Section \\
+\midrule
+\endfirsthead
+\toprule
+Job & Options considered & Selected & Section \\
+\midrule
+\endhead
+Confidence score & Highest answer probability, gap between the top two, entropy, average word probability, agreement over many sampled answers \cite{cc2026}, trained difficulty predictor & Highest answer probability & \ref{sec:signal} \\
+Threshold method & Fixed threshold, plug-in error estimate, temperature or Platt scaling \cite{guo2017} then a threshold, isotonic regression \cite{kotte2026ucci}, conformal set size \cite{cc2026}, Learn-then-Test \cite{lt2021} & Learn-then-Test & \ref{sec:rules} \\
+Candidate thresholds & Taken from the calibration scores, evenly spaced, or taken from a separate pilot sample & Pilot sample & \ref{sec:grid} \\
+Routing decision & A router trained on preference data, a cascade with a separate checker, or a cascade on calibrated confidence & Cascade on calibrated confidence & \ref{sec:cascade} \\
+Question sampling & Simple random, stratified random, nested stratified & Nested stratified & \ref{sec:collect} \\
+Collection loop & Full prompt for every question, or worked examples prepared once per subject and reused & Reuse per subject & \ref{sec:collect} \\
+Outside-connection check & Connection listing, process library, traffic statistics, packet capture, blocking firewall & Listing plus capture & \ref{sec:monitor} \\
+Percentile & Nearest rank, linear interpolation & Linear interpolation & \ref{sec:harness} \\
+Model file check & File size only, checksum, digital signature & Size and checksum & \ref{sec:impl} \\
+Engine, workflow, logs, web framework & See Table~\ref{tab:dm-summary} & MLX, LangGraph, JSON Lines, FastAPI & \ref{sec:principles} \\
+\bottomrule
+\end{longtable}\endgroup
+
+\subsection{Mathematical Model}\label{sec:model}
+The model gives each option letter a log-probability $\ell_k$. These become probabilities that add up to one, and the predicted answer $\hat y$ is the most probable letter.
+\begin{equation}
+p_k=\frac{e^{\ell_k}}{\sum_{j}e^{\ell_j}},\qquad \hat y=\arg\max_k p_k .\label{eq:probs}
+\end{equation}
+Three confidence scores follow: the highest probability, the gap between the top two, and one based on entropy $H(p)$, scaled so that 1 is fully certain.
+\begin{equation}
+\mathrm{msp}=p_{(1)},\qquad \mathrm{margin}=p_{(1)}-p_{(2)},\qquad \mathrm{ent}=1-\frac{H(p)}{\ln 4}.\label{eq:signals}
+\end{equation}
+With a threshold $\theta$ on the chosen score $s$, $a(\theta)$ is the share of questions the small model keeps, and $R(\theta)$ is the share of those kept answers that are wrong.
+\begin{equation}
+a(\theta)=\Pr(s\ge\theta),\qquad R(\theta)=\Pr(\hat y\ne y\mid s\ge\theta).\label{eq:risk}
+\end{equation}
+Calibration uses practice questions $D$ to pick $\hat\theta$. The guarantee concerns which practice questions happen to be drawn:
+\begin{equation}
+\Pr_{D}\big[\,R(\hat\theta)\le\alpha\,\big]\ \ge\ 1-\delta\label{eq:guarantee}
+\end{equation}
+It holds only when practice and later questions are alike and the model, prompt and number of bits are unchanged. Measuring what happens otherwise is objective O3. Because small errors need much evidence to prove, the method needs hundreds of labelled questions.
+
+\subsection{Confidence Score}\label{sec:signal}
+Algorithm~\ref{alg:signals} computes the scores. On \realN{} real questions the highest probability, gap and entropy separated right from wrong answers almost equally well (ROC areas 0.769, 0.764 and 0.770), so the simplest, the highest probability, was chosen. Averaging many sampled answers was rejected as too slow.
+
+\begin{algorithm}[ht]
+\caption{Confidence scores from the answer-letter log-probabilities}\label{alg:signals}
+\begin{algorithmic}[1]
+\Require $\ell_A,\ell_B,\ell_C,\ell_D$, the log-probability of each answer letter
+\Ensure the predicted letter $\hat y$ and the scores \textit{msp}, \textit{margin} and \textit{ent}
+\State $m \gets \mathrm{logsumexp}(\ell_A,\ell_B,\ell_C,\ell_D)$ \Comment{stable normalisation, Eq.~\eqref{eq:probs}}
+\State $p_k \gets \exp(\ell_k - m)$ for each letter $k$
+\State $\hat y \gets \arg\max_k p_k$
+\State sort $p$ in descending order as $p_{(1)}\ge p_{(2)}\ge p_{(3)}\ge p_{(4)}$
+\State $\textit{msp} \gets p_{(1)}$
+\State $\textit{margin} \gets p_{(1)}-p_{(2)}$
+\State $H \gets -\sum_{k:\,p_k>0} p_k\ln p_k$
+\State $\textit{ent} \gets 1 - H/\ln 4$
+\State \Return $\hat y$, \textit{msp}, \textit{margin}, \textit{ent}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Threshold Methods}\label{sec:rules}
+A fixed threshold needs no data and gives no guarantee. The \emph{plug-in} method lowers the threshold while the observed error stays within the target; it ignores chance, so it tends to be too optimistic. \emph{Isotonic regression} first estimates the chance of error at each score and shares this weakness. \emph{Learn-then-Test} \cite{lt2021}, which was selected, treats each threshold as a claim to be tested. For threshold $\theta_j$, with $n_j$ practice questions reaching it and $e_j$ of them wrong, it computes how likely so few errors would be if the true error rate equalled the target:
+\begin{equation}
+p_j=\Pr\big[\mathrm{Bin}(n_j,\alpha)\le e_j\big]=\sum_{k=0}^{e_j}\binom{n_j}{k}\alpha^{k}(1-\alpha)^{n_j-k}\label{eq:binom}
+\end{equation}
+If $p_j\le\delta$, the threshold is certified. Testing runs from the most cautious threshold downwards and stops at the first failure, which keeps the guarantee without further correction. The list of thresholds must therefore be fixed in advance. It is built from a separate pilot sample, after a first version started the list above every practice score and so kept nothing.
+
+\begin{algorithm}[ht]
+\caption{Learn-then-Test threshold}\label{alg:ltt}
+\begin{algorithmic}[1]
+\Require practice scores $s_1,\dots,s_n$, right-or-wrong labels $c_i\in\{0,1\}$, candidate thresholds $\theta_1<\dots<\theta_m$ fixed in advance, error target $\alpha$, and miss probability $\delta$
+\Ensure a threshold $\hat\theta$, or $\infty$ meaning ``keep nothing''
+\State $\hat\theta \gets \infty$
+\For{$j \gets m$ \textbf{down to} $1$} \Comment{most cautious first}
+  \State $A \gets$ the practice questions with $s_i \ge \theta_j$
+  \State $n_j \gets |A|$
+  \State $e_j \gets$ the number of wrong answers in $A$
+  \If{$n_j = 0$} \State \textbf{stop} \EndIf
+  \State $p_j \gets \Pr[\mathrm{Bin}(n_j,\alpha)\le e_j]$ \Comment{Eq.~\eqref{eq:binom}}
+  \If{$p_j > \delta$} \State \textbf{stop} \Comment{cannot be proven safe} \EndIf
+  \State $\hat\theta \gets \theta_j$
+\EndFor
+\State \Return $\hat\theta$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Cascade Decision}\label{sec:cascade}
+A trained router needs preference data, and a separate checker needs an extra model call. A cascade on the small model's calibrated confidence needs neither (Algorithm~\ref{alg:cascade}).
+
+\begin{algorithm}[ht]
+\caption{Answering a question with the cascade}\label{alg:cascade}
+\begin{algorithmic}[1]
+\Require a question $q$ with its subject, text and four options, the small model $S$, the large model $L$, and the rule, made of a score type and a threshold $\theta$
+\Ensure the answer letter, which model gave it, whether it was escalated, and the small model's confidence
+\State $\ell \gets$ the small model's scores for $q$
+\State compute $\hat y_S$, \textit{msp}, \textit{margin} and \textit{ent} with Algorithm~\ref{alg:signals}
+\State $s \gets$ the score type the rule uses
+\If{$\theta \ne \infty$ \textbf{and} $s \ge \theta$}
+  \State \Return $\hat y_S$, small, not escalated, $s$
+\EndIf
+\State $\ell' \gets$ the large model's scores for $q$
+\State $\hat y_L \gets$ the letter with the highest probability under $\ell'$
+\State \Return $\hat y_L$, large, escalated, $s$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Supporting Methods}
+\label{sec:grid}\label{sec:collect}\label{sec:monitor}\label{sec:harness}\label{sec:resources}
+\begin{description}[leftmargin=0.6cm,style=nextline,itemsep=3pt]
+\item[Collection and sampling.] The five worked examples are processed once per subject and reused; compared with processing the full prompt, log-probabilities differed by at most 0.03. Each record is saved at once, so a run can resume. A nested stratified sample covers all subjects and lets a small sample grow into a larger one.
+\item[Sovereignty monitor.] It repeatedly lists the connections of the service and its helper processes and flags any peer other than the laptop, including machines on the local network unless explicitly allowed.
+\item[Evaluation harness.] It reports typical (50th percentile) and slow (95th percentile) response times by linear interpolation. A bug in the first version, which could put the 95th below the median, is now covered by tests.
+\item[Memory.] The model weights are 1.8\,GB and 4.5\,GB. The small model's prompt cache needs about 112\,KiB per token, or about 100\,MB for an 850-token prompt.
+\end{description}
+
+With the system built, the next chapter asks whether it behaves as intended.

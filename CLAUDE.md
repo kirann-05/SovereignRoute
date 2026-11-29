@@ -1,10 +1,10 @@
-# Project context: SIH26117 Option A (+ research paper track)
+# Project context: SovereignRoute (+ research paper track)
 
 Read this before doing anything else in this repo.
 
 ## What this is
 
-Smart India Hackathon 2026 problem statement **SIH26117**, "Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs" (sponsor: MRPL). Also the Senior Design Project (7th semester, BE CSAIE, KLE Technological University, Hubballi) for:
+Senior Design Project (7th semester, KLE Technological University, Hubballi), Team 93, for:
 
 - **Kiran Patil** (01FE24BCI407): routing/calibration, deployment
 - **Udita Banchhode** (01FE23BCS095): orchestration API, Docker packaging
@@ -18,7 +18,7 @@ The team also owes the mentor a **research paper**. The mentor let the team pick
 
 ## Scope: Option A, deliberately narrow, finalized
 
-The original SIH26117 PS (sovereign, multimodal, RAG-grounded, multi-tool agentic workbench) was flagged by the reviewer as too broad for a 4-6 week window. The team finalized on **Option A**: calibrated model routing between two local open-weight LLMs + a sovereignty (zero-external-call) proof + a thin agent wrapper.
+The original brief (a broad on-premise AI workbench) was flagged by the reviewer as too broad for a 4-6 week window. The team finalized on **Option A**: calibrated model routing between two local open-weight LLMs + a sovereignty (zero-external-call) proof + a thin agent wrapper.
 
 **Explicitly excluded, on purpose**: RAG, multimodal/OCR, multi-tool agents, a vector database. Named future work. Don't reintroduce them without an explicit team decision.
 
@@ -105,14 +105,15 @@ sovereignty/     egress_monitor.py (lsof-based; flags any peer that is not this 
 evaluation/      harness.py (drives the API: accuracy, escalation, p50/p95)
 study/           records, prompts, mmlu, engines (+ mock), mlx_engine, collect (resumable; --duty, PAUSE file), signals, analyze, compare, difficulty (M10),
                  verify_model, bench, check_engine, synthetic, demo, replay/ (rules, metrics, experiment)
-tests/           277 tests, no model or network needed
+tests/           281 tests, no model or network needed
 notebooks/       results_walkthrough.ipynb (training, evaluation, tests; built by scripts/build_notebook.py)
 paper/           ieee/ (IEEE paper + make_paper_data.py), draft.md, related-work notes;  docs/  collection spec, team update
 runs/            collection logs and manifests (committed: the evidence behind every table)
 policies/        calibrated policy files the service loads (s4bit_r2_alpha025.json for the demo)
-docs/uml/        nine PlantUML diagram sources; docs/review2_demo_script.md, docs/review2_qa.md
-report/          LaTeX report (main.pdf), figures, generated tables
-slides/          SovereignRoute_Review2.pptx (+ .pdf; build_pptx.js, make_charts.py, package.json), Beamer main.pdf
+docs/uml/        nine PlantUML diagram sources
+report_final/    the final report (CSE and CSE-AI)
+report/          figures, data and generated numbers still used by the tools
+slides/          SovereignRoute_EndSem.pptx (+ .pdf; build_endsem.js, make_charts.py, package.json)
 scripts/         setup_tools, models, archive, build_report, gen_report_tables, build_notebook, live_eval (end-to-end run + egress)
 Dockerfile, compose.yaml   the service in a container (mock models: Docker on a Mac cannot reach the GPU)
 ```
@@ -120,33 +121,41 @@ Not built: RouterBench baselines (a credibility exercise only). Docker packaging
 
 ## Status (14 Oct, the day before Review 2)
 
-- **Review 2 deliverables, all built:** `report/main.pdf` (LaTeX, 43 pages: requirements, decision matrices, architecture, 7 patterns, API, 8 algorithms with pseudocode, implementation, testing, results, plan, rubric map), `slides/SovereignRoute_Review2.pptx` (20 slides, PowerPoint, the deck to present; PDF copy beside it), `slides/main.pdf` (Beamer, 18 slides), nine UML diagrams in `docs/uml/` rendered to `report/figures/`, `docs/review2_demo_script.md`, `docs/review2_qa.md`. Rebuild with `uv run python scripts/build_report.py`; every number in the report comes from `scripts/gen_report_tables.py`.
+- Review 2 deliverables were built. They and the Review 3 deck are now kept locally in `_set_aside/superseded/`.
 - **Built and tested:** study pipeline, service layer, monitor, harness. 236 tests, 82% line coverage overall (95-100% on the service); `ruff` clean. Fault injection: 22 deliberate bugs, all detected.
 - **Real-model results:** the 3B 4-bit model scores 58.1% on 3,000 real MMLU questions (5-shot), mean confidence 0.702 (over-confident by 0.122), AUROC 0.769. On real data with no shift the certified rule broke its target in 7% of 2,000 re-split trials, plug-in in 45%, isotonic in 60% (corrected 29 Nov). `runs/main/S_4bit.jsonl` is complete at 3,000 questions; `runs/pilot` has 500. The other three configurations are collected with `runs/main` as well (see below).
 - **Live system on real models works end to end** (3B and 8B 4-bit, calibrated policy, 30 held-out questions, 25 right, 8 escalated, monitor clean). It exposed a bug the mock could not: MLX binds GPU streams to the creating thread. Fixed with one dedicated thread per model (`EngineBackend.create`); tested.
 - Its latency (mean 9 s) is **not a benchmark**: cold few-shot prefixes, background priority, a hot fanless Mac, a video playing. Do not quote it.
-- **Same problem statement:** report Section 1.3 (table mapping each word of the SIH26117 title to what was built), deck slide 2, Beamer slide 2, first Q&A answer. Never describe the scope as a changed problem statement: that cost marks before.
+- Sections dated before 29 Nov are history. Where they differ from the 29 Nov sections below, the 29 Nov sections apply.
 - **Improvement over the base papers (`study/compare.py`, deck slide 16, paper Tables "compare"):** UCCI-style isotonic and Conformal-Cascade-style set-size rules, re-implemented on our logs (single-pass scores, not the authors' code) and deployed as published (calibrated at BF16 / on source subjects), broke a 0.25 error target in 92-100% of calibrations; ours (LTT recalibrated on the deployed model / 200 in-domain labels) in 4-7% (10% allowed). End to end with the 8B 4-bit model, averaged over 20 random splits: ours 63.0% vs always-8B 63.9% at 82% of its compute (measured throughput), kept-answer error 0.213; base methods 61.4-61.6% and kept-answer error 0.28-0.31. (A single split had shown a tie; the 20-split average is what is reported.) Trade-off: ours keeps fewer questions on the 3B model. Even recalibrated, the base methods break it in 56-96%.
 - **First research results (paper, MMLU only, alpha 0.30, delta 0.10):** BF16-calibrated, 4-bit-deployed LTT violation 0.59 vs 0.08 matched; subject shift to STEM 0.65 vs 0.07 (corrected 29 Nov); target-only recalibration becomes useful from about 150-200 labels, pooling with source does not restore the guarantee. Process-industry set still not built.
 
+## 29 Nov 2026: the final review is the end-semester review
+
+- **Current deck:** `slides/SovereignRoute_EndSem.pptx` (+ .pdf), built by `node slides/build_endsem.js` after `slides/make_charts.py`; diagrams come from `report_final/images/`. It presents the finished project with no earlier-review history. The Review 2 and Review 3 decks are records only. Share copies: `scripts/make_share.sh`.
+
+**Report length (29 Nov):** `report_final/` was shortened from 81 to 55 pages at the team's request; keep it within 40 to 60. The long version is kept locally in `_set_aside/report_81_pages/`.
+
+**No hackathon mentions (user, 29 Nov):** no project file may mention the hackathon the original brief came from, its problem-statement code or title, or its sponsor.
+
 ## 29 Nov 2026: corrections and the compression study (read this first)
 
-- **The old 77% / 53% / "0 of 300" / 84-100% figures depended on one data split.** Every guarantee experiment now re-splits each repetition (changed after the old results were seen). Corrections table: `docs/results_2026-11-29.md`.
-- **Compression study** (`study/quant_audit.py`, no model needed): "label-free estimators miss the drop" did **not** replicate. Supported (exploratory origin): DoC/ATC significantly wrong in either direction, 9 of 12 new results. Threshold reuse broke in some cases only. Pitch and Q&A: `docs/dec1_pitch_and_qa.md`.
+- **The old 77% / 53% / "0 of 300" / 84-100% figures depended on one data split.** Every guarantee experiment now re-splits each repetition (changed after the old results were seen). Corrections table: `docs/study/results_2026-11-29.md`.
+- **Compression study** (`study/quant_audit.py`, no model needed): "label-free estimators miss the drop" did **not** replicate. DoC/ATC significantly wrong in 9 of 12 new results (exploratory origin), but 6 are from the mixed 3/6-bit build: without it 3 of 6, so say "early observation". Self-audit: `docs/audit/`. Round 2 rules and runner: `scripts/round2/` (not run). Threshold reuse broke in some cases only. Pitch and Q&A: `docs/review-final/dec1_pitch_and_qa.md`.
 - **Model build check** (`orchestration/certificate.py`): a threshold calibrated on a different build is withdrawn. Recalibrate with `orchestration.calibrate`, which records the build.
 - The S_mix36 build lives in `.models/` (gitignored). Rebuild: `uv run python -m mlx_lm convert --hf-path <pinned 3B BF16 snapshot> --mlx-path .models/S_mix36 -q --quant-predicate mixed_3_6`. Qwen builds are not pinned in `models.lock.json`; their revisions are in `runs/*/manifest.Q_*.json`.
 - `study/replicate.py` and `replication.json` are superseded by `quant_audit` and use the old single-split protocol.
 
 ## Open items
 
-- **Placeholders to fill before the review** (shown in red in the report and slides): guide's name, Udita's and Laxmi's USNs, and the statement on AI assistance (check the department's wording). Each of you must be able to explain your own modules (see `docs/review2_qa.md`).
+- **Left for the team:** attach the plagiarism report; teammate emails in the paper; confirm the registered title, the guide's department on the CSE-AI report and Pramod's role.
 - **Heat:** the MacBook Air has no fan. Keep it on a hard surface, raised at the back, in a cool room, on AC power. Long jobs run with `--duty 0.6`, and anyone can pause one instantly with `touch runs/PAUSE` (delete the file to resume). Never run two model jobs at once. A model job and a video together stutter the video. For the demo: plug in, close other apps, start the real service before the review.
 - **Collection (complete, 15 Oct):** `runs/main` holds S_4bit 3,000, S_bf16 2,000, L_4bit 1,000, L_8bit 1,000. L_8bit needs the Mac with other heavy apps closed (with Chrome open it thrashed to swap at 2 questions/min; closed, 1.7/s). `runs/main/analysis/*.json` are the `study.analyze` and `study.compare` outputs at the paper settings.
 - **Report tools** are in `tools/` (pinned, checksum-verified): tectonic 0.17.0, PlantUML 1.2026.8, Temurin 21 Java. Restore with `uv run python scripts/setup_tools.py` (`--check` proves they work). To look at a PDF page without extra downloads, render it with the macOS PDFKit.
 - **Model pinning:** `models.lock.json` holds the revision of all four models, verified against the hub (`scripts/models.py lock | fetch | verify`).
 - **Repo:** `https://github.com/UditaB20/SovereignRoute` (Udita's; Kiran and Laxmi have write access). Private since 13 Nov. SSH keys are not set up; push over HTTPS with `git -c credential.helper= -c credential.helper='!gh auth git-credential' push -u origin main`.
 - Teammates have not yet answered the five sign-off items above. Docker packaging (M9) is not built. The difficulty predictor (M10) is built (16 Oct, `study/difficulty.py`): trained on 2,100 questions it reaches held-out AUROC 0.760-0.761 vs 0.765 for the raw top probability, so the design keeps the top probability (an honest negative result; beating it needs question-text features).
-- **Review 2 feedback (15 Oct):** the reviewer asked for a frontend and for training, evaluation and test results shown running in the editor. Done 16 Oct: the workbench page at `/` (FastAPI, self-contained) and `notebooks/results_walkthrough.ipynb`. 13 Nov, for Review 3 (14 Nov): an Evaluate page (live held-out run scored against the key), a live sovereignty check, a recorded 100-question end-to-end run (`runs/main/analysis/live_eval.json`), Docker files. Demo: `docs/review3_demo_script.md`.
+- **Review 2 feedback (15 Oct):** the reviewer asked for a frontend and for training, evaluation and test results shown running in the editor. Done 16 Oct: the workbench page at `/` (FastAPI, self-contained) and `notebooks/results_walkthrough.ipynb`. 13 Nov, for Review 3 (14 Nov): an Evaluate page (live held-out run scored against the key), a live sovereignty check, a recorded 100-question end-to-end run (`runs/main/analysis/live_eval.json`), Docker files. Demo: `docs/review-final/review3_demo_script.md`.
 - **Repo is private now (13 Nov)**, so pushing is allowed.
 
 ## Portability rules (the project will be archived to Drive or an external drive after the semester)

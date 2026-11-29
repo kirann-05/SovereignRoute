@@ -1,7 +1,7 @@
 {
   "name": "sovereignroute-slides",
   "private": true,
-  "description": "Builds slides/SovereignRoute_Review3.pptx (node build_pptx.js); the Review 2 deck is kept as built",
+  "description": "Builds slides/SovereignRoute_EndSem.pptx (node build_endsem.js)",
   "dependencies": {
     "pptxgenjs": "4.0.1"
   }

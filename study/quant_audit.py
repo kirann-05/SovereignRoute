@@ -1,10 +1,10 @@
 """What compression does to a confidence-gated cascade, and which checks notice it.
 
-    uv run python -m study.quant_audit                  # claims A and B (seconds)
-    uv run python -m study.quant_audit --reuse          # claim C too (minutes)
+    uv run python -m study.quant_audit                  # claims A and B (seconds); saved claim C is carried over
+    uv run python -m study.quant_audit --reuse          # claims A to C, all computed again (minutes)
 
 The success and failure rules were written before the confirmation data was collected:
-docs/preregistration_2026-11-29.md. H is the higher-precision build and L the compressed one, on the same
+docs/study/preregistration_2026-11-29.md. H is the higher-precision build and L the compressed one, on the same
 questions. H is treated as labelled and L as unlabelled; L's labels are used only to score the estimators.
 """
 
@@ -246,10 +246,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sh, sl, lp_h, lp_l, gold = load_cell(Path(run_dir), h, low)
         cell |= audit_pair(lp_h, lp_l, gold, boot=a.boot)
         old, n = kept_reuse.get((run_dir, h, low), (None, None))
-        if old and n == cell["n"]:  # claim C is slow and seeded: keep a result computed on the same questions
-            cell["reuse"] = old
-        elif a.reuse:
+        if a.reuse:  # asked for claim C: always compute it from the logs, never take the saved one
             cell["reuse"] = reuse_pair(sh.msp, sh.correct, sl.msp, sl.correct)
+        elif old and n == cell["n"]:  # not asked: carry the saved result over (it is not re-checked)
+            cell["reuse"] = old
         results.append(cell)
         e = cell["estimators"]
         print(

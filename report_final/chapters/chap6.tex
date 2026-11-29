@@ -1,19 +1,14 @@
 \chapter{TESTING}
 \label{chap:testing}
 \justify
-This chapter explains how the team made sure the system works and keeps working. Testing was done in four layers. Automated tests check every module, fault injection proves those tests can actually catch bugs, robustness tests attack the live service with bad input, and load tests check it under several users at once. The chapter ends with how the tests map to the requirements and with the check run before every demonstration.
-
-The automated tests need no model, no graphics processor and no network, so they run on any computer in seconds. The live tests use the real models on the laptop.
+This chapter asks: \emph{how do we know the software does what it should?} These tests check the software's behaviour. How often the models' answers are right is measured in Chapter~\ref{chap:results}.
 
 \section{Test Plan and Test Cases}
-\justify
-The project has 277 automated tests, and all of them pass. Table~\ref{tab:tests} groups them by area and describes what each group checks.
-
-The tests are run with a single command, \code{uv run pytest}. They are written with pytest, and coverage is measured with pytest-cov.
+There are 281 automated tests, all passing (Table~\ref{tab:tests}). They use pytest, run with \code{uv run pytest}, and need no model, graphics processor or network. They cover 82\% of code lines overall and 98\% of the service, which meets requirement NFR-5.
 
 \begin{table}[H]
-\centering\small
-\caption{Automated tests, 277 in total, all passing.}\label{tab:tests}
+\centering\footnotesize
+\caption{Automated tests, 281 in total, all passing.}\label{tab:tests}
 \begin{tabular}{L{4.2cm}L{8.6cm}}
 \toprule
 Area & What is checked \\
@@ -28,30 +23,19 @@ Prompt cache & The least recently used subject is dropped first, and the current
 Datasets & The ARC loader, its pinned checksum, and the filter that keeps four-option questions. \\
 Evaluation & Percentile calculation, answer reading and confidence intervals. \\
 Model build check & A threshold calibrated on a different model build is withdrawn, so every question goes to the large model. \\
-Compression tests & The label-free estimators and the pass or fail rules used on the seven compression cases. \\
+Compression tests & The label-free estimators and the pass or fail rules used on the seven compression cases, and that a requested rerun computes the threshold results again. \\
+Second-round scoring & For a planned second set of cases, one compressed model or too few cases cannot carry the result. \\
 Sovereignty monitor & Any connection to another machine is flagged, and incoming connections are listed separately. \\
 Frontend page & The page's script is valid. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Fault Injection}
-\justify
-A passing test suite is only useful if it would fail when something is wrong. Fault injection checks this by deliberately breaking the code and seeing whether the tests notice.
-
-Twenty-two deliberate bugs were planted one at a time. Examples include a wrong percentile formula, a threshold that is off by one step, and a question that skips escalation when it should not. The test suite caught all 22, which shows that the tests are able to fail and are not simply passing by default.
-
-\section{Robustness Tests on the Live Service}
-\justify
-Real users, and sometimes careless or hostile programs, send input the designers did not expect. This section describes how the live service was tested against that kind of input.
-
-Twenty-two unusual or hostile inputs were sent to the running service with the real models. They included empty and very long questions, the wrong number of options, data that was not valid JSON, a request of one megabyte, questions in Hindi and Kannada, HTML code and a prompt-injection attempt that tried to change the answer. All 22 were handled correctly, and the injected instruction did not change the answer.
+\section{Fault Injection and Robustness}
+To check that the tests can fail, 22 deliberate bugs were planted one at a time, such as a wrong percentile formula or a skipped escalation. The tests caught all 22, which does not show they would catch every possible mistake. The running service with real models was also sent 22 unusual or hostile inputs, including empty, very long and badly formed requests, Hindi and Kannada text, HTML code and a prompt-injection attempt. All were handled correctly, and the injected instruction did not change the answer.
 
 \section{Concurrency}
-\justify
-Concurrency testing checks how the service behaves when several users ask questions at the same time. This matters because each model can safely handle only one request at a time, as explained in Section~\ref{sec:arch}.
-
-Table~\ref{tab:conc} shows the results with one, two, four and eight users asking questions together on the real models. The number of answers per minute grows as users are added, because one model can work while the other waits, and no request failed at any level.
+No request failed with up to eight users asking at once (Table~\ref{tab:conc}). These are measurements on a fanless laptop, not a controlled speed benchmark.
 
 \begin{table}[H]
 \centering\small
@@ -68,14 +52,5 @@ Users & Answers per minute & Typical time (s) & Errors \\
 \end{tabular}
 \end{table}
 
-\section{Verification Against the Requirements}
-\justify
-Testing is only complete when every requirement has been checked. This section explains how the tests and recorded runs cover the requirements listed in Chapter~\ref{chap:srs}.
-
-Each functional requirement, FR-1 to FR-12, and each non-functional requirement, NFR-1 to NFR-10, is linked in that chapter's tables to the test or recorded run that checks it. The sovereignty requirement is checked by the live monitor, which saw no outside connection in about 1\,900 checks across all recorded runs.
-
-\section{Pre-demo Check}
-\justify
-Before every demonstration, a single script checks that the running system is in the expected state. This avoids surprises in front of an audience and makes the demonstration repeatable.
-
-The script \code{scripts/preflight.py} runs 22 checks against the running service. It confirms that the real models and the calibrated rule are loaded, that the page, the results and the evaluation questions are available, that the sovereignty check is clean, and that the agent workflow runs. It then asks the thirteen demo questions, compares each one with its recorded answer and route, and checks that a second pass from the cache answers each question in under three seconds.
+\section{Verification and Pre-demo Check}
+Tables~\ref{tab:fr} and~\ref{tab:nfr} link every requirement to its check. The live monitor saw no outside connection in about 1\,900 checks across the recorded runs. Before each demonstration, \code{scripts/preflight.py} runs 22 checks on the running service, including the thirteen demo questions with their recorded answers and routes.

@@ -1,23 +1,21 @@
-\begin{table}[ht]
-\centering\small
-\caption{Status of the designed modules. Source lines exclude blank and comment lines. A test can cover more than one module, so the test column is not additive. Line counts and coverage for M1 to M8 were measured at the second review, and the total is the full suite today.}
+\begin{table}[H]
+\centering\footnotesize
+\caption{The ten modules, all built.}
 \label{tab:modules}
-\begin{tabular}{lL{3.2cm}L{3.3cm}rrrl}
+\begin{tabular}{lL{3.1cm}L{9.2cm}}
 \toprule
-ID & Module & Main files & \shortstack{Source\\lines} & Tests & Coverage & Status \\
+ID & Module & What it does \\
 \midrule
-M1 & API facade & \texttt{main.py, schemas.py +1} & 190 & 21 & 100\% & built \\
-M2 & Cascade router & \texttt{router.py} & 48 & 14 & 100\% & built \\
-M3 & Deferral policy and calibration & \texttt{policy.py, calibrate.py +3} & 367 & 46 & 99\% & built \\
-M4 & Model backends & \texttt{backend.py, engines.py +1} & 280 & 12 & 55\% & built \\
-M5 & Agent workflow (LangGraph) & \texttt{graph\_agent.py} & 71 & 14 & 100\% & built \\
-M6 & Study pipeline & \texttt{collect.py, records.py +6} & 946 & 71 & 92\% & built \\
-M7 & Sovereignty monitor & \texttt{egress\_monitor.py} & 201 & 26 & 87\% & built \\
-M8 & Evaluation harness & \texttt{harness.py} & 141 & 17 & 92\% & built \\
-M9 & Packaging (Docker) & \texttt{Dockerfile, compose.yaml} & --- & --- & --- & built \\
-M10 & Trained difficulty predictor & \texttt{difficulty.py} & 131 & 5 & --- & built \\
-\midrule
-\multicolumn{3}{l}{Implemented: 10 of 10 modules} & --- & 264 & --- & \\
+M1 & Web interface & Checks requests, passes them on, and returns the right error codes. \\
+M2 & Cascade router & Asks the small model, applies the rule, and asks the large model if needed. \\
+M3 & Rule and calibration & Holds the rule, saves and loads it, and sets it from labelled logs. \\
+M4 & Model backends & One interface for the real MLX models and the stand-in models. \\
+M5 & Agent workflow & The same decision as a LangGraph workflow that records its steps. \\
+M6 & Study pipeline & Collects model answers, computes confidence scores and runs the analyses. \\
+M7 & Sovereignty monitor & Watches the service for connections to other machines. \\
+M8 & Evaluation harness & Tests the running service and reports accuracy, escalation and response times. \\
+M9 & Packaging & A Docker container, which runs the stand-in models. \\
+M10 & Difficulty predictor & A trained extra signal. It did not beat the simpler score, so it is not used. \\
 \bottomrule
 \end{tabular}
 \end{table}

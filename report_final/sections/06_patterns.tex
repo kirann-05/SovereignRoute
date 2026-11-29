@@ -1,0 +1,54 @@
+\section{Design Patterns and User Experience}\label{sec:patterns}
+A design pattern is a known, reusable solution to a common software problem. Table~\ref{tab:patterns} lists the seven used.
+
+\begin{table}[ht]
+\centering\small
+\caption{Design patterns applied.}
+\label{tab:patterns}
+\begin{tabular}{L{2.3cm}L{4.0cm}L{4.0cm}L{2.8cm}}
+\toprule
+Pattern \cite{gamma1994} & Problem solved & Where it appears & Figure \\
+\midrule
+Strategy & There are several ways to set a threshold, run a model and supply worked examples, and they must be swappable. & \code{Rule}, \code{McEngine}, \code{ShotProvider} & \ref{fig:classbackend} \\
+Adapter & The service expects one interface for a model, but the study's model engines offer another. & \code{EngineBackend} & \ref{fig:classbackend} \\
+Factory & The system must build either the stand-in or the real models from a setting, and build each real model on its own thread. & \code{create_backends}, \code{EngineBackend.create} & \ref{fig:classbackend} \\
+Facade & Users should see a few simple endpoints, not the cascade, workflow, rule and models behind them. & \code{create_app} & --- \\
+Repository \cite{fowler2002} & Code that uses the rule should not need to know its file format. & \code{PolicyRepository} & --- \\
+Dependency injection & Tests must run without real models, and the collector must work with any model. & \code{create_app}, \code{collect} & --- \\
+State machine & The decision should be a visible, testable series of steps. & \code{GraphAgent} & \ref{fig:state} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three of them connect models to the service (Figure~\ref{fig:classbackend}). An \emph{adapter}, \code{EngineBackend}, translates between the study's model code and the service. A \emph{factory} builds the real or stand-in models from a setting. \emph{Dependency injection} hands the models to the code that needs them, so tests can use stand-ins. \emph{Strategy} lets all threshold methods work through one function, so a method can be added or swapped without changing other code. One further pattern came from the threading bug: \emph{thread confinement}, where each model is used from only one thread. A simple lock was tried first and was not enough.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.76\linewidth]{03_class_backend.png}
+\caption{Model backends as a UML class diagram, showing the Adapter, Strategy and Factory patterns.}
+\label{fig:classbackend}
+\end{figure}
+
+The decision is also built as a \emph{state machine} (Figure~\ref{fig:state}). A test runs it and the plain cascade on 80 questions at five thresholds, compares their results, and checks the order of steps. Figure~\ref{fig:seqanswer} follows one request over time.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.30\linewidth]{07_state_workflow.png}
+\caption{The workflow as a UML state diagram.}
+\label{fig:state}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{06_sequence_answer.png}
+\caption{Answering one question as a UML sequence diagram. The alternative frame shows both the path where the small model's answer is kept and the path where it is passed on.}
+\label{fig:seqanswer}
+\end{figure}
+
+\subsection{User Experience}
+\begin{itemize}[nosep]
+\item \textbf{Self-documenting.} The running service offers an interactive documentation page at \code{/docs}, generated from the same declarations the code uses, so the documentation can never fall out of date.
+\item \textbf{Honest replies.} Every reply includes the confidence, the threshold, both models' answers and a record of how the rule was made, so a user can judge how far to trust the answer.
+\item \textbf{Plain errors.} A refused request says what was wrong, for example the unknown subject, and uses the standard error code.
+\item \textbf{Predictable tools.} Every command-line tool has a help option, and long runs can be paused and show their progress.
+\end{itemize}

@@ -1,7 +1,7 @@
 [project]
 name = "sdp-study"
 version = "0.0.1"
-description = "SIH26117 research track: calibrated escalation under quantization and domain shift"
+description = "Calibrated escalation between local models under quantization and domain shift"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0",

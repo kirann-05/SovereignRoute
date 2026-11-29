@@ -1,20 +1,16 @@
 \chapter{IMPLEMENTATION}
 \label{chap:impl}
 \justify
-This chapter describes how the design was turned into working software. It explains the method the team followed, lists the modules and who built them, shows the frontend and the notebooks, records two real problems that were found and fixed, and finally presents the detailed design with its algorithms and pseudocode.
+This chapter asks: \emph{how was the design turned into working software?}
 
 \section{Proposed Methodology}
-\justify
-The team followed one guiding idea throughout the project, \emph{collect once, replay offline}. This section explains what that means and why it was chosen.
-
-Running a language model over thousands of questions is slow on a laptop, so it should be done only once. Each model configuration therefore answers the full sample of questions a single time, and the probability it gave each of the four options is saved to a log file. Everything else, including which answers were right, the confidence scores, the calibration and every experiment with compression or a change of subject, is then computed from those logs. This can be repeated on any computer in seconds. The live service uses exactly the same decision code as the study, so the rule that was measured is the same rule that is deployed.
+Running a model on thousands of questions is slow on a laptop. So the project follows \emph{collect once, replay offline}: each model setup answers a set of questions once and its probabilities are saved. Marking, confidence scores, thresholds and the compression and subject tests then work from these logs and can be repeated without running a model. The live service uses the same code for the decision as the study.
 
 \section{Modules}\label{sec:impl}
-\justify
-The code is organised into a few top-level folders, each with a clear purpose and an owner in the team. Table~\ref{tab:implmodules} lists them.
+Table~\ref{tab:implmodules} shows the main code folders and who was responsible for each.
 
 \begin{table}[H]
-\centering\small
+\centering\footnotesize
 \caption{Implemented modules and their owners.}\label{tab:implmodules}
 \begin{tabular}{L{3.6cm}L{6.4cm}L{2.8cm}}
 \toprule
@@ -31,21 +27,15 @@ Packaging & The Docker files & Udita \\
 \end{table}
 
 \section{Frontend and Notebooks}
-\justify
-After the second review, the reviewer asked to see the system used through a proper interface and to see results produced live. This section describes the two things built in response, the browser workbench and two notebooks.
-
-The workbench, shown in Figures~\ref{fig:wb} and \ref{fig:ev}, has an Ask page, thirteen prepared demo questions, an Evaluate page that runs a random sample of held-out questions against the answer key, a Results page, and a Policy and privacy page with a live sovereignty check. Two notebooks run in VS Code. The first, \code{results_walkthrough.ipynb}, walks through training, evaluation and the test suite. The second, \code{live_checks.ipynb}, is saved empty so that every number in it is computed fresh when it is run in front of an examiner.
+The system is used through the browser workbench (Figures~\ref{fig:wb} and~\ref{fig:ev}). Two notebooks in VS Code show the work running: \code{results_walkthrough.ipynb} covers training, evaluation and tests, and \code{live_checks.ipynb} is saved empty so that its results are produced afresh during a demonstration.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\linewidth]{ui_evaluate.png}
+\includegraphics[width=0.78\linewidth]{ui_evaluate.png}
 \caption{The Evaluate page. A live run on held-out questions is scored against the answer key.}\label{fig:ev}
 \end{figure}
 
 \section{Engineering Notes}
-\justify
-Some problems only appear when real models run on real hardware, and the tests with stand-in models cannot catch them. This section records the two such problems found during the project and how each was fixed.
-
-The first problem was that MLX ties a model's connection to the graphics processor to the thread that created it, so each model now has its own dedicated thread. The second problem was that the first version of the prompt cache held the worked examples for only one subject, so every change of subject rebuilt them. The cache now keeps several subjects and drops the least recently used one when full. Revisited subjects are answered in 0.1 to 0.6 seconds, and the probabilities match the logged ones to within $10^{-16}$.
+Two problems appeared only with real models. The first was the threading bug in Section~\ref{sec:arch}. The second was the prompt cache, which keeps the model's memory of the worked examples. At first it held one subject, so every change of subject rebuilt it. It now keeps several and drops the least recently used. A revisited subject is answered in 0.1 to 0.6 seconds, with probabilities matching the saved ones to within $10^{-16}$.
 
 \input{sections/08_detailed_design}

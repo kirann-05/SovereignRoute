@@ -1,12 +1,12 @@
-"""Build the review documents: render the UML diagrams, refresh the generated tables, compile the PDFs.
+"""Build the documents: render the UML diagrams and compile the final report (CSE and CSE-AI).
 
-    uv run python scripts/build_report.py              # diagrams, tables, report and slides
+    uv run python scripts/build_report.py              # diagrams and report
     uv run python scripts/build_report.py --diagrams   # only the diagrams
-    uv run python scripts/build_report.py --report     # only report/main.pdf
-    uv run python scripts/build_report.py --slides     # only slides/main.pdf
+    uv run python scripts/build_report.py --report     # only report_final/main.pdf and main_cseai.pdf
 
 Needs the tools from scripts/setup_tools.py. The diagram sources are docs/uml/*.puml; the figures made from them
-(report/figures/*.png) are committed, so the PDFs can be rebuilt even without PlantUML.
+(report/figures/*.png) are committed. The report uses its own copies in report_final/images/. The end-semester
+deck is built by slides/build_endsem.js.
 """
 
 from __future__ import annotations
@@ -70,10 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--diagrams", action="store_true")
     ap.add_argument("--report", action="store_true")
-    ap.add_argument("--slides", action="store_true")
     ap.add_argument("--force", action="store_true", help="re-render diagrams even if they look up to date")
     a = ap.parse_args(argv)
-    everything = not (a.diagrams or a.report or a.slides)
+    everything = not (a.diagrams or a.report)
 
     ok = True
     if everything or a.diagrams:
@@ -81,10 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         ok &= render_diagrams(a.force)
     if everything or a.report:
         print("report:")
-        ok &= compile_tex(ROOT / "report")
-    if everything or a.slides:
-        print("slides:")
-        ok &= compile_tex(ROOT / "slides")
+        ok &= compile_tex(ROOT / "report_final")
+        ok &= compile_tex(ROOT / "report_final", "main_cseai.tex")
     return 0 if ok else 1
 
 

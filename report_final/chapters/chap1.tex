@@ -1,51 +1,68 @@
 \chapter{INTRODUCTION}
 \justify
-This chapter explains why the project exists and what it sets out to do. It begins with the problem in everyday terms, then states the motivation, the exact problem the project solves and its objectives. It ends with a review of the published work the project builds on and the gap that work leaves open.
+This chapter asks: \emph{what problem does this project solve, and why is it hard?}
 
-Large language models are now good enough that many organisations want to use them in their daily work. Some of these organisations cannot send their questions to an outside company, because the questions contain refinery data, internal documents or operating procedures that must never leave the site. Open-weight models solve part of this problem, since they can be downloaded once and run on the organisation's own computer. A new difficulty then appears. A site usually has only one machine, and on one machine a small model is fast but makes more mistakes, while a large model is more accurate but slow and heavy on memory.
+Large language models are computer programs that learned from huge amounts of text and can answer questions written in ordinary language. Some organisations cannot send their questions to an outside company. A refinery, for example, may have plant data and operating procedures that must never leave the site. Part of the solution is an \emph{open-weight} model, whose files can be downloaded and run on the organisation's own computer.
 
-This project builds \textbf{SovereignRoute}, a system that runs two open-weight Llama models side by side on a single laptop. It was built for the Smart India Hackathon problem statement SIH26117, \emph{Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs}, sponsored by MRPL. The small model answers every question first. The large model is asked only when a calibrated rule decides that the small model's answer cannot be trusted. The project does not train a new model, and it does not invent a new rule. The rule is set with Learn-then-Test \cite{lt2021}, a published statistical method that comes with a promise about the error rate. What the project adds is a working, fully local system built around that rule, and a measurement of what happens to the promise when the model is compressed or the questions change.
+That brings a trade-off. A small model answers quickly and needs little memory, but makes more mistakes. A large model makes fewer mistakes, but is slower and needs much more memory. This project, \textbf{SovereignRoute}, lets the small model answer every question first. If it is sure enough, its answer is kept. If not, the large model answers instead. The hard part is the phrase \emph{sure enough}. SovereignRoute does not guess where that line should be. It uses Learn-then-Test \cite{lt2021}, a published statistical method that sets the line using questions with known answers and comes with a promise about mistakes. We did not train a new model or invent this method. We built a complete system around it on one machine, and measured what happens to the promise when the model is compressed or the questions change.
 
 \section{Preamble}\label{sec:intro}
-\justify
-This section gives a short picture of the finished system before the detailed chapters. It names the hardware, the models and the main software parts so that the rest of the report is easy to follow.
+Everything runs on one MacBook Air laptop with an Apple M5 chip and 16\,GB of memory. The small model is Llama-3.2-3B-Instruct and the large one is Llama-3.1-8B-Instruct. Both are stored in a compressed 4-bit form and run with Apple's MLX library. Around them are a web service (FastAPI), a workflow that records each step (LangGraph), a browser page called the workbench, and a monitor that watches for network connections leaving the laptop.
 
-The whole system runs on one MacBook Air with an Apple M5 chip and 16\,GB of memory. The small model is Llama-3.2-3B-Instruct and the large model is Llama-3.1-8B-Instruct. Both are stored in a compressed 4-bit form so that they fit in memory together, and both are run with Apple's MLX library. Around the models sit a web service built with FastAPI, an agent workflow built with LangGraph, a browser page called the workbench, and a monitor that watches for any network connection leaving the machine. Section~\ref{sec:samestatement} shows how each word of the problem statement is covered, and Chapter~\ref{chap:results} reports what was measured.
+\section{The Idea in Two Real Questions}\label{sec:example}
+Two questions that were really put to the system show the whole idea. Both have four options, the kind of question this project handles.
+
+\textbf{A question the small model kept.} Asked for the capital of Australia, the small model chose Canberra with a score of 0.9997 out of 1. The line it had to reach was 0.6478, so its answer was returned and the large model was never asked. This run used an earlier setting that allowed 25\% of kept answers to be wrong.
+
+\textbf{A question it passed on.} The system was asked, ``A particle's kinetic energy is doubled. By what factor does the magnitude of its momentum change?'' The small model's highest score was only 47\%, below the line of 86\% used in the final system, so the large model was asked. It chose 2, as the small model had. Both were wrong, because the correct answer is $\sqrt{2}$ (Figure~\ref{fig:wb}). Asking the large model does \emph{not} make an answer certainly right. The promise covers only the answers the small model keeps.
+
+\section{Words Used in This Report}\label{sec:words}
+Table~\ref{tab:words} gives the main technical words in plain language.
+
+\begingroup\small\begin{longtable}{L{3.0cm}L{9.8cm}}
+\caption{Key words in plain language.}\label{tab:words}\\
+\toprule
+Word & Meaning in this report \\
+\midrule
+\endfirsthead
+\toprule
+Word & Meaning in this report \\
+\midrule
+\endhead
+Large language model & A program that learned from a very large amount of text and can answer written questions. In this report, ``small model'' and ``large model'' are both language models. \\
+Open-weight model & A model whose learned numbers, called weights, can be downloaded and run on one's own computer. \\
+Cascade & Models used in turn. Here the small model tries first, and the large model is asked only if needed. \\
+Confidence score & A number from the small model showing how strongly it prefers its chosen option. A high score does not prove that the answer is right. \\
+Threshold & The line the confidence score must reach for the small model's answer to be kept. \\
+Escalation & Passing a question from the small model to the large model. \\
+Labelled question & A question whose correct answer, its label, is already known. Those used to set the threshold are also called practice or calibration questions. \\
+Calibration & Using labelled questions to choose the threshold. \\
+Error target, $\alpha$ & The largest share of the kept answers that we are willing to see wrong. Also called the error limit. \\
+Statistical guarantee & A promise about how often the method succeeds, which holds only under stated conditions. It is not a promise about any single answer. \\
+Compression (quantization) & Storing a model's numbers with fewer bits, so that it needs less memory. ``4-bit'' uses fewer bits than ``8-bit'' or ``16-bit''. This can change how the model behaves. \\
+Benchmark & A public set of questions with answers, used for testing. This report uses MMLU \cite{hendrycks2021} and ARC-Challenge \cite{arc2018}. \\
+\bottomrule
+\end{longtable}\endgroup
 
 \section{Motivation}
-\justify
-This section explains why the rule that decides when to ask the large model deserves a whole project. In short, a poor rule quietly lets wrong answers through, and the usual rules give no warning when that happens.
-
-A two-model system of this kind is called a cascade, and it is only as good as its rule for passing a question to the large model. The common approach is to pick a confidence level by hand, for example ``keep the answer if the model is at least 90\% sure''. Such a rule carries no promise at all, and language models are known to be over-confident. Our small model, for example, reports an average confidence of \realMeanConfidence{} while it is actually right only \realAccuracy{} of the time.
-
-A few recent methods do come with a promise about the error rate. Those promises, however, are proved for models running at full precision and for test questions that look just like the questions used for calibration. An on-premise deployment breaks both conditions. The model is compressed to fit the machine, and the questions a site asks are not the questions of a public benchmark. Whether the promise still holds is therefore an open, practical question for anyone who deploys such a system, and that is what motivated this project.
+A cascade is only as good as its rule for passing questions on. A line picked by hand, such as ``keep the answer if the score is at least 90\%'', promises nothing about how many kept answers will be wrong. The score can also mislead: our small model's average score was \realMeanConfidence{}, but it was right only \realAccuracy{} of the time. Some recent methods do offer a promise, but the ones we reviewed were mainly tested on uncompressed models and on test questions like those that set the rule. A local system may break both conditions, because the model is compressed to fit and the site's questions differ from a public benchmark's. Does the promise still hold then? That question motivated this project.
 
 \section{Problem Definition}
-\justify
-This section states the problem precisely, in one paragraph, so that every later design decision can be checked against it. The three conditions below are what the finished system is measured on.
+Some organisations must keep their questions and data on their own computers. With only one computer, a small language model is quick but makes more mistakes, while a large one makes fewer mistakes but is slower and needs much more memory. The problem is to decide, for each question, whether to keep the small model's answer or to ask the large model. Three conditions must be met. First, among the kept answers, the share that are wrong must be no more than a chosen limit $\alpha$. Because the rule is set from a limited number of questions, this must hold with probability at least $1-\delta$, where $\delta$ is the accepted chance of failure. Second, this must be true for the compressed form of the model actually used. Third, a repeatable check must show that the service does not connect to any other machine.
 
-We are given a small and a large open-weight model that must run on one machine with no outside connection. For each incoming question the system must decide whether the small model's answer can be kept or whether the large model should answer instead. The decision must satisfy three conditions. First, among the answers the small model keeps, the share that are wrong must stay at or below a stated target $\alpha$, and this must hold with a probability of at least $1-\delta$. Second, this must remain true for the model exactly as it is deployed, in its compressed form. Third, it must be possible to show, with a repeatable check, that the service never connects to any other machine.
+SovereignRoute addresses this by running both models on one machine, one after the other when needed. The small model, Llama-3.2-3B, answers first and gives a confidence score. If the score reaches a threshold, its answer is kept. If not, the question goes to the larger Llama-3.1-8B model. The threshold is not guessed: Learn-then-Test \cite{lt2021} sets it from questions with known answers, answered by the same compressed model. Its guarantee covers only the kept answers, and holds only when new questions are like those and the model is unchanged. A web service and browser workbench give access to the system, a workflow records each step, and a monitor checks for outside connections at regular intervals, so it could miss a very short one. Chapters~\ref{chap:testing} and~\ref{chap:results} report how the system performed.
 
 \section{Objectives of the project}
-\justify
-The project has five objectives, listed below. Each one maps to a part of the system that is described in a later chapter and to a result that is reported in Chapter~\ref{chap:results}.
+The problem becomes five objectives, with results in Chapter~\ref{chap:results}.
 
 \begin{enumerate}[label=\textbf{O\arabic*.}]
-\item Run a small and a large open-weight model on the local machine behind one web interface, and pass questions to the large model according to a stated rule.
-\item Choose the rule's threshold with a procedure called Learn-then-Test, which gives a guarantee that holds even for a limited number of calibration questions.
-\item Measure how that guarantee behaves when the model is compressed and when the questions come from a new subject area, and find how many new labelled questions are needed to restore it.
-\item Show with a repeatable check that the service makes no connection to any other machine.
-\item Provide a browser interface, an evaluation tool and automated tests, and compare the results with published methods.
+\item Run a small and a large open-weight model on one machine behind a single web interface, and pass questions to the large model by a stated rule.
+\item Choose the rule's threshold with the Learn-then-Test method, whose guarantee takes into account that only a limited number of practice questions are available.
+\item Measure what happens to the guarantee when the model is compressed or the questions come from a new subject area, and find how many new labelled questions are needed to restore it.
+\item Show, with a check that can be repeated, that the service does not connect to any other machine.
+\item Provide a browser page, an evaluation tool and automated tests, and compare the results with published methods.
 \end{enumerate}
 
 \input{sections/02_literature}
 
-\section{Relation to Orchestrator--Worker Systems}
-\justify
-A reviewer may reasonably ask how this project differs from the popular design in which a powerful model directs cheaper ones. This section answers that question directly and states what is, and is not, claimed as new.
-
-A common design today uses a strong hosted model as an orchestrator and cheaper models as workers. SovereignRoute has the same basic shape, with a cheap worker backed by a stronger model, and this report does not claim that shape as new. Nor does it claim the rule as new, since Learn-then-Test was published in 2021 \cite{lt2021} and a cascade with certified escalation thresholds has been published before \cite{jung2025}. Three things are different.
-
-The first difference is that the problem statement requires that nothing leaves the premises. A hosted frontier model therefore cannot act as the orchestrator, so both models here are open-weight models on one 16\,GB machine, and the larger local model acts as the fallback. The second difference is in how the hand-off is decided. Any orchestrator must decide when a worker's answer is good enough, and here that decision is made by a calibrated rule with a stated guarantee rather than by a hand-picked confidence level. The third difference is that we measured whether the guarantee survives the conditions an on-premise deployment forces. Across seven compression cases, two label-free estimators of the new accuracy could be badly wrong, and a threshold reused from the higher-precision model was safe in some cases and broke its target in others (Section~\ref{sec:compression}). After a change of subject, about 150 to 200 labelled questions from the new subjects were needed before the recalibrated rule was useful, which agrees with an earlier study \cite{salem2026}.
-
-A frontier orchestrator would probably give stronger answers than a local 8B model. That cannot be tested without breaking the sovereignty requirement, and it is the main trade-off of this design.
+The next chapter turns the problem into a precise list of what the system must do.

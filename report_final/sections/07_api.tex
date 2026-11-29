@@ -1,0 +1,53 @@
+\section{Interface Design}\label{sec:api}
+\subsection{Web Interface Offered}
+Other programs and the browser page use four main endpoints (Table~\ref{tab:endpoints}). Their formats are declared once, in \code{schemas.py}, and FastAPI produces the input checks and the documentation from them.
+
+\begin{table}[H]
+\centering\footnotesize\setstretch{1.05}
+\caption{Web interface endpoints.}
+\label{tab:endpoints}
+\begin{tabular}{L{3.3cm}L{3.0cm}L{4.3cm}L{3.6cm}}
+\toprule
+Endpoint & Request & Reply & Errors \\
+\midrule
+\code{GET /health} & none & Status, model names and whether the rule is calibrated & none \\
+\code{GET /policy} & none & The rule in force, its threshold, its error target, how many questions it was calibrated on, and when & none \\
+\code{POST /answer} & A question & The answer, which model gave it, whether it escalated, the confidence, the threshold and the time taken & 400 for an unknown subject, 422 for a badly formed request \\
+\code{POST /agent/run} & A question & Everything above, plus the question's domain and the list of workflow steps & 400, 422 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A request has a subject, which selects the worked examples, a question and exactly four options. Text lengths are limited and unknown fields are refused. Below is a shortened real reply for the first question in Section~\ref{sec:example}, from a rule set with an error target of 0.25.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+POST /agent/run   {"subject": "high_school_geography",
+                   "question": "What is the capital of Australia?",
+                   "choices": ["Sydney", "Melbourne", "Canberra", "Perth"]}
+200 OK            {"answer": "C", "tier": "small", "escalated": false,
+                   "confidence": 0.9997, "threshold": 0.6478,
+                   "domain": "social_sciences",
+                   "trace": ["classify", "answer_small", "verify", "finalize"], ...}
+\end{lstlisting}
+\end{minipage}\par
+
+\subsection{Other Interfaces}
+Table~\ref{tab:libs} summarises what the system itself depends on.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Libraries, operating-system functions, remote services and command-line tools.}\label{tab:libs}
+\begin{tabular}{L{3.0cm}L{10.8cm}}
+\toprule
+Interface & Used for \\
+\midrule
+Libraries & MLX and \code{mlx-lm} \cite{mlx} (models); FastAPI \cite{fastapi} and Pydantic (web interface and formats); LangGraph \cite{langgraph} (workflow); SciPy and scikit-learn (statistics); NumPy and PyArrow (data); pytest and ruff (tests and code checks). \\
+Operating system & \code{lsof} and \code{ps} (connection check); Apple's Metal through MLX (graphics processor); threads; environment variables. \\
+Remote services & Only for setup and publishing: the Hugging Face hub (model files), GitHub releases (report tools) and GitHub (source code). The running service needs none. \\
+Command-line tools & Collect answers (\code{study.collect}), analyse them (\code{study.analyze}), set the rule (\code{orchestration.calibrate}), evaluate the service (\code{evaluation.harness}), watch connections (\code{sovereignty.egress_monitor}) and check model files (\code{study.verify_model}). Each has a help option. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This completes the design. The next chapter turns to how it was built.

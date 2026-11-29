@@ -20,8 +20,9 @@ We now draw a new split in every trial. We made this change after seeing the old
 
 We also tested more compressed models. Our first new hypothesis, that label-free accuracy estimators miss the drop in
 accuracy after compression, did not hold on the new cases, and the report does not claim it. A narrower observation
-did: two published estimators were significantly wrong, in both directions, in 9 of 12 new results. This rule was
-written after the first Qwen result and before the other cases, so we describe it as exploratory.
+did meet its rule: two published estimators were significantly wrong in 9 of 12 new results. This rule was written
+after the first Qwen result and before the other cases. Six of the nine come from one aggressive compressed build;
+without it, 3 of 6 were wrong, which would not meet the rule. We describe it as an early, exploratory observation.
 
 We can share the updated report and explain the changes whenever convenient.
 

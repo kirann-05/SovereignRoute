@@ -1,7 +1,7 @@
 # Novelty: final position for the 1 December review
 
-Updated 29 Nov 2026 after all runs. Full numbers: `docs/results_2026-11-29.md`. What to say:
-`docs/dec1_pitch_and_qa.md`. No result here guarantees that a reviewer will count the project as novel.
+Updated 29 Nov 2026 after all runs. Full numbers: `docs/study/results_2026-11-29.md`. What to say:
+`docs/review-final/dec1_pitch_and_qa.md`. No result here guarantees that a reviewer will count the project as novel.
 
 ## What is not new (say so first)
 * The cascade, Learn-then-Test, the workbench, and recalibrating on the compressed model (already advised in
@@ -13,9 +13,9 @@ Updated 29 Nov 2026 after all runs. Full numbers: `docs/results_2026-11-29.md`. 
   cases). Do not present it as the finding.
 
 ## What we can claim
-* In four new compression cases, DoC and ATC estimates were significantly wrong in 9 of 12 results, in either
-  direction. The idea arose after the first Qwen result; its rule was written before those four cases existed. The
-  results share models and benchmarks.
+* In four new compression cases, DoC and ATC estimates were significantly wrong in 9 of 12 results. Six come from
+  the mixed 3/6-bit build; without it, 3 of 6, all optimistic. An early observation only. The idea arose after the first
+  Qwen result; its rule was written before those four cases existed. The results share models and benchmarks.
 * Reusing the old threshold broke in some cases and not in others.
 * Re-running the labelled questions on the compressed build stayed within its limit in all seven cases.
 * Our searches, which were not exhaustive, found no earlier test of these two estimators under quantization.
@@ -23,7 +23,7 @@ Updated 29 Nov 2026 after all runs. Full numbers: `docs/results_2026-11-29.md`. 
 
 ## Roadmap status
 1. Qwen, ARC and mixed 3/6-bit runs: done. AWQ and the 8B 8-bit on ARC: did not fit in memory.
-2. Judged by `docs/preregistration_2026-11-29.md`: done.
+2. Judged by `docs/study/preregistration_2026-11-29.md`: done.
 3. All results reported, including failures: done.
 4. Report, paper, slides, notebook: corrected.
 5. Pitch and answers: done.

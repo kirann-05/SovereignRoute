@@ -25,7 +25,7 @@ OUT = ROOT / "notebooks" / "results_walkthrough.ipynb"
 CELLS: list[tuple[str, str]] = [
     ("md", """# SovereignRoute: training, evaluation and test results
 
-SIH26117, *Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs*. This notebook walks through the
+This notebook walks through the
 study end to end, from the logged model outputs to the final comparison, and runs the test suite.
 
 **What "training" means here.** The two language models (Llama 3.2 3B and Llama 3.1 8B) are pretrained open-weight
@@ -173,8 +173,10 @@ for r in cmp["cascade"]:
     print(f"{r['method']:46} {pct(r['accuracy']):>9} {r['kept']:11.0%} {err:>14} {r['compute']:8.0%}")"""),
     ("md", """### Which checks can be trusted after compression?
 
-Seven compression cases (rules in `docs/preregistration_2026-11-29.md`, full results in
-`docs/results_2026-11-29.md`). `*` marks a label-free estimate that is wrong by more than chance."""),
+Seven compression cases (rules in `docs/study/preregistration_2026-11-29.md`, full results in
+`docs/study/results_2026-11-29.md`). `*` marks a label-free estimate that is wrong by more than chance.
+Six of the nine significant errors in the four new cases come from the mixed 3/6-bit build; without it, 3 of 6.
+"Did not break" does not mean safe: see the miss rates in the results file."""),
     ("code", """audit = json.loads((RUN / "analysis" / "quant_audit.json").read_text())["cells"]
 print(f"{'case':34} {'real':>6} {'DoC':>8} {'ATC':>8} {'ATC-ent':>8}  old threshold broke")
 for c in audit:
