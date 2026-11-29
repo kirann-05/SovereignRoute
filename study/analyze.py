@@ -4,11 +4,10 @@
     uv run python -m study.analyze precision --run-dir runs/pilot --ref S_bf16 --dep S_4bit --alpha 0.2 0.25
     uv run python -m study.analyze shift     --run-dir runs/pilot --config S_4bit --alpha 0.2
 
-Every experiment splits the logged items into three disjoint parts: a pilot part (only used to place the
-threshold grid, see study/replay/rules.py), a calibration pool (repeated draws of n_cal items), and a
-fixed test part on which the realised selective risk is measured exactly. Paired comparisons use the
-same indices for every precision, so a difference between precisions is a difference between models,
-not between samples.
+Every repetition of every experiment re-splits the logged items (study/replay/experiment.py): a random pilot only
+places the threshold grid (study/replay/rules.py), calibration samples are drawn from the rest, and the realised
+selective risk is measured exactly on that rest. Paired comparisons use the same indices for every precision, so a
+difference between precisions is a difference between models, not between samples.
 """
 
 from __future__ import annotations
@@ -24,7 +23,8 @@ import numpy as np
 from sklearn.metrics import roc_auc_score
 
 from study.records import read_records
-from study.replay.experiment import GuaranteeResult, guarantee_experiment, k_budget_experiment
+from study.replay.experiment import PILOT_FRACTION, GuaranteeResult, resplit, summarise
+from study.replay.metrics import SelectiveOracle
 from study.replay.rules import EmpiricalRisk, FixedThreshold, IsotonicPlugIn, LearnThenTest, grid_from_pilot
 from study.signals import SIGNALS, Scored, align, derive
 
@@ -124,22 +124,36 @@ def precision_transfer(
 ) -> list[dict]:
     """Calibrate at one precision, deploy at the other, in all four combinations."""
     ref, dep = align(ref, dep)
-    split = three_way_split(len(ref), seed)
-    if n_cal > len(split.pool):
-        raise ValueError(f"n_cal={n_cal} exceeds the calibration pool of {len(split.pool)} items; lower n_cal or collect more")
+    n = len(ref)
+    _check_n_cal(n_cal, n, "calibration pool")
     rng = np.random.default_rng(seed + 1)
-    rows = []
-    for cal_name, cal in ((ref.config_id, ref), (dep.config_id, dep)):
-        cal_items = cal.itemset(signal)
-        grid = grid_from_pilot(cal_items.score[split.pilot], top_acceptance=top_acceptance)
-        pool = cal_items.take(split.pool)
-        for test_name, test_s in ((ref.config_id, ref), (dep.config_id, dep)):
-            test = test_s.itemset(signal).take(split.test)
+    sides = [(ref.config_id, ref.itemset(signal)), (dep.config_id, dep.itemset(signal))]
+    names = [r.name for r in make_rules(np.array([0.0]), fixed_threshold)]
+    got: dict = {}
+    for _ in range(draws):
+        pilot, pop = resplit(np.arange(n), rng)
+        cal_idx = pop[rng.integers(0, len(pop), n_cal)]
+        tests = [(name, SelectiveOracle(items.score[pop], items.correct[pop])) for name, items in sides]
+        for cal_name, items in sides:
+            grid = grid_from_pilot(items.score[pilot], top_acceptance=top_acceptance)
             for alpha in alphas:
                 for rule in make_rules(grid, fixed_threshold):
-                    r = guarantee_experiment(rule, pool, test, alpha, delta, n_cal, draws, rng)
-                    rows.append(_row({"calibrate": cal_name, "deploy": test_name, "alpha": alpha}, rule.name, r))
-    return rows
+                    theta = rule.fit(items.score[cal_idx], items.correct[cal_idx], alpha, delta)
+                    for test_name, oracle in tests:
+                        got.setdefault((cal_name, test_name, alpha, rule.name), []).append(oracle.stats(theta))
+    return [
+        _row({"calibrate": c, "deploy": t, "alpha": a}, rule, summarise(got[(c, t, a, rule)], a))
+        for c, _ in sides
+        for t, _ in sides
+        for a in alphas
+        for rule in names
+    ]
+
+
+def _check_n_cal(n_cal: int, n: int, what: str) -> None:
+    available = n - int(round(PILOT_FRACTION * n))
+    if n_cal > available:
+        raise ValueError(f"n_cal={n_cal} exceeds the {what} of {available} items; lower n_cal or collect more")
 
 
 # ---------------------------------------------------------------- RQ2: subject shift
@@ -165,22 +179,31 @@ def subject_shift(
     if np.any(in_source & in_target):
         raise ValueError("source and target groups overlap")
     src_idx, tgt_idx = np.flatnonzero(in_source), np.flatnonzero(in_target)
-    split = three_way_split(len(s), seed, indices=src_idx)
-    if n_cal > len(split.pool):
-        raise ValueError(f"n_cal={n_cal} exceeds the source calibration pool of {len(split.pool)} items")
-    grid = grid_from_pilot(items.score[split.pilot], top_acceptance=top_acceptance)
-    pool = items.take(split.pool)
+    _check_n_cal(n_cal, len(src_idx), "source calibration pool")
+    conditions = ("no shift (source -> source)", "shift (source -> target)")
+    target = SelectiveOracle(items.score[tgt_idx], items.correct[tgt_idx])
+    names = [r.name for r in make_rules(np.array([0.0]), fixed_threshold)]
     rng = np.random.default_rng(seed + 1)
-    rows = []
-    for condition, test in (
-        ("no shift (source -> source)", items.take(split.test)),
-        ("shift (source -> target)", items.take(tgt_idx)),
-    ):
+    got: dict = {}
+    n_source_test = 0
+    for _ in range(draws):
+        pilot, pop = resplit(src_idx, rng)
+        n_source_test = len(pop)
+        cal_idx = pop[rng.integers(0, len(pop), n_cal)]
+        grid = grid_from_pilot(items.score[pilot], top_acceptance=top_acceptance)
+        oracles = (SelectiveOracle(items.score[pop], items.correct[pop]), target)
         for alpha in alphas:
             for rule in make_rules(grid, fixed_threshold):
-                r = guarantee_experiment(rule, pool, test, alpha, delta, n_cal, draws, rng)
-                rows.append(_row({"condition": condition, "alpha": alpha, "n_test": len(test)}, rule.name, r))
-    return rows
+                theta = rule.fit(items.score[cal_idx], items.correct[cal_idx], alpha, delta)
+                for condition, oracle in zip(conditions, oracles, strict=True):
+                    got.setdefault((condition, alpha, rule.name), []).append(oracle.stats(theta))
+    n_test = dict(zip(conditions, (n_source_test, len(tgt_idx)), strict=True))
+    return [
+        _row({"condition": c, "alpha": a, "n_test": n_test[c]}, rule, summarise(got[(c, a, rule)], a))
+        for c in conditions
+        for a in alphas
+        for rule in names
+    ]
 
 
 # ---------------------------------------------------------------- RQ3: label budget
@@ -199,35 +222,30 @@ def label_budget(
     seed: int = 0,
     top_acceptance: float = 0.2,
 ) -> list[dict]:
-    """k labelled target queries (drawn from half of the target items; the other half is the test set)
-    used alone ('target_only') or added to a source sample ('pooled'), rule R2 only."""
+    """k labelled target queries, used alone ('target_only') or added to a source sample ('pooled'), rule R2
+    only. The k are drawn from all target items and the risk is measured on all of them. k above half the target
+    items is skipped."""
     items = s.itemset(signal)
     src_idx = np.flatnonzero(np.isin(s.group, list(source_groups)))
     tgt_idx = np.flatnonzero(np.isin(s.group, list(target_groups)))
-    src = three_way_split(len(s), seed, indices=src_idx)
-    tgt = three_way_split(len(s), seed + 7, fractions=(0.0, 0.5, 0.5), indices=tgt_idx)
-    grid = grid_from_pilot(items.score[src.pilot], top_acceptance=top_acceptance)
-    source, target_pool, target_test = items.take(src.pool), items.take(tgt.pool), items.take(tgt.test)
-    rng = np.random.default_rng(seed + 1)
+    target = SelectiveOracle(items.score[tgt_idx], items.correct[tgt_idx])
     rows = []
     for k in ks:
-        if k > len(target_pool):
+        if k > len(tgt_idx) // 2:
             continue
-        for variant in ("target_only", "pooled"):
-            r = k_budget_experiment(
-                LearnThenTest(grid),
-                source,
-                target_pool,
-                target_test,
-                alpha,
-                delta,
-                k,
-                min(n_cal, len(source)),
-                draws,
-                rng,
-                variant,
-            )
-            rows.append(_row({"k": k, "variant": variant, "alpha": alpha, "n_target_test": len(target_test)}, "R2-ltt", r))
+        rng = np.random.default_rng(seed + 1)
+        got: dict = {"target_only": [], "pooled": []}
+        for _ in range(draws):
+            pilot, pop = resplit(src_idx, rng)
+            rule = LearnThenTest(grid_from_pilot(items.score[pilot], top_acceptance=top_acceptance))
+            own = tgt_idx[rng.integers(0, len(tgt_idx), k)]
+            borrowed = pop[rng.integers(0, len(pop), min(n_cal, len(pop)))]
+            for variant, cal_idx in (("target_only", own), ("pooled", np.concatenate([borrowed, own]))):
+                theta = rule.fit(items.score[cal_idx], items.correct[cal_idx], alpha, delta)
+                got[variant].append(target.stats(theta))
+        for variant, stats in got.items():
+            label = {"k": k, "variant": variant, "alpha": alpha, "n_target_test": len(tgt_idx)}
+            rows.append(_row(label, "R2-ltt", summarise(stats, alpha)))
     return rows
 
 

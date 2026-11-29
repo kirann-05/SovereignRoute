@@ -31,7 +31,7 @@ SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestr
 | 1:30 | **Agent mode.** Switch the top toggle to *Agent*, ask again, open Details: the LangGraph trace `classify → answer_small → verify → escalate → finalize`. | Ask |
 | 2:15 | **Live evaluation.** Evaluate, 10 questions, Start (a new random sample each time; new subjects take a few seconds the first time). Say first: ten questions shows the parts working, not accuracy. Accuracy, share escalated and kept-answer error fill in as answers arrive, with every answer checked against the key, and *Outside connections: 0* throughout. | Evaluate |
 | 3:30 | **Sovereignty.** Policy and privacy: the live check lists every socket the service holds; all on loopback. Say: *the page itself loads nothing from the internet either.* | Policy and privacy |
-| 4:00 | **Results.** The same 100 held-out questions run live under both policies: target 0.15 scored 64% (kept answers wrong 15.6%), target 0.25 scored 61% (22%); no outside connection in either. Then the target table (0.15 beats always-8B: 64.2% vs 63.9%, 20 splits), then the head-to-head with the base papers (their rules break the promise in 84 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
+| 4:00 | **Results.** The same 100 held-out questions run live under both policies: target 0.15 scored 64% (kept answers wrong 15.6%), target 0.25 scored 61% (22%); no outside connection in either. Then the target table (0.15 beats always-8B: 64.2% vs 63.9%, 20 splits), then the head-to-head with the base papers (their rules break the promise in 92 to 100% of calibrations after quantization or a subject change; ours in 1 to 6%). | Results |
 | 4:45 | **Training, evaluation, tests in the editor.** VS Code, the notebook: *Run All* (about a minute). Calibration fit, reliability diagram, the difficulty predictor's training and learning curve, then the full test suite runs in the last cell. | VS Code |
 
 ## What to say about the numbers
@@ -57,3 +57,12 @@ SR_POLICY_PATH=policies/s4bit_r2_alpha015.json uv run uvicorn --factory orchestr
 | A question takes a minute | It is the first in its subject. Say so; it is building the prompt once. |
 | Notebook kernel missing | Pick `.venv/bin/python` as the kernel. Or run `uv run pytest -q` in the VS Code terminal. |
 | Docker is asked about | `docker compose up --build` runs the same service with mock models: Docker on a Mac cannot reach the Apple GPU, so the real models run natively. |
+
+## Optional: show the model build check (added 29 Nov)
+Rehearse this first, and run only one service at a time: it reloads both models. Close other heavy apps. If swap is
+already high, skip it and describe it instead.
+1. Show *Policy and privacy*: "Model build check: Passed".
+2. Stop the service. Start it again with `SR_SMALL_REPO=.models/S_mix36` and the same other settings.
+3. The status line reads "Threshold withdrawn: model build changed", and every question goes to the 8B.
+4. Say: "The threshold was certified for a different build, so the app will not use it." It does not say the new
+   build is worse.

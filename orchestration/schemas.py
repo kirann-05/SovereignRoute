@@ -71,6 +71,12 @@ class PolicyInfo(BaseModel):
     calibrated_on: str
     created: str
     calibrated: bool = Field(description="false for the built-in default, which has no statistical backing")
+    build: dict | None = Field(default=None, description="fingerprint of the model build the threshold was calibrated on")
+    certificate: Literal["verified", "unverified", "mismatch"] = Field(
+        default="unverified",
+        description="whether the loaded small model is that build; on 'mismatch' the threshold is withdrawn",
+    )
+    certificate_differences: list[str] = Field(default_factory=list)
 
 
 class TierScore(BaseModel):

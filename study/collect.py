@@ -20,6 +20,9 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from study.arc import DATASET as ARC_DATASET
+from study.arc import REVISION as ARC_REVISION
+from study.arc import load_arc
 from study.engines import McEngine, MockEngine
 from study.mmlu import load_split, sample_items, shots_by_subject
 from study.prompts import MMLU_TEMPLATE_ID, template_fingerprint
@@ -123,6 +126,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--repo", help="mlx engine: Hugging Face repo id of a model already in the local cache")
     ap.add_argument("--mmlu-dir", type=Path, required=True)
     ap.add_argument("--split", default="test")
+    ap.add_argument(
+        "--dataset", choices=("mmlu", ARC_DATASET), default="mmlu", help="ARC takes its worked examples from MMLU dev"
+    )
+    ap.add_argument("--arc-dir", type=Path, default=Path("data/arc"))
     ap.add_argument("--n", type=int, required=True, help="sample size (nested: raising it extends the log)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--shots", type=int, default=5)
@@ -139,9 +146,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if a.engine == "mlx" and not a.repo:
         ap.error("--repo is required for --engine mlx")
 
-    test = load_split(a.mmlu_dir, a.split)
+    pool = load_arc(a.arc_dir, a.split)[0] if a.dataset == ARC_DATASET else load_split(a.mmlu_dir, a.split)
     dev = load_split(a.mmlu_dir, "dev")
-    items = sample_items(test, a.n, a.seed)
+    items = sample_items(pool, a.n, a.seed)
     shots = shots_by_subject(dev, a.shots)
     missing = {it.subject for it in items} - set(shots)
     if missing:
@@ -176,12 +183,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             "prompt_template_id": MMLU_TEMPLATE_ID,
             "prompt_template_sha256": template_fingerprint(),
             "dataset": {
-                "name": "mmlu",
+                "name": a.dataset,
                 "split": a.split,
                 "n_requested": a.n,
                 "n_in_sample": len(items),
                 "seed": a.seed,
-                "test_parquet_sha256": _sha256_file(next(Path(a.mmlu_dir).glob(f"{a.split}-*.parquet"))),
+                **(
+                    {"revision": ARC_REVISION}
+                    if a.dataset == ARC_DATASET
+                    else {"test_parquet_sha256": _sha256_file(next(Path(a.mmlu_dir).glob(f"{a.split}-*.parquet")))}
+                ),
             },
             "collection": stats,
             "engine": engine.describe(),

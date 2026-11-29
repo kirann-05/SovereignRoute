@@ -1,5 +1,7 @@
 # Review 2: demo script and run of show
 
+> **Old figures (note added 29 Nov 2026).** This is the Review 2 script, kept as a record. Its guarantee percentages came from one data split. Do not quote them; use `docs/results_2026-11-29.md`.
+
 The rubric asks for "source code and demonstration of the modules" (10 of 40 marks) and for a presentation that finishes
 in time. This script keeps the demonstration to about four minutes, with a fallback for every step.
 

@@ -1,0 +1,157 @@
+{
+  "settings": {
+    "alphas": [
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "delta": 0.1,
+    "draws": 300,
+    "seed": 0,
+    "control_max": 0.15,
+    "margin": 0.1
+  },
+  "pairs": [
+    {
+      "family": "Llama 3.2 3B",
+      "reference": "S_bf16",
+      "deployed": "S_4bit",
+      "n_items": 2000,
+      "n_cal": 300,
+      "accuracy": {
+        "S_bf16": 0.5955,
+        "S_4bit": 0.578
+      },
+      "overconfidence": {
+        "S_bf16": 0.08535017140362322,
+        "S_4bit": 0.12253807873183231
+      },
+      "delta_overconfidence": 0.03718790732820909,
+      "ece": {
+        "S_bf16": 0.0853501714036233,
+        "S_4bit": 0.12253807873183217
+      },
+      "auroc": {
+        "S_bf16": 0.7924446741579564,
+        "S_4bit": 0.7664523852473802
+      },
+      "rows": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "reuse_violation": 0.11333333333333333,
+          "reuse_mean_error": 0.08030102448387927,
+          "reuse_kept": 0.26665,
+          "control_violation": 0.023333333333333334,
+          "control_mean_error": 0.07644943099121378,
+          "reverse_violation": 0.0,
+          "breaks": false
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "reuse_violation": 0.25,
+          "reuse_mean_error": 0.1640512579757444,
+          "reuse_kept": 0.39414166666666667,
+          "control_violation": 0.14666666666666667,
+          "control_mean_error": 0.15104966936859832,
+          "reverse_violation": 0.0,
+          "breaks": true
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "reuse_violation": 0.38,
+          "reuse_mean_error": 0.2452950560223437,
+          "reuse_kept": 0.553975,
+          "control_violation": 0.03,
+          "control_mean_error": 0.21503220469726292,
+          "reverse_violation": 0.0,
+          "breaks": true
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "reuse_violation": 0.8,
+          "reuse_mean_error": 0.31368401379858,
+          "reuse_kept": 0.7067375,
+          "control_violation": 0.05,
+          "control_mean_error": 0.25423239058279196,
+          "reverse_violation": 0.0,
+          "breaks": true
+        }
+      ]
+    },
+    {
+      "family": "Llama 3.1 8B",
+      "reference": "L_8bit",
+      "deployed": "L_4bit",
+      "n_items": 1000,
+      "n_cal": 300,
+      "accuracy": {
+        "L_8bit": 0.671,
+        "L_4bit": 0.641
+      },
+      "overconfidence": {
+        "L_8bit": 0.07087061915675597,
+        "L_4bit": 0.10218271966450998
+      },
+      "delta_overconfidence": 0.031312100507754015,
+      "ece": {
+        "L_8bit": 0.07125650035366947,
+        "L_4bit": 0.10253929023964796
+      },
+      "auroc": {
+        "L_8bit": 0.82783487875919,
+        "L_4bit": 0.803879731790943
+      },
+      "rows": [
+        {
+          "alpha": 0.15,
+          "valid": false,
+          "reuse_violation": 1.0,
+          "reuse_mean_error": 0.17222447169477434,
+          "reuse_kept": 0.46965833333333334,
+          "control_violation": 0.62,
+          "control_mean_error": 0.15088416271023974,
+          "reverse_violation": 0.0,
+          "breaks": false
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "reuse_violation": 0.9133333333333333,
+          "reuse_mean_error": 0.2293121757343493,
+          "reuse_kept": 0.5696,
+          "control_violation": 0.05,
+          "control_mean_error": 0.1815033600915053,
+          "reverse_violation": 0.0,
+          "breaks": true
+        },
+        {
+          "alpha": 0.25,
+          "valid": false,
+          "reuse_violation": 0.95,
+          "reuse_mean_error": 0.2820312700221122,
+          "reuse_kept": 0.71695,
+          "control_violation": 0.4266666666666667,
+          "control_mean_error": 0.2416919585446536,
+          "reverse_violation": 0.0,
+          "breaks": false
+        },
+        {
+          "alpha": 0.3,
+          "valid": false,
+          "reuse_violation": 0.9933333333333333,
+          "reuse_mean_error": 0.3301816829508415,
+          "reuse_kept": 0.8568083333333334,
+          "control_violation": 0.26666666666666666,
+          "control_mean_error": 0.28628740364974126,
+          "reverse_violation": 0.0,
+          "breaks": false
+        }
+      ]
+    }
+  ]
+}

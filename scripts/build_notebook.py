@@ -97,7 +97,7 @@ print(f"mean confidence {s.msp.mean():.3f} vs accuracy {s.accuracy:.3f}: over-co
 
 The questions are split into a pilot part (places the candidate thresholds), a calibration part (fits the rule) and
 a held-out test part (evaluates it). Four rules are fitted for a target error of **α = 0.25** with **δ = 0.10**:
-a fixed threshold, the plug-in empirical rule, the isotonic rule (UCCI-style) and Learn-then-Test (ours)."""),
+a fixed threshold, the plug-in empirical rule, the isotonic rule (UCCI-style) and Learn-then-Test (Angelopoulos et al., 2021)."""),
     ("code", """from study.analyze import three_way_split
 from study.replay.rules import EmpiricalRisk, FixedThreshold, IsotonicPlugIn, LearnThenTest, grid_from_pilot
 
@@ -116,22 +116,29 @@ for rule in (FixedThreshold(0.9), EmpiricalRisk(grid), IsotonicPlugIn(grid), Lea
     ("md", """## 4. Evaluation: does each rule keep its promise?
 
 One calibration can be lucky. The promise is *"error at most α in at least 90% of calibrations"*, so the calibration is
-repeated 300 times on fresh random samples and the realised error on the held-out set is recorded each time. A rule
-keeps its promise if it breaks α in at most 10% of the repeats."""),
-    ("code", """from study.replay.metrics import SelectiveOracle
+repeated 1,000 times. Each time the questions are split afresh: a pilot places the thresholds, 300 questions drawn from
+the rest calibrate the rule, and the error is measured on that rest. A rule keeps its promise if it breaks α in at most
+10% of the repeats."""),
+    ("code", """from study.replay.experiment import resplit
+from study.replay.metrics import SelectiveOracle
 
-pool, test = s.itemset("msp").take(split.pool), s.itemset("msp").take(split.test)
-oracle, rng = SelectiveOracle(test.score, test.correct), np.random.default_rng(1)
+items, rng = s.itemset("msp"), np.random.default_rng(1)
+names = ("plug-in-empirical", "R1-isotonic", "R2-ltt")
+stats_by_rule = {name: [] for name in names}
+for _ in range(1000):
+    pilot, rest = resplit(np.arange(len(items)), rng)
+    cal = rest[rng.integers(0, len(rest), 300)]
+    grid_b = grid_from_pilot(items.score[pilot], top_acceptance=0.2)
+    oracle = SelectiveOracle(items.score[rest], items.correct[rest])
+    for name, rule in zip(names, (EmpiricalRisk(grid_b), IsotonicPlugIn(grid_b), LearnThenTest(grid_b)), strict=True):
+        stats_by_rule[name].append(oracle.stats(rule.fit(items.score[cal], items.correct[cal], ALPHA, DELTA)))
 fig, ax = plt.subplots(figsize=(7, 3.2))
 print(f"{'rule':22} {'broke the promise':>18} {'mean kept by 3B':>16}")
-for rule, color in ((EmpiricalRisk(grid), "#9aa9ad"), (IsotonicPlugIn(grid), "#4b6b73"), (LearnThenTest(grid), "#0f766e")):
-    stats = []
-    for _ in range(300):  # 300 fresh calibration samples of 300 questions each
-        cal = pool.take(rng.choice(len(pool), 300, replace=False))
-        stats.append(oracle.stats(rule.fit(cal.score, cal.correct, ALPHA, DELTA)))
+for name, color in zip(names, ("#9aa9ad", "#4b6b73", "#0f766e"), strict=True):
+    stats = stats_by_rule[name]
     risks = np.array([st.risk for st in stats])
-    print(f"{rule.name:22} {np.mean(risks > ALPHA):18.0%} {np.mean([st.acceptance for st in stats]):16.0%}")
-    ax.hist(risks, bins=30, alpha=0.6, color=color, label=rule.name)
+    print(f"{name:22} {np.mean(risks > ALPHA):18.0%} {np.mean([st.acceptance for st in stats]):16.0%}")
+    ax.hist(risks, bins=30, alpha=0.6, color=color, label=name)
 ax.axvline(ALPHA, color="#b91c1c", label="target 0.25")
 ax.set_xlabel("error of the kept answers on held-out questions")
 ax.set_ylabel("calibrations")
@@ -141,20 +148,20 @@ plt.show()"""),
 
 On-premise deployments **quantize** the model and serve **different questions** than the calibration data. Below,
 the base papers' rules (UCCI-style isotonic, Conformal-Cascade-style set size), calibrated the way they publish them
-(once, at full precision or on the original subjects), are compared with our protocol (Learn-then-Test recalibrated on
-the deployed 4-bit model, or on 200 in-domain labels)."""),
+(once, at full precision or on the original subjects), are compared with Learn-then-Test, a published certified rule, recalibrated on
+the deployed 4-bit model or on 200 in-domain labels."""),
     ("code", """from study.compare import comparison
 
-cmp = comparison(RUN, [0.25], 0.10, 300, 200, 300, 0)
+cmp = comparison(RUN, [0.25], 0.10, 300, 200, 2000, 0)
 print(f"{'method':34} {'condition':46} {'mean error':>10} {'broke promise':>13} {'kept':>6}")
 for r in cmp["guarantee"]:
     print(f"{r['method']:34} {r['condition']:46} {r['mean_risk']:10.3f} {r['violation']:13.0%} {r['acceptance']:6.0%}")
 
-rows = [r for r in cmp["guarantee"] if "calibrated at BF16" in r["condition"] or "source" in r["condition"] or r["method"].startswith("Ours")]
-short = {"UCCI": "UCCI-style", "Conformal": "CC-style", "Ours": "Ours"}
+rows = [r for r in cmp["guarantee"] if "calibrated at BF16" in r["condition"] or "source" in r["condition"] or r["method"].startswith("Learn-then-Test")]
+short = {"UCCI": "UCCI-style", "Conformal": "CC-style", "Learn": "LTT"}
 labels = [short[r["method"].split(":")[0].split("-")[0].split(" ")[0]] + "\\n" + ("quantized" if r["condition"].startswith("precision") else "STEM") for r in rows]
 fig, ax = plt.subplots(figsize=(8, 3.2))
-ax.bar(labels, [100 * r["violation"] for r in rows], color=["#0f766e" if r["method"].startswith("Ours") else "#b91c1c" for r in rows])
+ax.bar(labels, [100 * r["violation"] for r in rows], color=["#0f766e" if r["method"].startswith("Learn-then-Test") else "#b91c1c" for r in rows])
 ax.axhline(10, color="black", linestyle="--", label="allowed 10%")
 ax.set_ylabel("% of calibrations broken")
 ax.legend()
@@ -164,6 +171,20 @@ print(f"{'method':46} {'accuracy':>9} {'kept by 3B':>11} {'3B kept wrong':>14} {
 for r in cmp["cascade"]:
     err = "-" if r["kept_error"] is None else f"{r['kept_error']:.0%}"
     print(f"{r['method']:46} {pct(r['accuracy']):>9} {r['kept']:11.0%} {err:>14} {r['compute']:8.0%}")"""),
+    ("md", """### Which checks can be trusted after compression?
+
+Seven compression cases (rules in `docs/preregistration_2026-11-29.md`, full results in
+`docs/results_2026-11-29.md`). `*` marks a label-free estimate that is wrong by more than chance."""),
+    ("code", """audit = json.loads((RUN / "analysis" / "quant_audit.json").read_text())["cells"]
+print(f"{'case':34} {'real':>6} {'DoC':>8} {'ATC':>8} {'ATC-ent':>8}  old threshold broke")
+for c in audit:
+    cells = []
+    for k in ("doc_msp", "atc_msp", "atc_ent"):
+        e = c["estimators"][k]
+        lo, hi = e["minus_truth_ci"]
+        cells.append(f"{100 * e['predicted_change']:+7.1f}" + ("*" if lo > 0 or hi < 0 else " "))
+    broke = sum(r["breaks"] for r in c["reuse"])
+    print(f"{c['model'] + ', ' + c['dataset']:34} {100 * c['true_change']:+6.1f} {' '.join(cells)}  {broke} of {len(c['reuse'])} targets")"""),
     ("md", """## 6. Training the difficulty predictor (M10)
 
 A classifier is **trained** to predict whether the 3B model answers correctly, from what the cascade knows before it

@@ -51,23 +51,28 @@ Hubballi, India\\
 Model cascades answer easy queries with a small language model and escalate the rest to a larger one. Calibrated
 cascades such as UCCI and Conformal Cascade promise that the error among the answers the small model keeps stays below
 a chosen level, but they calibrate once, at full precision and in-distribution. On-premise deployments break both
-conditions: models are quantized to fit local hardware and queries come from the organization's own domain. This work
-evaluates a deployment protocol that recalibrates a certified Learn-then-Test (LTT) threshold on the deployed model and
-on in-domain labels, against both base methods re-implemented on the same data. A Llama-3.2-3B/Llama-3.1-8B cascade is
+conditions: models are quantized to fit local hardware and queries come from the organization's own domain. No new
+algorithm is proposed. This work evaluates the published Learn-then-Test (LTT) rule, recalibrated on the deployed model
+and on in-domain labels, against both base methods re-implemented on the same data. A Llama-3.2-3B/Llama-3.1-8B cascade is
 run on one 16\,GB laptop, its answer probabilities on MMLU are logged once, and every experiment is replayed offline.
 Deployed at 4-bit with a target error of 0.25, the base methods as published kept answers with mean error
 \cmpErrIsoPrecPubATwentyFive{} and \cmpErrConfPrecPubATwentyFive{} and broke the target in
-\cmpViolIsoPrecPubATwentyFive{} and \cmpViolConfPrecPubATwentyFive{} of calibrations; the protocol kept mean error at
+\cmpViolIsoPrecPubATwentyFive{} and \cmpViolConfPrecPubATwentyFive{} of calibrations; recalibrated LTT kept mean error at
 \cmpErrOursPrecReATwentyFive{} and broke it in \cmpViolOursPrecReATwentyFive{}, within the allowed 10\%. Under a
 shift to STEM subjects the base methods broke it in \cmpViolIsoSubjPubATwentyFive{} and
-\cmpViolConfSubjPubATwentyFive{} of calibrations and the protocol in \cmpViolOursSubjReATwentyFive{}. End to end, the
-protocol's cascade came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{},
+\cmpViolConfSubjPubATwentyFive{} of calibrations and recalibrated LTT in \cmpViolOursSubjReATwentyFive{}. End to end, the
+LTT cascade came within one point of the 8B model's accuracy (\ccAccOursATwentyFive{} against \ccAccLarge{},
 averaged over \ccSplits{} splits) with \ccSavingOursATwentyFive{} less compute, whereas the base methods lost more
 than two points and broke their error promise. Tightening the target to 0.15 cut the kept-answer error to
 \tgtErrFifteen{} and lifted the cascade to \tgtAccFifteen{}, above the 8B model alone, for \tgtComputeRise{} more
-compute, about that of the 8B model alone. The guarantee
-costs labels: restoring it under subject shift needed about 150 to 200 in-domain labels, more than the 50 to 100 often
-assumed to suffice for calibration.
+compute, about that of the 8B model alone. Reusing an LTT threshold fitted at BF16 on the 4-bit model raised its
+violation rate at a 0.30 target from \gvrLTTQuantQuantAThirty{} to \gvrLTTFullQuantAThirty{}, although the mean error of
+kept answers, \mrLTTFullQuantAThirty{}, was only slightly above the target. Across seven compression cases covering three
+models from two families and two benchmarks, such reuse was safe in some and unsafe in others, and two label-free accuracy
+estimators, Difference of Confidences and Average Thresholded Confidence, were significantly wrong in 9 of 12 new
+estimator-case combinations, in both directions. Recalibrating on the compressed model kept its violation rate at or
+below 8\% in every case. Restoring the guarantee under subject
+shift needed about 150 to 200 in-domain labels, consistent with recent findings on risk control under domain shift.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -91,7 +96,8 @@ probability with isotonic regression and selects the escalation threshold by con
 \cite{ucci}. Conformal Cascade defers whenever a conformal prediction set is not a singleton and so obtains a
 distribution-free coverage guarantee at the accepting tier \cite{conformalcascade}. Related risk-controlled routers
 control misrouting risk with model sets \cite{racer}, initialize production thresholds conformally \cite{routenlp}, or
-calibrate safety-monitoring cascades with multiple testing \cite{ctd}. The finite-sample machinery used in this work,
+calibrate safety-monitoring cascades with multiple testing \cite{ctd}, and certified escalation thresholds have been
+applied to a cascade of LLM judges \cite{jung}. The finite-sample machinery used in this work,
 Learn-then-Test, turns any family of thresholds into a risk-controlling choice through sequential hypothesis tests
 \cite{ltt}.
 
@@ -103,25 +109,30 @@ discrimination survives \cite{cacioli}. The queries come from the organization's
 calibration set exists on the first day. Weighted and online conformal methods relax exchangeability
 \cite{tibshirani}\cite{gibbs}, and a domain-shift-aware variant has been evaluated for language models
 \cite{dscp}, but none of these is studied inside a cascade. A hierarchical-abstention study reports that 50 to 100
-labels halve calibration error without shift \cite{zellinger}; whether that budget suffices for a certified guarantee
-under shift is not established.
+labels halve calibration error without shift \cite{zellinger}. Group-conditional risk control for selective prediction
+has since been evaluated under both quantization and benchmark shift \cite{salem}. Calibrated separately at each
+precision, its risk stayed below target, and after a benchmark shift at least 50 target labels were needed, with pooled
+source and target data doing no better than target data alone. That study uses abstention rather than a cascade, and
+it does not measure what happens when a threshold fitted at one precision is reused at another.
 
 This work asks whether calibrated escalation guarantees survive quantization and domain shift, and what it costs to
-restore them. No new calibration algorithm is proposed; the contributions are empirical and protocol-level. The central
-one is a deployment protocol, recalibrating a certified threshold on the deployed model and on in-domain labels, that
-is compared head to head with the isotonic and conformal rules of the two closest systems, re-implemented on the same
-logged outputs. A
+restore them. No new calibration algorithm is proposed and the contributions are empirical. Recalibrating at the
+deployed precision is already the recommended practice, as noted above, so what is measured here is the cost of not
+doing so inside a cascade. LTT, recalibrated on the deployed model and on in-domain labels, is also compared head to
+head with the isotonic and conformal rules of the two closest systems, re-implemented on the same logged outputs. A
 precision-transfer study calibrates the small model at one numeric precision and deploys it at another. A
 subject-shift study on MMLU \cite{hendrycks} calibrates on one group of subjects and tests on another. A label-budget
 study measures how many in-domain labels bring the violation rate back to its nominal level, with labels used alone or
-pooled with the source sample. All models run on a single Apple-silicon laptop through MLX \cite{mlx}, with a monitor
+pooled with the source sample, which repeats inside a cascade a question already studied for selective prediction. All models run on a single Apple-silicon laptop through MLX \cite{mlx}, with a monitor
 that checks for outbound connections, and every experiment is replayed from logged model outputs so that it can be
 reproduced without a GPU.
 
 The remainder of the paper is organised as follows. Section~\ref{sec:literature} reviews cascades, calibrated
 escalation, and the effect of quantization and shift on confidence. Section~\ref{sec:proposed} details the problem
 formulation, the deferral rules and the collect-once, replay-offline protocol. Section~\ref{sec:results} presents the
-measured results, and Section~\ref{sec:conclusion} concludes.
+measured results, and Section~\ref{sec:conclusion} concludes. A final experiment asks whether the two shortcuts a
+deployer might use to approve a compressed model, estimating its accuracy without labels and reusing the old
+threshold, can be trusted.
 
 % =====================================================================================================
 \section{Literature Survey}\label{sec:literature}
@@ -137,6 +148,12 @@ estimator dominates performance \cite{dekoninck}. These works optimize the avera
 not bound the error of the answers that the small model keeps. The present study takes the cascade structure as given
 and examines only the reliability of its escalation rule.
 
+The same structure is often described as orchestration, in which a stronger model plans and delegates to cheaper
+workers. Under a data-residency requirement a hosted frontier model cannot take that role, so both tiers here run on
+the local machine and the larger local model serves as the fallback rather than as an orchestrator. The cascade is
+therefore not claimed as new. Any such arrangement still needs a rule for when a worker's output may be accepted, and it
+is the reliability of that rule, once quantization and a change of domain are present, that is examined here.
+
 \subsection{Calibrated and Risk-Controlled Escalation}
 Selective classification frames the problem as choosing a confidence threshold that meets a target risk with high
 probability \cite{geifman}. UCCI applies isotonic calibration to a 4B/12B pair on a single enterprise extraction task
@@ -145,8 +162,9 @@ multiple-choice benchmarks, using a 30/70 calibration/test split of each benchma
 RouteNLP and Calibrate-Then-Delegate extend risk control to model sets, production routing and safety monitoring
 respectively \cite{racer}\cite{routenlp}\cite{ctd}. Learn-then-Test supplies the general recipe: each candidate
 threshold is a null hypothesis that its risk exceeds the target, and a fixed-sequence test controls the probability
-of choosing a bad one \cite{ltt}. In the works checked here, calibration and test data are exchangeable by
-construction and the models run at their released precision.
+of choosing a bad one \cite{ltt}. Jung et al.\ use fixed-sequence testing to set the escalation thresholds of a
+cascade of LLM judges, so certified escalation in a cascade is itself established \cite{jung}. In these works,
+calibration and test data are exchangeable by construction and the models run at their released precision.
 
 \subsection{Quantization, Shift and Confidence}
 Proskurina et al.\ find that 4-bit GPTQ lowers the confidence assigned to true labels, most of all on inputs where
@@ -155,8 +173,14 @@ format, domain-level calibration structure of an 8B model changes while discrimi
 \cite{cacioli}. On the shift side, covariate-shift weighting \cite{tibshirani} and adaptive online updates
 \cite{gibbs} restore conformal coverage under stated conditions, and DS-CP reweights calibration samples by proximity
 to the test prompt for language models on MMLU \cite{dscp}. Zellinger and Thomson observe that a few dozen labels go a
-long way for calibration error \cite{zellinger}. None of these studies places the calibrated rule inside a cascade
-deployed at reduced precision, which is the setting examined in Section~\ref{sec:proposed}.
+long way for calibration error \cite{zellinger}. Salem et al.\ evaluate group-conditional conformal risk control for
+selective prediction on ARC and MMLU-Pro, including a quantization experiment and a benchmark shift \cite{salem}. With
+calibration performed separately at bf16, int8 and int4, risk stayed below the target at every precision. They
+recommend recalibrating whenever the precision changes but do not report the cross-precision case. Under an
+MMLU-Pro to ARC shift, target-only recalibration certified nothing below 50 labels and approached in-distribution
+participation at 500, and pooling source with target data did not beat target data alone. None of these studies places
+the calibrated rule inside a cascade deployed at reduced precision or measures the reuse of a full-precision threshold,
+which is the setting examined in Section~\ref{sec:proposed}.
 
 % =====================================================================================================
 \section{Proposed Work}\label{sec:proposed}
@@ -267,10 +291,13 @@ advance, target $\alpha$, confidence $\delta$
 \end{algorithm}
 
 \subsection{Measuring Whether the Guarantee Holds}
-A guarantee about a probability over calibration draws can only be checked by repeating the calibration. For each
-condition, $B$ calibration samples of size $n_{\mathrm{cal}}$ are drawn from a calibration pool, a threshold
-$\hat{\theta}_b$ is fitted on each, and the realised selective risk $\hat{R}_{\mathrm{test}}(\hat{\theta}_b)$ is
-measured on a fixed, disjoint test set. The guarantee-violation rate and the excess risk are
+A guarantee about a probability over calibration draws can only be checked by repeating the calibration. In each of
+$B$ repetitions the questions are split afresh: a random 20\% pilot places the threshold grid, $n_{\mathrm{cal}}$
+calibration questions are drawn with replacement from the remainder, a threshold $\hat{\theta}_b$ is fitted on them,
+and its realised selective risk $\hat{R}_{\mathrm{test}}(\hat{\theta}_b)$ is computed exactly on that remainder.
+Calibration and deployment are therefore exchangeable unless an experiment makes them differ. An earlier form of this
+study used one fixed split; its violation rates depended strongly on which split was drawn, so the protocol was changed,
+after those results had been seen. The guarantee-violation rate and the excess risk are
 \begin{equation}
 \mathrm{GVR}=\frac{1}{B}\sum_{b=1}^{B}\mathbb{1}\left[\hat{R}_{\mathrm{test}}(\hat{\theta}_b)>\alpha\right],
 \label{eq:gvr}
@@ -280,9 +307,8 @@ measured on a fixed, disjoint test set. The guarantee-violation rate and the exc
 \label{eq:excess}
 \end{equation}
 As expressed in Equation~\ref{eq:gvr}, a valid rule should give a GVR near or below $\delta$ when calibration and test
-are exchangeable. Because the test risk is itself estimated from a finite set, GVR is slightly inflated even for a
-valid rule whose true risk sits just under $\alpha$; Equation~\ref{eq:excess} measures how far the risk overshoots,
-which is the more stable quantity, and the mean acceptance $a(\hat{\theta}_b)$ records what each rule gives up. The
+are exchangeable. Equation~\ref{eq:excess} measures how far the risk overshoots, and the mean acceptance
+$a(\hat{\theta}_b)$ records what each rule gives up. The
 fraction of draws in which a rule accepts nothing is reported as well, since such draws satisfy the guarantee
 trivially.
 
@@ -317,11 +343,11 @@ $n_{\mathrm{cal}}$, $B$
   \ENDFOR
 \ENDFOR
 \STATE derive correctness and signals offline using Equations~\ref{eq:letterprobs} and \ref{eq:signals}
-\STATE split items into pilot, calibration pool and test parts; build the grid from the pilot part
 \FOR{each condition (matched, cross-precision, shifted) and each rule}
   \FOR{$b=1$ \TO $B$}
-    \STATE draw $n_{\mathrm{cal}}$ items from the pool; fit $\hat{\theta}_b$ (Algorithm~\ref{alg:ltt} for LTT)
-    \STATE measure $\hat{R}_{\mathrm{test}}(\hat{\theta}_b)$ and $a(\hat{\theta}_b)$ on the test part
+    \STATE split items afresh into a pilot and a remainder; build the grid from the pilot
+    \STATE draw $n_{\mathrm{cal}}$ items from the remainder; fit $\hat{\theta}_b$ (Algorithm~\ref{alg:ltt} for LTT)
+    \STATE measure $\hat{R}_{\mathrm{test}}(\hat{\theta}_b)$ and $a(\hat{\theta}_b)$ on the remainder
   \ENDFOR
   \STATE report GVR and excess risk using Equations~\ref{eq:gvr} and \ref{eq:excess}
 \ENDFOR
@@ -344,11 +370,9 @@ and verified by SHA-256 before every run. Questions are drawn from the MMLU test
 that keeps subject proportions, with five fixed development-split examples per subject as shots. The 3B 4-bit model
 was logged on \nSFourbit{} questions and the 3B BF16 model on the first \nSbfSixteen{} of them; both 8B configurations are
 logged on the first 1\,000. Subjects are grouped into STEM, humanities, social sciences and other. Every experiment
-uses $\delta=\paperDelta$, $n_{\mathrm{cal}}=\paperNcal$ and $B=\paperDraws$ draws, with a 20/40/40 split of items into
-pilot, calibration pool and test parts and fixed seeds. The target risks were fixed before any cross-precision or
-shifted condition was examined: $\alpha=0.25$ from the risk-coverage curve of a separate 500-question pilot run, and
-$\alpha=0.30$ from the pre-specified grid. A run of the precision experiment at $\alpha=0.20$ gives the same ordering
-of rules and conditions.
+uses $\delta=\paperDelta$, $n_{\mathrm{cal}}=\paperNcal$ and $B=\paperDraws$ repetitions, each with a fresh split and a fixed random seed. The
+targets $\alpha=0.25$, from the risk-coverage curve of a separate 500-question pilot run, and $\alpha=0.30$ were fixed
+before any cross-precision or shifted condition was examined.
 
 \subsection{Comparison With the Base Methods}
 The two closest systems are re-implemented on the same logs, splits and calibration draws. The UCCI-style rule maps
@@ -358,13 +382,13 @@ score $1-p_{\mathrm{gold}}$ and keeps a query when its set is a single option; i
 answers is at most $\alpha$ on average. Single-pass letter probabilities are used for both, rather than the 16-sample
 agreement score of the original CC, and the UCCI threshold is set by the risk target rather than by cost minimization,
 so both are faithful to the rule but not to every detail of the published systems. Each is evaluated as published
-(calibrated once at full precision, or on the source subjects) and with the same recalibration that the protocol uses.
+(calibrated once at full precision, or on the source subjects) and with the same recalibration given to LTT.
 Table~\ref{tab:compare} reports the mean error of kept answers, the share of calibrations in which it exceeded
 $\alpha$, and the share of questions the small model kept, at $\alpha=0.25$.
 
 \begin{table}[H]
 \centering
-\caption{Base methods against the protocol at a target error of 0.25 (allowed violation rate 10\%). Err.: mean error of
+\caption{Base methods against recalibrated LTT at a target error of 0.25 (allowed violation rate 10\%). Err.: mean error of
 kept answers; Broken: \% of \paperDraws{} calibrations with error above 0.25; Kept: share answered by the 3B model.}
 \label{tab:compare}
 \setlength{\tabcolsep}{4pt}
@@ -381,10 +405,10 @@ Deployed as published, both base methods break even their weaker, on-average pro
 kept answers are wrong \cmpErrIsoPrecPubATwentyFive{} and \cmpErrConfPrecPubATwentyFive{} of the time against a
 target of 0.25, and under the subject shift \cmpErrIsoSubjPubATwentyFive{} and \cmpErrConfSubjPubATwentyFive{}.
 Recalibration alone is not enough for them: with the same 4-bit or STEM data, their violation rates remain between
-\cmpViolIsoSubjReATwentyFive{} and \cmpViolConfSubjReATwentyFive{}. The protocol stays within its allowance in both
+\cmpViolIsoSubjReATwentyFive{} and \cmpViolConfSubjReATwentyFive{}. Recalibrated LTT stays within its allowance in both
 conditions (\cmpViolOursPrecReATwentyFive{} and \cmpViolOursSubjReATwentyFive{}) and at $\alpha=0.30$ as well
-(\cmpViolOursPrecReAThirty{} and \cmpViolOursSubjReAThirty{}, against at least \cmpViolIsoSubjReAThirty{} for the
-recalibrated base methods). The price is acceptance: the protocol keeps fewer questions on the small model, most of all
+(\cmpViolOursPrecReAThirty{} and \cmpViolOursSubjReAThirty{}, against at least \cmpViolConfPrecReAThirty{} for the
+recalibrated base methods). The price is acceptance: LTT keeps fewer questions on the small model, most of all
 under subject shift, where only \cmpKeptOursSubjReATwentyFive{} of STEM questions are kept.
 
 Table~\ref{tab:comparecascade} turns these thresholds into a full cascade with the 8B 4-bit model, averaged over
@@ -408,13 +432,13 @@ Kept: share answered by the 3B model; Kept err.: error of those answers; Compute
 \end{tabular}
 \end{table}
 
-The protocol's cascade reaches \ccAccOursATwentyFive{}, within one point of the 8B model alone
+The LTT cascade reaches \ccAccOursATwentyFive{}, within one point of the 8B model alone
 (\ccAccLarge{}; the split-to-split spread of either is about two points), at \ccComputeOursATwentyFive{} of its
 compute, and its kept answers are wrong \ccErrOursATwentyFive{} of the time, within
 the target. The base methods save more compute (\ccComputeIsoATwentyFive{} and \ccComputeConfATwentyFive{}) by keeping
 more answers, but those answers are wrong \ccErrIsoATwentyFive{} and \ccErrConfATwentyFive{} of the time, above the
 promised 0.25, and the cascade loses accuracy (\ccAccIsoATwentyFive{} and \ccAccConfATwentyFive{}). At $\alpha=0.30$
-the protocol saves \ccSavingOursAThirty{} of compute at \ccAccOursAThirty{}.
+the LTT cascade saves \ccSavingOursAThirty{} of compute at \ccAccOursAThirty{}.
 
 \subsection{Signal Quality Across Precisions}
 Table~\ref{tab:signals} summarises how well the confidence of each configuration tracks correctness. Both 3B
@@ -457,11 +481,10 @@ above the BF16 curve at almost every acceptance rate; the dotted line marks a ta
 \end{figure}
 
 \subsection{Precision Transfer}
-Table~\ref{tab:precision} reports all four calibrate/deploy combinations. With matched precision, LTT stays close to
-its nominal level: \gvrLTTQuantQuantATwentyFive{} at 4-bit and \gvrLTTFullFullATwentyFive{} at BF16 for $\alpha=0.25$,
-with excess risk of at most 0.14 percentage points. The small excess above $\delta$ in the BF16 cell is consistent with
-the finite-test-set inflation noted after Equation~\ref{eq:excess}. Both plug-in rules break the target in most draws
-even without any mismatch, which is expected, since they estimate the risk instead of bounding it.
+Table~\ref{tab:precision} reports all four calibrate/deploy combinations. With matched precision, LTT stays within
+its nominal level: \gvrLTTQuantQuantATwentyFive{} at 4-bit and \gvrLTTFullFullATwentyFive{} at BF16 for $\alpha=0.25$.
+Both plug-in rules break the target in about half of the repetitions or more even without any mismatch, which is
+expected, since they estimate the risk instead of bounding it.
 
 \begin{table}[H]
 \centering
@@ -483,21 +506,26 @@ points) and acceptance of LTT. Nominal violation rate $\delta=0.10$; 2\,000 pair
 Calibrating at BF16 and deploying at 4-bit is the harmful direction. The LTT violation rate rises from
 \gvrLTTQuantQuantATwentyFive{} to \gvrLTTFullQuantATwentyFive{} at $\alpha=0.25$ and from \gvrLTTQuantQuantAThirty{}
 to \gvrLTTFullQuantAThirty{} at $\alpha=0.30$, and the mean overshoot grows by an order of magnitude to
-\exLTTFullQuantAThirty{} points. The reverse direction is conservative: a threshold calibrated on the over-confident
-4-bit scores never broke the target on BF16, at the price of a lower acceptance (\accLTTQuantFullATwentyFive{} against
+\exLTTFullQuantAThirty{} points. The effect is consistent but modest in size. The mean error of kept answers was
+\mrLTTFullQuantAThirty{} against a target of 0.30, and at $\alpha=0.25$ it was \mrLTTFullQuantATwentyFive{}, below the
+target, although \gvrLTTFullQuantATwentyFive{} of calibrations exceeded it. The reverse direction is conservative: a threshold calibrated on the over-confident
+4-bit scores broke the target on BF16 in under 1\% of repetitions, at the price of a lower acceptance (\accLTTQuantFullATwentyFive{} against
 \accLTTFullFullATwentyFive{}). The hypothesis that discrimination survives quantization while calibration does not is
 therefore only partly supported: calibration degrades clearly, discrimination slightly. In both cases recalibrating on
-scores from the deployed precision, the diagonal cells of Table~\ref{tab:precision}, restores the guarantee.
+scores from the deployed precision, the diagonal cells of Table~\ref{tab:precision}, restores the guarantee, in line with
+the matched-precision results of \cite{salem}. The remedy needs no new labels, since the answer key does not change and
+only the calibration questions have to be scored again by the deployed model. The measurement covers one model pair,
+one quantization scheme and one benchmark; Section~\ref{sec:compression} tests how far it carries.
 
 \subsection{Subject Shift}
 Table~\ref{tab:shift} calibrates on humanities, social sciences and other subjects and tests either inside those
 subjects (\nTestNoneThirty{} test questions) or on STEM (\nTestShiftThirty{} questions), where the 3B model is weakest.
-Without shift, LTT violates in at most \gvrLTTNoneTwentyFive{} of draws. Under shift its violation rate is
-\gvrLTTShiftTwentyFive{} at $\alpha=0.25$, still near nominal because the threshold chosen at that level is strict, but
-it reaches \gvrLTTShiftThirty{} at $\alpha=0.30$ with an excess risk of \exLTTShiftThirty{} points. The plug-in rules
-break the target in 72\% to 99\% of shifted draws. Acceptance also falls under shift, from \accLTTNoneThirty{} to
-\accLTTShiftThirty{} at $\alpha=0.30$, because STEM questions receive lower confidence; the rule escalates more, but not
-enough to keep the promise.
+Without shift, LTT violates in at most \gvrLTTNoneTwentyFive{} of repetitions. Under shift its violation rate is
+\gvrLTTShiftTwentyFive{} at $\alpha=0.25$, with a mean kept-answer error of \mrLTTShiftTwentyFive{}, below the target,
+and \gvrLTTShiftThirty{} at $\alpha=0.30$, with a mean of \mrLTTShiftThirty{}, above it, and an excess risk of
+\exLTTShiftThirty{} points. Both exceed the allowed 0.10. The plug-in rules break the target in 86\% to 99\% of shifted
+repetitions. Acceptance also falls under shift, from \accLTTNoneThirty{} to \accLTTShiftThirty{} at $\alpha=0.30$,
+because STEM questions receive lower confidence; the rule escalates more, but not enough to keep the promise.
 
 \begin{table}[H]
 \centering
@@ -516,19 +544,19 @@ Columns as in Table~\ref{tab:precision}.}
 \end{tabular}
 \end{table}
 
-The reverse direction, calibrating on STEM and testing on the other subjects, leaves only 259 STEM items in the
-calibration pool and an equally small in-source test set, so its no-shift control is too noisy to interpret and it is
-not reported.
+The reverse direction, calibrating on STEM and testing on the other subjects, is not reported.
 
 \subsection{Label Budget}
 Table~\ref{tab:budget} and Fig.~\ref{fig:budget} recalibrate LTT for STEM at $\alpha=\budgetAlpha$ using $k$ labeled
-STEM questions; half of the STEM items supply the labels and the other \budgetNtest{} are the test set. Used alone, the
+STEM questions drawn from the \budgetNtest{} STEM items, on all of which the risk is measured. Used alone, the
 target labels always keep the violation rate near or below nominal, but with few labels the rule cannot certify any
 threshold: it accepts nothing in \budTvacFifty{} of draws at $k=50$ and in \budTvacHundred{} at $k=100$, and becomes
 useful in most draws only from $k\approx150$--$200$ (acceptance \budTaccTwoHundred{} at $k=200$ and
-\budTaccThreeHundred{} at $k=300$). Pooling the same labels with 300 source items keeps acceptance near 0.36 but the
+\budTaccThreeHundred{} at $k=300$). Pooling the same labels with 300 source items keeps acceptance near 0.40 but the
 violation rate stays far above nominal, falling only from \budPgvrZero{} to \budPgvrThreeHundred{}, because the source
-data dominate the pooled sample.
+data dominate the pooled sample. Both patterns match those reported for selective prediction under an MMLU-Pro to
+ARC shift, with no certificate below 50 target labels and pooling no better than target labels alone \cite{salem}, so
+they are a confirmation inside a cascade rather than a new finding.
 
 \begin{table}[H]
 \centering
@@ -560,6 +588,48 @@ These numbers agree with Equation~\ref{eq:nstar}: a certified guarantee needs on
 points, and with acceptance near 0.3 that means a few hundred labels, well above the 50 to 100 that suffice to halve
 calibration error. Inexpensive plug-in recalibration on a few dozen labels is the practical alternative when a
 certificate is not required, at the cost of the violation rates seen in Table~\ref{tab:shift}.
+
+\subsection{Can a Compressed Model Be Approved Without Labels?}\label{sec:compression}
+Two shortcuts were tested. The first estimates the compressed model's accuracy without labels: single-source
+Difference of Confidences (DoC) \cite{doc} and Average Thresholded Confidence (ATC) \cite{atc}, the latter with the top
+probability and with negative entropy. Each receives the higher-precision answers with labels and the compressed
+answers without them. The second reuses the higher-precision LTT threshold. The cases add Qwen 3.5 2B, an MLX mixed
+3/6-bit build of the 3B model and ARC-Challenge. Decision rules were written to a file before any of the new
+comparisons could be made; the file was not independently time-stamped.
+
+\begin{table}[H]
+\centering
+\caption{Real accuracy change and the change each estimator predicted (points). *: wrong by a 95\% paired bootstrap
+interval. Reuse: targets, of 0.15 to 0.30, at which the reused threshold broke. $\dagger$: seen before the rules.}
+\label{tab:compression}
+\setlength{\tabcolsep}{2.5pt}
+\footnotesize
+\begin{tabular}{lrrrrc}
+\toprule
+\textbf{Case} & \textbf{Real} & \textbf{DoC} & \textbf{ATC} & \textbf{ATC-e} & \textbf{Reuse} \\
+\midrule
+3B 4-bit, MMLU$\dagger$ & $-1.8$ & $+2.0$* & $+4.0$* & $+5.2$* & 4/4 \\
+8B 8$\to$4-bit, MMLU$\dagger$ & $-3.0$ & $+0.1$* & $+0.4$* & $+0.7$* & 4/4 \\
+Qwen 2B 4-bit, MMLU & $+0.1$ & $-1.5$ & $-2.8$* & $-4.9$* & 0/4 \\
+3B mixed 3/6, MMLU & $-6.9$ & $-10.5$* & $-18.7$* & $-20.5$* & 0/4 \\
+3B 4-bit, ARC & $-2.2$ & $+0.2$* & $+0.3$ & $+1.1$* & 3/4 \\
+Qwen 2B 4-bit, ARC & $-6.3$ & $-3.0$* & $-4.1$ & $-3.4$ & 2/4 \\
+3B mixed 3/6, ARC & $-7.0$ & $-12.2$* & $-21.9$* & $-24.3$* & 2/4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The first hypothesis, that all three estimators miss a real drop (recovering under half of it, with an error interval
+excluding zero), held in the two cases that suggested it and in none of the four new cases with a testable drop. It is
+rejected as a general claim. A second hypothesis, that the estimators can be significantly wrong in either direction,
+was formed after the Qwen MMLU result and fixed before the last four cases existed. There, 9 of 12
+estimator-case results were significantly wrong, and in 8 of those 9 the error had the sign of the change in mean
+confidence. These results share models and benchmarks and are not independent. Reusing the threshold broke at least
+one target in three of the five new cases. The explanation fixed in advance, that reuse breaks when the compressed
+model is more over-confident, matched six of all seven cases and failed on the mixed build with ARC. Recalibrating on
+the compressed build violated at most 8\% of repetitions in all seven cases and four targets. An AWQ build of the 3B
+model and the 8-bit 8B model on ARC did not fit in memory and were not run; the mixed recipe is a different bit
+allocation, not a different quantization algorithm.
 
 \subsection{End-to-End Cascade}
 Table~\ref{tab:cascade} applies an LTT threshold, fitted on the 3B 4-bit calibration part, to the test part of the
@@ -703,12 +773,13 @@ packet capture is planned as ground truth. \pending{packet-capture result}
 
 \subsection{Threats to Validity}
 MMLU is public and probably seen in pre-training, which inflates absolute accuracy but should not change the relative
-behaviour of the rules. All results come from one model family, one quantization scheme (MLX group-wise affine) and one
-hardware class, and no claim is made about GPTQ or AWQ checkpoints. The subject shift is a controlled proxy; the
+behaviour of the rules. The cascade results come from the Llama family; the compression tests add one Qwen model, but all builds use the MLX
+toolchain, and no claim is made about GPTQ or AWQ checkpoints. The re-splitting protocol was adopted after results from
+a single split had been seen. The subject shift is a controlled proxy; the
 deployment-realistic condition, a process-industry question set written for this study, is still being built.
 \pending{process-industry results} The guarantee is marginal over queries, not conditional on subject or difficulty.
-Finally, GVR is computed against a finite test set and is slightly inflated for rules whose risk sits just below
-$\alpha$; excess risk is reported next to it for that reason.
+Finally, risks are exact for the logged question pool, which stands in for the population of future
+questions.
 
 % =====================================================================================================
 \section{Conclusion and Future Work}\label{sec:conclusion}
@@ -725,11 +796,13 @@ Calibrating at BF16 and deploying at 4-bit raised its violation rate from \gvrLT
 \gvrLTTFullQuantAThirty{} at a target risk of 0.30, and a shift to STEM subjects raised it from \gvrLTTNoneThirty{} to
 \gvrLTTShiftThirty{}. Recalibrating on scores from the deployed precision removed the first effect; recalibrating on
 in-domain labels alone removed the second, but only became useful from roughly 150 to 200 labels, and pooling those
-labels with source data did not help. The study is deliberately narrow: one model family, one quantization scheme,
-multiple-choice questions and a controlled subject shift. Three directions follow. A process-industry question set will
-test the realistic domain shift, covariate-shift weighting and online updates will be compared with plain
-recalibration as cheaper remedies, and a second model family and quantization scheme will test whether the precision
-effect is general.
+labels with source data did not help, in line with earlier findings for selective prediction. The cross-precision
+effect did not appear in every case, and label-free estimates of the damage done by compression were unreliable in both
+directions, so a labeled re-run on the exact deployed build remained the dependable check. The study is narrow:
+multiple-choice questions, one quantization toolchain and a controlled subject shift. Three directions follow. A
+process-industry question set will test the realistic domain shift, covariate-shift weighting and online updates will
+be compared with plain recalibration as cheaper remedies, and further quantization algorithms such as GPTQ and AWQ will
+test whether the estimator errors persist.
 
 \section*{Acknowledgment}
 The authors thank Ms.~Nirmala Patil, KLE Technological University, for guidance. \fillin{Statement on the use of
@@ -763,6 +836,8 @@ language models,'' arXiv:2603.06616, 2026.
 distillation co-optimization,'' arXiv:2604.23577, 2026.
 \bibitem{ctd} E. Pona, M. Kazemi, M. Hosseini, Y. Du, D. Watson, O. Simeone, and N. Paoletti, ``Calibrate-Then-Delegate:
 Safety monitoring with risk and budget guarantees via model cascades,'' arXiv:2604.14251, 2026.
+\bibitem{jung} J. Jung, F. Brahman, and Y. Choi, ``Trust or escalate: LLM judges with provable guarantees for human
+agreement,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2025, arXiv:2407.18370.
 \bibitem{ltt} A. N. Angelopoulos, S. Bates, E. J. Cand\`es, M. I. Jordan, and L. Lei, ``Learn then Test: Calibrating
 predictive algorithms to achieve risk control,'' arXiv:2110.01052, 2021.
 \bibitem{proskurina} I. Proskurina, L. Brun, G. Metzler, and J. Velcin, ``When quantization affects confidence of
@@ -777,6 +852,12 @@ arXiv:2106.00170, 2021.
 large language models,'' arXiv:2510.05566, 2025.
 \bibitem{zellinger} M. J. Zellinger and M. Thomson, ``Efficiently deploying LLMs with controlled risk,''
 arXiv:2410.02173, 2024.
+\bibitem{salem} M. Salem, D. Pontes, L. B\"ohm, and A. Ferrugem, ``Hierarchical group-conditional conformal risk
+control for selective prediction in language models,'' arXiv:2607.24562, 2026.
+\bibitem{doc} D. Guillory, V. Shankar, S. Ebrahimi, T. Darrell, and L. Schmidt, ``Predicting with confidence on unseen
+distributions,'' arXiv:2107.03315, 2021.
+\bibitem{atc} S. Garg, S. Balakrishnan, Z. C. Lipton, B. Neyshabur, and H. Sedghi, ``Leveraging unlabeled data to
+predict out-of-distribution performance,'' arXiv:2201.04234, 2022.
 \bibitem{hendrycks} D. Hendrycks, C. Burns, S. Basart, A. Zou, M. Mazeika, D. Song, and J. Steinhardt, ``Measuring
 massive multitask language understanding,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2021.
 \bibitem{mlx} Apple Machine Learning Research, ``MLX: An array framework for Apple silicon,'' software,

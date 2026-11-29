@@ -1,6 +1,6 @@
 \begin{table}[ht]
 \centering\small
-\caption{Status of the designed modules. Source lines exclude blank and comment lines. A test can cover more than one module, so the test column is not additive.}
+\caption{Status of the designed modules. Source lines exclude blank and comment lines. A test can cover more than one module, so the test column is not additive. Line counts and coverage for M1 to M8 were measured at the second review, and the total is the full suite today.}
 \label{tab:modules}
 \begin{tabular}{lL{3.2cm}L{3.3cm}rrrl}
 \toprule
@@ -14,10 +14,10 @@ M5 & Agent workflow (LangGraph) & \texttt{graph\_agent.py} & 71 & 14 & 100\% & b
 M6 & Study pipeline & \texttt{collect.py, records.py +6} & 946 & 71 & 92\% & built \\
 M7 & Sovereignty monitor & \texttt{egress\_monitor.py} & 201 & 26 & 87\% & built \\
 M8 & Evaluation harness & \texttt{harness.py} & 141 & 17 & 92\% & built \\
-M9 & Packaging (Docker) & --- & --- & --- & --- & planned \\
-M10 & Trained difficulty predictor & --- & --- & --- & --- & planned \\
+M9 & Packaging (Docker) & \texttt{Dockerfile, compose.yaml} & --- & --- & --- & built \\
+M10 & Trained difficulty predictor & \texttt{difficulty.py} & 131 & 5 & --- & built \\
 \midrule
-\multicolumn{3}{l}{Implemented: 8 of 10 modules (80\%)} & 2244 & 236 & 88\% & \\
+\multicolumn{3}{l}{Implemented: 10 of 10 modules} & --- & 264 & --- & \\
 \bottomrule
 \end{tabular}
 \end{table}

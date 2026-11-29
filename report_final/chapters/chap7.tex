@@ -1,35 +1,98 @@
-\chapter{RESULTS \& DISCUSSIONS}
+\chapter{RESULTS AND DISCUSSIONS}
 \label{chap:results}\label{sec:results}
 \justify
-This chapter reports what was measured. All numbers are generated from the logs in \code{runs/main} by \code{paper/ieee/make_paper_data.py}, not typed by hand.
+This chapter reports what was measured and what it means. It first looks at how the small model behaves on its own, then asks whether the promise about kept answers holds, how compression and a change of subject affect it, how the system compares with published methods, how the error target was chosen, and how the live service performed. It ends with a discussion of the findings and a short conclusion.
 
-\section{Real-model Baseline}
-On \realN{} real MMLU questions (5-shot) the 3B 4-bit model is \realAccuracy{} accurate with mean confidence \realMeanConfidence{}: it is over-confident by \realOverconfidence{}. Its confidence still ranks right answers above wrong ones (AUROC \realAUROC{}), which is what a threshold needs.
+None of the numbers here were typed by hand. They are all generated from the saved logs in \code{runs/main} by the script \code{paper/ieee/make_paper_data.py}, so anyone can reproduce them.
 
-\section{Does the Guarantee Hold?}
+\section{How the Small Model Behaves on Its Own}
+\justify
+Before testing the rule, it helps to know how reliable the small model's confidence is. This section reports its accuracy and confidence on real benchmark questions.
+
+On \realN{} real questions from the MMLU benchmark, each with five worked examples, the 3B 4-bit model was right \realAccuracy{} of the time while its average confidence was \realMeanConfidence{}. In other words, it is over-confident by \realOverconfidence{}. Its confidence still ranks right answers above wrong ones fairly well, with a ROC area of \realAUROC{}, and that ranking is exactly what a threshold needs to work.
+
+\section{Does the Promise Hold?}
+\justify
+The central question of the project is whether the certified rule keeps its promise on real data. This section compares it with three common alternatives over \realDraws{} repeated trials.
+
+In each trial the questions were split afresh at random. A small part placed the candidate thresholds, each rule was calibrated on questions drawn from the rest, and the error of its kept answers was measured on that rest. Table~\ref{tab:realguarantee} shows how often each rule broke its target and how many questions the small model kept.
+
 \begin{table}[H]
 \centering\small
-\caption{Real data, no shift, 300 trials. Share of calibrations whose kept-answer error exceeded the target (lower is better) and share of questions kept.}\label{tab:realguarantee}
+\caption{Real data with no change of conditions, over \realDraws{} trials. The share of calibrations in which the error of kept answers exceeded the target (lower is better), and the share of questions the small model kept.}\label{tab:realguarantee}
 \begin{tabular}{lrr}
 \toprule
 Rule & Target broken & Kept by 3B \\
 \midrule
-Fixed threshold 0.9 & \realViolFixed{} & \realKeptFixed{} \\
-Plug-in empirical & \realViolPlugin{} & \realKeptPlugin{} \\
+Fixed threshold of 0.9 & \realViolFixed{} & \realKeptFixed{} \\
+Plug-in estimate & \realViolPlugin{} & \realKeptPlugin{} \\
 Isotonic regression & \realViolIso{} & \realKeptIso{} \\
-\textbf{Learn-then-Test (ours)} & \textbf{\realViolLtt{}} & \realKeptLtt{} \\
+\textbf{Learn-then-Test} \cite{lt2021} & \textbf{\realViolLtt{}} & \realKeptLtt{} \\
 \bottomrule
 \end{tabular}
 \end{table}
-The certified rule never broke its target, while the plug-in rule broke it in more than a quarter of calibrations and isotonic regression in two out of five. The price is that the certified rule keeps fewer answers than the plug-in rule.
 
-\section{Quantization and Domain Shift}
-Calibrated at 16-bit and deployed at 4-bit (target 0.30, miss probability 0.10), the certified rule broke its target in 77\% of calibrations; calibrated on the deployed model it broke it in 4\%. Calibrated on one set of subjects and deployed on STEM subjects, it broke it in 53\% against 1\% when matched. Recalibrating on the target domain becomes useful from about 150--200 labelled questions; pooling target labels with source labels does not restore the guarantee. \textbf{This is why the deployed policy is calibrated on the 4-bit model.}
+The certified rule broke its target in \realViolLtt{} of trials, within the 10\% it is allowed. The plug-in rule broke it in \realViolPlugin{} and isotonic regression in \realViolIso{}. The price of the certified rule is that it keeps fewer answers on the small model than the plug-in rule does.
 
-\section{Comparison with the Base Methods}
+\section{Compression and Change of Subject}
+\justify
+The promise is proved under ideal conditions, but a real deployment compresses the model and faces new kinds of questions. This section measures what happens to the promise in each of these cases.
+
+With an error target of 0.30 and a miss probability of 0.10, a rule calibrated on the full 16-bit model and then deployed on the 4-bit model broke its target in 59\% of calibrations. Calibrated on the 4-bit model itself, it broke it in 8\%.
+
+The size of this effect needs to be read with care. On average the kept answers were wrong 30.3\% of the time against a target of 30\%, so the average was only slightly over the target. At a target of 0.25 the same reuse broke the target in 51\% of calibrations, yet the average error of kept answers, 24.8\%, stayed below it. The opposite reuse, a threshold set on the 4-bit model and used on the 16-bit model, broke it in under 1\%. This is one model pair on one benchmark, and Section~\ref{sec:compression} shows that the effect does not appear in every case.
+
+A change of subject was tested in the same way. A rule calibrated on one group of subjects and then used on science and engineering subjects broke a 0.30 target in 65\% of calibrations, against 7\% when calibrated on matching subjects, and the average error of its kept answers, 31.5\%, was above the target. At a target of 0.25 it broke the target in 37\% of calibrations, again above the 10\% allowed, although the average error, 24.1\%, was below it.
+
+An earlier version of this study used one fixed split of the questions and reported different values, including 77\% for the compression case. That figure depended on the particular split, so every experiment now draws a fresh split in each trial. This change was made after the earlier results had been seen.
+
+Recalibrating on the new subjects starts to help from about 150 to 200 labelled questions. Simply mixing the new labels with the old ones does not restore the promise. Both findings agree with Salem et al. \cite{salem2026}, who found that a change of benchmark needs at least 50 new labels and that mixing old and new labels does no better than new labels alone. Our two findings therefore confirm that earlier work rather than add a new one. \textbf{This is why the deployed rule is calibrated on the 4-bit model that is actually served.}
+
+\section{Can a Compressed Model Be Approved Without Labels?}
+\label{sec:compression}
+\justify
+Before putting a compressed model into service, a team would like a quick way to know what it lost. This section tests two shortcuts: estimating the new accuracy without any labels, and reusing the old threshold. The success and failure rules were written down before any of the new comparisons could be made.
+
+Two published estimators were tested, a single-source form of Difference of Confidences (DoC) \cite{doc2021} and Average Thresholded Confidence (ATC) \cite{atc2022}, the second with two confidence scores. Both are given the higher-precision model's answers with their labels and the compressed model's answers without labels. Table~\ref{tab:compression} lists the real change in accuracy, the change each estimator predicted, the number of the four error targets from 0.15 to 0.30 at which the reused threshold broke, and the error of kept answers when each model keeps half of the questions. An asterisk marks a prediction that is wrong by more than chance, judged by a 95\% paired bootstrap interval.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Seven compression cases. Accuracy changes are in percentage points. Cases marked $\dagger$ were seen before the rules were written.}\label{tab:compression}
+\begin{tabular}{lrrrrcc}
+\toprule
+\textbf{Case} & \textbf{Real} & \textbf{DoC} & \textbf{ATC} & \textbf{ATC-ent} & \textbf{Reuse broke} & \textbf{Kept err.\,\%} \\
+\midrule
+3B 4-bit, MMLU$\dagger$ & $-1.8$ & $+2.0$* & $+4.0$* & $+5.2$* & 4 of 4 & 19.1 to 22.6 \\
+8B 8 to 4-bit, MMLU$\dagger$ & $-3.0$ & $+0.1$* & $+0.4$* & $+0.7$* & 4 of 4 & 10.4 to 14.4 \\
+Qwen 2B 4-bit, MMLU & $+0.1$ & $-1.5$ & $-2.8$* & $-4.9$* & 0 of 4 & 23.5 to 24.3 \\
+3B mixed 3/6-bit, MMLU & $-6.9$ & $-10.5$* & $-18.7$* & $-20.5$* & 0 of 4 & 19.1 to 29.2 \\
+3B 4-bit, ARC & $-2.2$ & $+0.2$* & $+0.3$ & $+1.1$* & 3 of 4 & 6.7 to 9.8 \\
+Qwen 2B 4-bit, ARC & $-6.3$ & $-3.0$* & $-4.1$ & $-3.4$ & 2 of 4 & 2.7 to 6.9 \\
+3B mixed 3/6-bit, ARC & $-7.0$ & $-12.2$* & $-21.9$* & $-24.3$* & 2 of 4 & 6.7 to 16.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The first idea tested was that the estimators fail to notice the loss. It held in the two Llama cases that suggested it, but in none of the four new cases where accuracy fell enough to test it, so it is \textbf{rejected as a general claim}.
+
+A broader second idea did hold: after compression the estimators can be badly wrong in either direction. This idea arose after the first Qwen result, and its rule was written before the last four cases existed. In those four cases, 9 of the 12 estimator results were significantly wrong. The estimators predicted a gain where there was a loss, about half of a real loss on Qwen with ARC, and about three times the real loss for the mixed 3/6-bit model. In 8 of the 9 errors the direction matched the change in the model's average confidence, which compression raised a little in some cases and lowered in others. The twelve results are not independent, because they share models and benchmarks.
+
+Reusing the old threshold was also unpredictable. The explanation proposed before Qwen was tested, that reuse breaks when the compressed model is more over-confident, matched six of the seven cases but failed for the mixed 3/6-bit model on ARC. Recalibrating on the compressed model, in contrast, broke its target in at most 8\% of trials in every case at every target. The answer key does not change with compression, so this needs only a new run of the saved labelled questions. Advice to recalibrate is already published \cite{salem2026}. What these tests add is evidence on why the shortcuts cannot replace it. Our searches, which were not exhaustive, found no earlier test of these two estimators under quantization.
+
+The service now enforces this advice. Each saved threshold records the model build it was calibrated on: the weights, their version, the quantization, the model libraries, how the prompt cache is reused and the prompt template. At start-up the service compares this record with the small model it has loaded. If anything differs, it withdraws the threshold and sends every question to the large model until the threshold is recalibrated. On the real models, the matching 3B build was accepted and the mixed 3/6-bit build was refused. This is an engineering safeguard and not a research result. It cannot judge whether the new build is worse, and it cannot detect a change that leaves all these records the same. With the stand-in test models it reports that the build was not checked.
+
+Two planned cases could not run on the 16\,GB machine: a 3B model compressed with AWQ, and the 8-bit 8B model on ARC. The mixed 3/6-bit recipe replaced the first. It is a different way of assigning bits and not a different quantization algorithm.
+
+\section{Comparison with Published Methods}
+\justify
+The team compared the deployed rule with the methods of the two main base papers. This section explains how that comparison was done, what it found, and where the advantage really comes from.
+
+The methods of UCCI and Conformal Cascade were re-implemented on the project's own logs, using single-pass scores rather than the authors' own code, and used as published, calibrated on the full 16-bit model. Table~\ref{tab:compare} shows the full cascade with the 8B 4-bit model at an error target of 0.25, averaged over \ccSplits{} random splits.
+
 \begin{table}[H]
 \centering\small
-\caption{End-to-end cascade with the 8B 4-bit model at target error 0.25 (mean of \ccSplits{} splits). Kept: share answered by the 3B model; Kept err.: error of those answers; Compute: time relative to always 8B.}\label{tab:compare}
+\caption{The full cascade with the 8B 4-bit model at an error target of 0.25, averaged over \ccSplits{} splits. Kept is the share answered by the 3B model, Kept err. is the error of those answers, and Compute is the time relative to always using the 8B model.}\label{tab:compare}
 \begin{tabular}{lrrrr}
 \toprule
 \textbf{Method} & \textbf{Acc.\,\%} & \textbf{Kept} & \textbf{Kept err.} & \textbf{Compute} \\
@@ -38,12 +101,18 @@ Calibrated at 16-bit and deployed at 4-bit (target 0.30, miss probability 0.10),
 \bottomrule
 \end{tabular}
 \end{table}
-The UCCI-style and Conformal-Cascade-style rules were re-implemented on our logs (single-pass scores, not the authors' code) and deployed as published, calibrated at 16-bit. They kept 28--31\% of their answers wrong, against 21\% for ours, and broke a 0.25 target in 84--100\% of calibrations against 1--6\% for ours. Our cascade also matches the 8B model's accuracy at 82\% of its compute.
+
+The published methods got 28 to 31\% of their kept answers wrong, against 21\% for Learn-then-Test recalibrated on the deployed setting. Across repeated calibrations they broke the 0.25 target in 92 to 100\% of cases, against 4 to 7\% for Learn-then-Test. This advantage belongs mostly to Learn-then-Test itself, which is a published method. It bounds the error, while the other two rules only estimate it. Even when the base methods were recalibrated on the same data, they still broke the target in 56 to 96\% of calibrations. The cascade using Learn-then-Test came within one point of the 8B model's accuracy, 63.0\% against 63.9\%, while using 82\% of its compute.
 
 \section{Choosing the Error Target}
+\justify
+The error target $\alpha$ is a setting the operator chooses, and it trades speed against reliability. This section shows that trade-off and explains why 0.15 was chosen for the deployed system.
+
+Table~\ref{tab:targets} shows how accuracy, the error of kept answers, the share kept and the compute change as the target is tightened.
+
 \begin{table}[H]
 \centering\small
-\caption{Effect of the error target $\alpha$ (8B 4-bit tier, $\delta=0.10$, mean of 20 splits). Err.: error of the answers the 3B model kept; Kept: share it kept; Comp.: compute relative to always calling the 8B model.}\label{tab:targets}
+\caption{Effect of the error target $\alpha$, with the 8B 4-bit model, $\delta=0.10$, averaged over 20 splits. Err. is the error of the answers the 3B model kept, Kept is the share it kept, and Comp. is the compute relative to always using the 8B model.}\label{tab:targets}
 \begin{tabular}{lrrrr}
 \toprule
 $\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} & \textbf{Comp.} \\
@@ -52,12 +121,18 @@ $\boldsymbol{\alpha}$ & \textbf{Acc.\,\%} & \textbf{Err.\,\%} & \textbf{Kept} & 
 \bottomrule
 \end{tabular}
 \end{table}
-Tightening the target from 0.25 to 0.15 cost 23\% more compute and cut the error of the kept answers by 54\%, and the cascade became slightly more accurate than the 8B model alone (64.2\% against 63.9\%). At 0.15 it costs about the same as the 8B model, so its value there is a certified fast path, not a saving in compute. The deployed policy therefore uses $\alpha=0.15$.
+
+Tightening the target from 0.25 to 0.15 cost 23\% more compute but cut the error of kept answers by 54\%. At 0.15 the cascade became slightly more accurate than the 8B model alone, at 64.2\% against 63.9\%. At this target it costs about the same as the 8B model, so its value is a fast path with a proven error bound rather than a saving in compute. The deployed rule therefore uses $\alpha=0.15$.
 
 \section{Live Deployment and Production Tests}
+\justify
+The final test is how the system behaves as a running service, including on questions from a source it was never calibrated on. This section reports those live runs.
+
+Table~\ref{tab:production} shows the live runs under the deployed rule with $\alpha=0.15$. The ranges in brackets are 95\% confidence intervals.
+
 \begin{table}[H]
 \centering\small
-\caption{Live runs on the service under the deployed $\alpha=0.15$ policy (95\% Wilson intervals). S: 3B model alone; Err.: error of the answers the 3B model kept; Fail: failed requests.}\label{tab:production}
+\caption{Live runs on the service under the deployed rule with $\alpha=0.15$, with 95\% Wilson intervals. S is the 3B model alone, Err. is the error of the answers the 3B model kept, and Fail is the number of failed requests.}\label{tab:production}
 \begin{tabular}{lrccc r}
 \toprule
 \textbf{Set} & $\boldsymbol{n}$ & \textbf{Acc.\,\%} & \textbf{S} & \textbf{Err.\,\%} & \textbf{Fail} \\
@@ -66,16 +141,21 @@ Tightening the target from 0.25 to 0.15 cost 23\% more compute and cut the error
 \bottomrule
 \end{tabular}
 \end{table}
-ARC-Challenge is a second data set the policy was never calibrated on. The kept-answer error was 9.5\%, inside the 15\% target; accuracy was 78.1\% against 69.7\% for the 3B model alone. On 500 held-out MMLU questions the kept-answer error was 15.5\%, at the target. No request failed (0 of 1\,665) and the monitor saw no outside connection.
+
+ARC-Challenge is a second set of questions that the rule was never calibrated on. On it, the error of kept answers was 9.5\%, well inside the 15\% target, and overall accuracy was 78.1\% against 69.7\% for the 3B model alone. On 500 held-out MMLU questions the error of kept answers was 15.5\%, right at the target. Not one of the 1\,665 requests failed, and the monitor saw no outside connection.
 
 \section{Discussion}
+\justify
+The results above raise a few points that deserve a closer look. This section discusses them, including the findings that did not work out as hoped, since those are just as informative.
+
 \begin{itemize}
-\item The guarantee is a statement about the kept answers over many calibrations, not about each run: a single 100-question run can land above the target by chance.
-\item The 8B 8-bit model is more accurate (cascade 65.0\%, better in 20 of 20 splits) but, resident with the 3B model, does not fit the GPU memory of a 16\,GB Mac (30--45\,s answers); it is reported as an offline finding that needs a 24\,GB machine.
-\item Combining both models' probabilities on escalation helped with the 8-bit tier and hurt with the 4-bit tier, so it is not used.
-\item A difficulty predictor trained on the question text reached a held-out AUROC of 0.760--0.761, no better than the raw top probability (0.765), so the design keeps the top probability.
-\item Per-question latency in the recorded runs depends on prompt caching, memory pressure and heat on a fanless Mac; it is not a controlled benchmark.
+\item The promise is about the kept answers across many calibrations, not about every single run. A single run of 100 questions can land above the target by chance.
+\item The 8-bit version of the 8B model is more accurate, giving a cascade accuracy of 65.0\% and winning in all 20 splits. However, it does not fit in memory alongside the 3B model on a 16\,GB Mac, where answers took 30 to 45 seconds. It is reported as an offline finding that needs a 24\,GB machine.
+\item Combining both models' probabilities when escalating helped with the 8-bit large model but hurt with the 4-bit one, so it is not used.
+\item A difficulty predictor trained on the question text reached a ROC area of 0.760 to 0.761 on held-out questions, no better than the plain highest probability at 0.765, so the design keeps the simpler score.
+\item Response times in the recorded runs depend on caching, memory pressure and heat on a fanless laptop. They are not a controlled speed benchmark.
 \end{itemize}
 
 \section{Conclusion of Results}
-On real models the certified rule kept its promise where common alternatives did not, the promise survives only if calibration is done on the deployed model, and a tighter target buys accuracy and reliability at the price of compute.
+\justify
+Taken together, the results tell a clear story. On real models the certified rule kept its promise where the common alternatives did not. The promise survives only if calibration is done on the model as it is actually deployed. And a tighter error target buys accuracy and reliability at the price of compute.

@@ -10,10 +10,12 @@ Calibrate on the model as deployed: the logs of the 4-bit small model for a serv
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from orchestration.certificate import build_fingerprint
 from orchestration.policy import RULES, PolicyRepository, calibrate
 from study.analyze import load
 from study.signals import SIGNALS
@@ -33,6 +35,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     scored = load(a.run_dir, a.config)
+    manifest = a.run_dir / f"manifest.{a.config}.json"
+    build = None
+    if manifest.exists():
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        if "engine" in m:
+            build = build_fingerprint(m["engine"], m.get("prompt_template_sha256"))
     policy = calibrate(
         scored,
         a.rule,
@@ -42,8 +50,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         source=f"{a.run_dir}/{a.config}.jsonl",
         seed=a.seed,
         top_acceptance=a.top_acceptance,
+        build=build,
     )
     PolicyRepository(a.out).save(policy)
+    if build is None:
+        print(f"  warning: no {manifest.name}, so the service cannot check which model build this threshold belongs to")
     kept = None if policy.threshold is None else float((scored.signal(a.signal) >= policy.threshold).mean())
     print(
         f"{policy.rule} on {a.config} ({policy.n_calibration} calibration items): "

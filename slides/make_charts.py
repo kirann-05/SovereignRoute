@@ -72,7 +72,7 @@ def violations(m: dict[str, str]) -> None:
         ax.bar_label(bars, fmt="%.0f%%", fontsize=11, color=INK, padding=2)
     ax.axhline(10, color=GREY, linestyle=":", linewidth=1.2, label="Allowed rate of broken promises (10%)")
     ax.set_xticks(list(x), rules, fontsize=12)
-    ax.set_ylim(0, 78)
+    ax.set_ylim(0, 96)
     ax.set_title(f"Does each rule keep its promise? ({m['realDraws']} trials)", color=INK, fontsize=14, loc="left")
     ax.legend(frameon=False, fontsize=11, loc="upper left")
     style(ax)
@@ -82,7 +82,7 @@ def violations(m: dict[str, str]) -> None:
 
 
 def head_to_head() -> None:
-    """How often each method broke its error promise, as published and ours (target 0.25)."""
+    """How often each method broke its error promise: base methods as published, Learn-then-Test recalibrated (target 0.25)."""
     import json
 
     res = json.loads((ROOT / "runs" / "main" / "analysis" / "comparison.json").read_text())
@@ -96,19 +96,24 @@ def head_to_head() -> None:
     series = [
         ("UCCI-style (as published)", "#9AA9AD", [pick("UCCI", prec), pick("UCCI", subj)]),
         ("Conformal Cascade-style (as published)", GREY, [pick("Conformal", prec), pick("Conformal", subj)]),
-        ("Ours (certified, recalibrated)", TEAL, [pick("Ours", "precision"), pick("Ours", "subject")]),
+        (
+            "Learn-then-Test (published rule), recalibrated",
+            TEAL,
+            [pick("Learn-then-Test", "precision"), pick("Learn-then-Test", "subject")],
+        ),
     ]
     fig, ax = plt.subplots(figsize=(6.4, 4.6), dpi=200)
     w = 0.26
     for i, (name, color, vals) in enumerate(series):
         bars = ax.bar([g + (i - 1) * w for g in range(len(groups))], vals, w, color=color, label=name)
-        ax.bar_label(bars, fmt="%.0f%%", fontsize=11, color=INK, padding=2)
-    ax.axhline(10, color=RED, linestyle="--", linewidth=1.2, label="Allowed: 10%")
+        box = {"facecolor": "white", "edgecolor": "none", "pad": 0.5}
+        ax.bar_label(bars, fmt="%.0f%%", fontsize=11, color=INK, padding=3, bbox=box, zorder=4)
+    ax.axhline(10, color=RED, linestyle="--", linewidth=1.2, label="Allowed: 10%", zorder=2.5)
     ax.set_xticks(range(len(groups)), groups, fontsize=12)
-    ax.set_ylim(0, 125)
+    ax.set_ylim(0, 150)
     ax.set_yticks([0, 25, 50, 75, 100])
     ax.set_title("Calibrations where the error promise broke (target 0.25)", color=INK, fontsize=14, loc="left")
-    ax.legend(frameon=False, fontsize=10, loc="upper center", ncol=2)
+    ax.legend(frameon=False, fontsize=10, loc="upper left", ncol=1)
     style(ax)
     fig.tight_layout()
     fig.savefig(OUT / "head_to_head.png")

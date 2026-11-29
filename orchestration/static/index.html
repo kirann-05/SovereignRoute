@@ -514,11 +514,15 @@ async function loadStatus() {
     currentAlpha = p.calibrated ? p.alpha : null;
     $("#st-service").replaceChildren(h("span", { class: "dot on" }), mock ? "Running on mock models" : "Running on local models");
     $("#st-models").replaceChildren(h("span", { class: "dot" }), `${pretty(hl.small_model)} → ${pretty(hl.large_model)}`);
-    $("#st-policy").replaceChildren(h("span", { class: "dot " + (hl.policy_calibrated ? "on" : "warn") }), hl.policy_calibrated ? `Calibrated policy, target error ${pct(p.alpha)}` : "Default policy, not calibrated");
+    const withdrawn = p.certificate === "mismatch";
+    $("#st-policy").replaceChildren(h("span", { class: "dot " + (hl.policy_calibrated ? "on" : "warn") }), withdrawn ? "Threshold withdrawn: model build changed" : hl.policy_calibrated ? `Calibrated policy, target error ${pct(p.alpha)}` : "Default policy, not calibrated");
+    const check = withdrawn ? `Failed, so every question goes to the large model. ${p.certificate_differences.join("; ")}`
+      : p.certificate === "verified" ? "Passed: the loaded small model is the build the threshold was calibrated on" : "Not checked";
     $("#title-models").textContent = mock ? "mock models" : "Llama 3B → 8B";
     $("#demo").hidden = !mock;
     const rows = [["Rule", p.rule], ["Confidence signal", p.signal], ["Threshold", fix(p.threshold, 4)], ["Target error α", fix(p.alpha, 2)], ["Miss probability δ", fix(p.delta, 2)],
-      ["Calibration questions", p.n_calibration], ["Calibrated on", p.calibrated_on], ["Created", p.created], ["Calibrated", p.calibrated ? "Yes" : "No, built-in default"]];
+      ["Calibration questions", p.n_calibration], ["Calibrated on", p.calibrated_on], ["Created", p.created], ["Calibrated", p.calibrated ? "Yes" : withdrawn ? "Not for this model build" : "No, built-in default"],
+      ["Model build check", check]];
     $("#policy").replaceChildren(...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? NA)]));
   } catch (e) {
     $("#st-service").replaceChildren(h("span", { class: "dot off" }), "Service not reachable");
@@ -864,29 +868,29 @@ function production(runs, stress) {
 function headToHead(cmp) {
   const g = cmp.guarantee.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);
   const published = (r) => /calibrated at BF16|source subjects/.test(r.condition);
-  const label = (r) => r.method.startsWith("Ours") ? "Ours, recalibrated" : (r.method.startsWith("UCCI") ? "UCCI-style" : "Conformal Cascade-style") + ", as published";
+  const label = (r) => r.method.startsWith("Learn-then-Test") ? "Learn-then-Test, recalibrated" : (r.method.startsWith("UCCI") ? "UCCI-style" : "Conformal Cascade-style") + ", as published";
   const grid = h("div", { class: "hbars" });
   for (const [title, key] of [["Model quantized (full precision to 4-bit)", "precision"], ["Subjects changed (to STEM)", "subject"]]) {
     grid.append(h("div", { class: "g" }, title));
-    for (const r of g.filter((x) => x.condition.startsWith(key) && (published(x) || x.method.startsWith("Ours")))) {
+    for (const r of g.filter((x) => x.condition.startsWith(key) && (published(x) || x.method.startsWith("Learn-then-Test")))) {
       grid.append(h("span", { class: "lab" }, label(r)),
-        h("div", { class: "t", role: "img", "aria-label": `${label(r)}: ${pct(r.violation)}` }, h("i", { class: r.method.startsWith("Ours") ? "ours" : "", style: `width:${(100 * r.violation).toFixed(1)}%` }), h("span", { class: "lim", "aria-hidden": "true" })),
+        h("div", { class: "t", role: "img", "aria-label": `${label(r)}: ${pct(r.violation)}` }, h("i", { class: r.method.startsWith("Learn-then-Test") ? "ours" : "", style: `width:${(100 * r.violation).toFixed(1)}%` }), h("span", { class: "lim", "aria-hidden": "true" })),
         h("span", { class: "v" }, pct(r.violation)));
     }
   }
-  const ours = g.filter((r) => r.method.startsWith("Ours")).map((r) => pct(r.violation));
+  const ours = g.filter((r) => r.method.startsWith("Learn-then-Test")).map((r) => pct(r.violation));
   return section("Does the error promise survive deployment?", "Promise: the 3B model's kept answers are wrong at most 25% of the time, in at least 90% of calibrations.",
-    h("p", { class: "callout" }, "Calibrated the way the base papers publish them, both methods break the promise once the model is quantized or the subjects change. ", h("strong", {}, `Ours breaks it in ${ours.join(" and ")}, inside the 10% allowed.`)),
+    h("p", { class: "callout" }, "Calibrated the way the base papers publish them, both methods break the promise once the model is quantized or the subjects change. ", h("strong", {}, `Learn-then-Test, a published certified rule, recalibrated on the deployed setting, breaks it in ${ours.join(" and ")}, inside the 10% allowed.`)),
     grid, h("p", { class: "note" }, `Share of ${cmp.settings.draws} calibrations that broke the promise; the line marks the 10% allowed. Base methods re-implemented on the same logs and splits with single-pass scores.`));
 }
 function endToEnd(cmp) {
   const rows = cmp.cascade.filter((r) => r.alpha === null || Math.abs(r.alpha - 0.25) < 1e-9);
-  const name = { "Always 8B (4-bit)": "Always the 8B model", "Always 3B (4-bit)": "Always the 3B model", "UCCI-style isotonic, calibrated at BF16": "UCCI-style", "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Ours: LTT, recalibrated at 4-bit": "Ours" };
+  const name = { "Always 8B (4-bit)": "Always the 8B model", "Always 3B (4-bit)": "Always the 3B model", "UCCI-style isotonic, calibrated at BF16": "UCCI-style", "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Learn-then-Test, recalibrated at 4-bit": "Learn-then-Test, recalibrated" };
   const n = rows[0] && rows[0].n_splits;
   return section("End to end with the 8B model", n ? `Average of ${n} random splits, ${rows[0].n_test} test questions each.` : null,
     h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Method"), h("th", { class: "r" }, "Accuracy"), h("th", { class: "r" }, "Kept by 3B"), h("th", { class: "r" }, "Kept answers wrong"), h("th", { class: "r" }, "Compute vs 8B"))),
-      h("tbody", {}, rows.map((r) => h("tr", { class: r.method.startsWith("Ours") ? "ours" : "" }, h("td", {}, name[r.method] || r.method), h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept)), h("td", { class: "r" }, r.kept_error === null ? NA : pct(r.kept_error)), h("td", { class: "r" }, pct(r.compute))))))),
-    h("p", { class: "note" }, "Ours stays within a point of the 8B model's accuracy, keeps its promise, and uses less compute. The base methods save more compute, but their kept answers are wrong more often than promised."));
+      h("tbody", {}, rows.map((r) => h("tr", { class: r.method.startsWith("Learn-then-Test") ? "ours" : "" }, h("td", {}, name[r.method] || r.method), h("td", { class: "r" }, pct(r.accuracy, 1)), h("td", { class: "r" }, pct(r.kept)), h("td", { class: "r" }, r.kept_error === null ? NA : pct(r.kept_error)), h("td", { class: "r" }, pct(r.compute))))))),
+    h("p", { class: "note" }, "Learn-then-Test, recalibrated, stays within a point of the 8B model's accuracy, keeps its promise, and uses less compute. The base methods save more compute, but their kept answers are wrong more often than promised."));
 }
 function largeTier(rows) {
   const r25 = rows.filter((r) => Math.abs(r.alpha - 0.25) < 1e-9);

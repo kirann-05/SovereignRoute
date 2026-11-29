@@ -3,11 +3,15 @@
 Loads a model from the local Hugging Face cache only (HF_HUB_OFFLINE is forced on), so a collection
 run makes no network calls. The few-shot prefix of each subject is run once and its attention cache
 is reused for every question in that subject; after each question the cache is trimmed back to the
-prefix. Letter probabilities come from the full-vocabulary log-softmax, so nothing is truncated.
+prefix. Models whose cache cannot be trimmed (recurrent layers, for example Qwen 3.5) run every question
+as one full uncached pass instead, because their MLX implementation gives different probabilities when a
+prompt is processed in two pieces (measured: up to 0.25 in log-probability on Qwen 3.5 2B).
+Letter probabilities come from the full-vocabulary log-softmax, so nothing is truncated.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import time
@@ -20,6 +24,15 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 from study.prefix_cache import PrefixCacheLRU
 from study.prompts import build_prefix, build_query
 from study.records import LETTERS, McItem, McQuestion
+
+
+def _weights_digest(directory: Path) -> str:
+    h = hashlib.sha256()
+    for f in sorted(directory.glob("*.safetensors")):
+        with open(f, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+    return h.hexdigest()[:40]
 
 
 class MlxMcEngine:
@@ -35,21 +48,31 @@ class MlxMcEngine:
         self._make_cache, self._trim = make_prompt_cache, trim_prompt_cache
         self.repo, self.config_id = repo, config_id
 
+        # MLX keeps freed GPU buffers for reuse. Prompts of ever-changing length make that pool grow without limit
+        # (measured: 11 GB on Qwen 3.5 2B), so it is capped.
+        mx.set_cache_limit(256 * 1024 * 1024)
+
         t0 = time.perf_counter()
-        path = snapshot_download(repo, local_files_only=True)
-        self.revision = Path(path).name
+        if Path(repo).is_dir():  # a build made on this machine (for example by mlx_lm.quant.awq)
+            path = repo
+            self.revision = "local-" + _weights_digest(Path(repo))
+        else:
+            path = snapshot_download(repo, local_files_only=True)
+            self.revision = Path(path).name
         self.model, self.tok, self.model_config = load(path, return_config=True)
         self.load_seconds = time.perf_counter() - t0
         self.weights_gb = mx.get_active_memory() / 1e9
         self._versions = {"mlx": md.version("mlx"), "mlx-lm": md.version("mlx-lm")}
 
+        # Models whose cache can be rewound (plain attention) reuse the prefix by trimming the question off it.
+        # The others run prefix + question as one uncached pass (see the module docstring).
         probe = self._make_cache(self.model)
-        if not can_trim_prompt_cache(probe):
-            raise RuntimeError(f"{repo}: this model's attention cache cannot be trimmed, so prefix reuse is unsafe")
+        self.trimmable = bool(can_trim_prompt_cache(probe))
         del probe
 
         self._letter_ids = self._find_letter_ids()
         self._cache = None
+        self._prefix_ids: list[int] = []
         self.prefix_tokens = 0
         # Several subjects' prefixes stay cached (least recently used dropped beyond the token budget), so moving
         # between subjects reuses them instead of rebuilding one on every switch.
@@ -90,6 +113,10 @@ class MlxMcEngine:
 
     def start_subject(self, subject: str, shots: Sequence[McItem]) -> None:
         mx = self.mx
+        if not self.trimmable:
+            self._prefix_ids = self._encode_prefix(build_prefix(subject, shots))
+            self.prefix_tokens = len(self._prefix_ids)
+            return
 
         def build():
             ids = self._encode_prefix(build_prefix(subject, shots))
@@ -103,6 +130,10 @@ class MlxMcEngine:
     def letter_logprobs(self, item: McQuestion) -> tuple[dict[str, float], int]:
         mx = self.mx
         ids = self.tok.encode(build_query(item), add_special_tokens=False)
+        if not self.trimmable:
+            out = self._letters_from(self._forward(self._prefix_ids + list(ids), self._make_cache(self.model)))
+            mx.clear_cache()
+            return out, len(ids)
         out = self._letters_from(self._forward(ids, self._cache))
         mx.eval([c.state for c in self._cache])
         trimmed = self._trim(self._cache, len(ids))
@@ -127,6 +158,7 @@ class MlxMcEngine:
             "config_id": self.config_id,
             "model_type": cfg.get("model_type"),
             "quantization": cfg.get("quantization"),
+            "prefix_reuse": "trim" if self.trimmable else "none (full pass per question)",
             "load_seconds": round(self.load_seconds, 2),
             "weights_gb": round(self.weights_gb, 2),
             "peak_memory_gb": round(mx.get_peak_memory() / 1e9, 2),

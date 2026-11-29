@@ -4,8 +4,8 @@
 
 Writes paper/ieee/generated/*.tex and paper/ieee/figures/{riskcov_precision,budget}.png. Nothing in the
 paper's results is typed by hand. Settings match the `study.analyze` command-line defaults (n_cal 300,
-300 draws, delta 0.10, seed 0), so the `study.analyze` tool gives the same
-tables up to the randomness of the calibration draws. Configurations whose logs
+2000 draws, delta 0.10, seed 0), so `study.analyze --draws 2000` gives the same
+tables up to the randomness of the draws. Configurations whose logs
 are missing or incomplete are reported as pending rather than estimated.
 """
 
@@ -29,7 +29,7 @@ from study.signals import align  # noqa: E402
 RUN = ROOT / "runs" / "main"
 HERE = Path(__file__).resolve().parent
 GEN, FIG = HERE / "generated", HERE / "figures"
-DELTA, N_CAL, DRAWS, SEED = 0.10, 300, 300, 0
+DELTA, N_CAL, DRAWS, SEED = 0.10, 300, 2000, 0
 ALPHAS = (0.25, 0.30)
 EXPECTED = {"S_bf16": 2000, "S_4bit": 3000, "L_8bit": 1000, "L_4bit": 1000}
 LABEL = {"S_bf16": "3B BF16", "S_4bit": "3B 4-bit", "L_8bit": "8B 8-bit", "L_4bit": "8B 4-bit"}
@@ -128,6 +128,7 @@ def precision_table(cfgs: dict) -> tuple[str, list[str], list[dict]]:
                         if r["rule"] == "R2-ltt":
                             macros.append(macro(f"exLTT{tag}", f"{100 * r['excess_risk']:.1f}"))
                             macros.append(macro(f"accLTT{tag}", f"{r['mean_acceptance']:.2f}"))
+                            macros.append(macro(f"mrLTT{tag}", f"{r['mean_risk']:.3f}"))  # mean kept-answer error
         out.append(r"\midrule")
     return "\n".join(out[:-1]), macros, rows
 
@@ -146,6 +147,7 @@ def shift_table(s) -> tuple[str, list[str]]:
                 macros.append(macro(f"gvr{v.replace('-', '')}{tag}", f"{by[k]['gvr']:.2f}"))
             macros.append(macro(f"accLTT{tag}", f"{by['R2-ltt']['mean_acceptance']:.2f}"))
             macros.append(macro(f"exLTT{tag}", f"{100 * by['R2-ltt']['excess_risk']:.1f}"))
+            macros.append(macro(f"mrLTT{tag}", f"{by['R2-ltt']['mean_risk']:.3f}"))
             macros.append(macro(f"nTest{tag}", sel[0]["n_test"]))
     return "\n".join(out), macros
 
@@ -271,11 +273,11 @@ def figures(cfgs: dict, budget_rows: list[dict]) -> None:
 
 
 CMP_METHOD = {"UCCI-style isotonic": ("Iso", "UCCI-style"), "Conformal-Cascade-style set size": ("Conf", "CC-style"),
-              "Ours: certified threshold (LTT)": ("Ours", r"\textbf{Ours}")}  # fmt: skip
+              "Learn-then-Test (certified)": ("Ours", r"\textbf{LTT}")}  # fmt: skip
 
 
 def compare_tables() -> tuple[str, str, list[str]]:
-    """Base papers' rules (as published, and recalibrated) against our protocol; see study/compare.py."""
+    """Base papers' rules (as published, and recalibrated) against Learn-then-Test recalibrated; see study/compare.py."""
     res = comparison(RUN, ALPHAS, DELTA, N_CAL, 200, DRAWS, SEED)
     macros, rows = [], []
     for r in res["guarantee"]:
@@ -301,7 +303,7 @@ def compare_tables() -> tuple[str, str, list[str]]:
     names = {"Always 8B (4-bit)": ("Large", "Always 8B"), "Always 3B (4-bit)": ("Small", "Always 3B"),
              "UCCI-style isotonic, calibrated at BF16": ("Iso", "UCCI-style (BF16)"),
              "Conformal-Cascade-style, calibrated at BF16": ("Conf", "CC-style (BF16)"),
-             "Ours: LTT, recalibrated at 4-bit": ("Ours", r"\textbf{Ours} (4-bit)")}  # fmt: skip
+             "Learn-then-Test, recalibrated at 4-bit": ("Ours", r"\textbf{LTT} (4-bit)")}  # fmt: skip
     for r in res["cascade"]:
         tag, name = names[r["method"]]
         a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
@@ -319,8 +321,8 @@ def compare_tables() -> tuple[str, str, list[str]]:
     macros.append(macro("ccNtest", res["cascade"][0]["n_test"]))
     macros.append(macro("ccSplits", res["cascade"][0]["n_splits"]))
     for r in res["cascade"]:
-        if r["method"].startswith("Ours") or r["method"].startswith("Always 8B"):
-            tag = "Ours" if r["method"].startswith("Ours") else "Large"
+        if r["method"].startswith("Learn-then-Test") or r["method"].startswith("Always 8B"):
+            tag = "Ours" if r["method"].startswith("Learn-then-Test") else "Large"
             a = "" if r["alpha"] is None else f"A{int(round(r['alpha'] * 100))}"
             macros.append(macro(f"ccSd{tag}{a}", f"{100 * r['accuracy_sd']:.1f}"))
     return "\n".join(body), "\n".join(ctab), macros, res

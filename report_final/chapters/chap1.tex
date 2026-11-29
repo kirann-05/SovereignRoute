@@ -1,29 +1,51 @@
 \chapter{INTRODUCTION}
 \justify
-Large language models are now useful enough that organisations want to run them themselves, but many cannot send queries to an outside service: refinery data, internal documents and operating procedures must stay on the premises. Open-weight models make this possible, yet a site usually has a single machine, so the choice is between a small model that is fast and cheap but wrong more often, and a large model that is accurate but slow and memory-hungry.
+This chapter explains why the project exists and what it sets out to do. It begins with the problem in everyday terms, then states the motivation, the exact problem the project solves and its objectives. It ends with a review of the published work the project builds on and the gap that work leaves open.
 
-This project builds \textbf{SovereignRoute}, a locally served cascade of two open-weight Llama models for problem statement SIH26117 (\emph{Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs}, sponsor MRPL). The small model answers first; the large one is consulted only when a calibrated policy says the small model's answer cannot be trusted. The contribution is not a new model but a way of setting that policy that comes with a statistical guarantee, and a measurement of what happens to the guarantee when the deployment differs from the calibration.
+Large language models are now good enough that many organisations want to use them in their daily work. Some of these organisations cannot send their questions to an outside company, because the questions contain refinery data, internal documents or operating procedures that must never leave the site. Open-weight models solve part of this problem, since they can be downloaded once and run on the organisation's own computer. A new difficulty then appears. A site usually has only one machine, and on one machine a small model is fast but makes more mistakes, while a large model is more accurate but slow and heavy on memory.
+
+This project builds \textbf{SovereignRoute}, a system that runs two open-weight Llama models side by side on a single laptop. It was built for the Smart India Hackathon problem statement SIH26117, \emph{Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs}, sponsored by MRPL. The small model answers every question first. The large model is asked only when a calibrated rule decides that the small model's answer cannot be trusted. The project does not train a new model, and it does not invent a new rule. The rule is set with Learn-then-Test \cite{lt2021}, a published statistical method that comes with a promise about the error rate. What the project adds is a working, fully local system built around that rule, and a measurement of what happens to the promise when the model is compressed or the questions change.
 
 \section{Preamble}\label{sec:intro}
 \justify
-The system runs on one MacBook Air (Apple M5, 16\,GB). Llama-3.2-3B-Instruct and Llama-3.1-8B-Instruct, both in 4-bit form, are served with Apple's MLX library behind a FastAPI service, a LangGraph workflow, a browser workbench and an egress monitor. Section~\ref{sec:samestatement} states how each word of the problem statement is met, and Chapter~\ref{chap:results} reports what was measured.
+This section gives a short picture of the finished system before the detailed chapters. It names the hardware, the models and the main software parts so that the rest of the report is easy to follow.
+
+The whole system runs on one MacBook Air with an Apple M5 chip and 16\,GB of memory. The small model is Llama-3.2-3B-Instruct and the large model is Llama-3.1-8B-Instruct. Both are stored in a compressed 4-bit form so that they fit in memory together, and both are run with Apple's MLX library. Around the models sit a web service built with FastAPI, an agent workflow built with LangGraph, a browser page called the workbench, and a monitor that watches for any network connection leaving the machine. Section~\ref{sec:samestatement} shows how each word of the problem statement is covered, and Chapter~\ref{chap:results} reports what was measured.
 
 \section{Motivation}
 \justify
-A cascade is only as good as its rule for deciding when to ask the large model. The usual rule, a hand-picked confidence threshold, carries no guarantee, and language models are over-confident: our small model's average confidence is \realMeanConfidence{} while it is right \realAccuracy{} of the time. Published methods that do carry a guarantee are proved for full-precision models and data that are exchangeable between calibration and use. An on-premise deployment breaks both: the weights are quantized to fit the machine, and the questions the site asks are not the benchmark's. Whether the guarantee survives is therefore an empirical question that matters to anyone who deploys such a system.
+This section explains why the rule that decides when to ask the large model deserves a whole project. In short, a poor rule quietly lets wrong answers through, and the usual rules give no warning when that happens.
+
+A two-model system of this kind is called a cascade, and it is only as good as its rule for passing a question to the large model. The common approach is to pick a confidence level by hand, for example ``keep the answer if the model is at least 90\% sure''. Such a rule carries no promise at all, and language models are known to be over-confident. Our small model, for example, reports an average confidence of \realMeanConfidence{} while it is actually right only \realAccuracy{} of the time.
+
+A few recent methods do come with a promise about the error rate. Those promises, however, are proved for models running at full precision and for test questions that look just like the questions used for calibration. An on-premise deployment breaks both conditions. The model is compressed to fit the machine, and the questions a site asks are not the questions of a public benchmark. Whether the promise still holds is therefore an open, practical question for anyone who deploys such a system, and that is what motivated this project.
 
 \section{Problem Definition}
 \justify
-Given a small and a large open-weight model that must run on one machine with no outside connection, decide for each question whether the small model's answer may be kept, so that (i) the error of the kept answers is at most a stated $\alpha$ with probability at least $1-\delta$ over the choice of calibration data, (ii) this still holds for the model as deployed, and (iii) the service demonstrably makes no connection to any other machine.
+This section states the problem precisely, in one paragraph, so that every later design decision can be checked against it. The three conditions below are what the finished system is measured on.
+
+We are given a small and a large open-weight model that must run on one machine with no outside connection. For each incoming question the system must decide whether the small model's answer can be kept or whether the large model should answer instead. The decision must satisfy three conditions. First, among the answers the small model keeps, the share that are wrong must stay at or below a stated target $\alpha$, and this must hold with a probability of at least $1-\delta$. Second, this must remain true for the model exactly as it is deployed, in its compressed form. Third, it must be possible to show, with a repeatable check, that the service never connects to any other machine.
 
 \section{Objectives of the project}
 \justify
+The project has five objectives, listed below. Each one maps to a part of the system that is described in a later chapter and to a result that is reported in Chapter~\ref{chap:results}.
+
 \begin{enumerate}[label=\textbf{O\arabic*.}]
-\item Serve a small and a large open-weight model locally behind one HTTP interface and escalate by a stated policy.
-\item Choose the threshold by a procedure with a finite-sample guarantee (Learn-then-Test).
-\item Measure how the guarantee behaves under quantization and domain shift, and how many in-domain labels restore it.
-\item Prove with a repeatable check that the service makes no connection to another machine.
-\item Provide a frontend, an evaluation harness and tests, and report the results against published methods.
+\item Run a small and a large open-weight model on the local machine behind one web interface, and pass questions to the large model according to a stated rule.
+\item Choose the rule's threshold with a procedure called Learn-then-Test, which gives a guarantee that holds even for a limited number of calibration questions.
+\item Measure how that guarantee behaves when the model is compressed and when the questions come from a new subject area, and find how many new labelled questions are needed to restore it.
+\item Show with a repeatable check that the service makes no connection to any other machine.
+\item Provide a browser interface, an evaluation tool and automated tests, and compare the results with published methods.
 \end{enumerate}
 
-\input{../report/sections/02_literature}
+\input{sections/02_literature}
+
+\section{Relation to Orchestrator--Worker Systems}
+\justify
+A reviewer may reasonably ask how this project differs from the popular design in which a powerful model directs cheaper ones. This section answers that question directly and states what is, and is not, claimed as new.
+
+A common design today uses a strong hosted model as an orchestrator and cheaper models as workers. SovereignRoute has the same basic shape, with a cheap worker backed by a stronger model, and this report does not claim that shape as new. Nor does it claim the rule as new, since Learn-then-Test was published in 2021 \cite{lt2021} and a cascade with certified escalation thresholds has been published before \cite{jung2025}. Three things are different.
+
+The first difference is that the problem statement requires that nothing leaves the premises. A hosted frontier model therefore cannot act as the orchestrator, so both models here are open-weight models on one 16\,GB machine, and the larger local model acts as the fallback. The second difference is in how the hand-off is decided. Any orchestrator must decide when a worker's answer is good enough, and here that decision is made by a calibrated rule with a stated guarantee rather than by a hand-picked confidence level. The third difference is that we measured whether the guarantee survives the conditions an on-premise deployment forces. Across seven compression cases, two label-free estimators of the new accuracy could be badly wrong, and a threshold reused from the higher-precision model was safe in some cases and broke its target in others (Section~\ref{sec:compression}). After a change of subject, about 150 to 200 labelled questions from the new subjects were needed before the recalibrated rule was useful, which agrees with an earlier study \cite{salem2026}.
+
+A frontier orchestrator would probably give stronger answers than a local 8B model. That cannot be tested without breaking the sovereignty requirement, and it is the main trade-off of this design.

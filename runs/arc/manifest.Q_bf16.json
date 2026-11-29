@@ -1,0 +1,83 @@
+{
+  "args": {
+    "arc_dir": "data/arc",
+    "config_id": "Q_bf16",
+    "dataset": "arc_challenge",
+    "duty": "1.0",
+    "engine": "mlx",
+    "mmlu_dir": "data/mmlu/all",
+    "n": "1165",
+    "out_dir": "runs",
+    "pause_file": "None",
+    "repo": "mlx-community/Qwen3.5-2B-bf16",
+    "run_id": "arc",
+    "seed": "0",
+    "shots": "5",
+    "split": "test"
+  },
+  "collection": {
+    "items_done_before": 0,
+    "items_new": 1165,
+    "query_tokens": 76656,
+    "seconds": 245.1,
+    "truncated_bytes_dropped": 0
+  },
+  "config_id": "Q_bf16",
+  "dataset": {
+    "n_in_sample": 1165,
+    "n_requested": 1165,
+    "name": "arc_challenge",
+    "revision": "210d026faf9955653af8916fad021475a3f00453",
+    "seed": 0,
+    "split": "test"
+  },
+  "engine": {
+    "config_id": "Q_bf16",
+    "device": {
+      "device_name": "Apple M5",
+      "max_recommended_working_set_size": 12713115648,
+      "memory_size": 17179869184
+    },
+    "engine": "mlx",
+    "letter_token_ids": {
+      "A": [
+        32,
+        357
+      ],
+      "B": [
+        33,
+        417
+      ],
+      "C": [
+        34,
+        351
+      ],
+      "D": [
+        35,
+        414
+      ]
+    },
+    "load_seconds": 1.3,
+    "model_type": "qwen3_5",
+    "peak_memory_gb": 4.28,
+    "prefix_reuse": "none (full pass per question)",
+    "quantization": null,
+    "repo": "mlx-community/Qwen3.5-2B-bf16",
+    "revision": "fb270110eb5a9af244937040c9c3e57addab8ee9",
+    "versions": {
+      "macos": "27.0.1",
+      "mlx": "0.32.3",
+      "mlx-lm": "0.32.0",
+      "python": "3.12.15"
+    },
+    "weights_gb": 3.76
+  },
+  "finished": "2026-11-28T22:16:09+00:00",
+  "host": {
+    "machine": "arm64",
+    "platform": "macOS-27.0.1-arm64-arm-64bit"
+  },
+  "prompt_template_id": "mmlu_5shot_v1",
+  "prompt_template_sha256": "4f206c017b470ee9394bb8f236a447ff5e4b9e5f16029a98a52da7ff69630770",
+  "run_id": "arc"
+}

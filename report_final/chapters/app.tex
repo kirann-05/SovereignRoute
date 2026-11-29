@@ -1,12 +1,21 @@
 \chapter{APPENDIX}
-\section{Screen Shots}
+\justify
+The appendix collects supporting material that does not fit in the main chapters. It includes a further screenshot of the system, the tools and technologies used, each member's contribution, the plan for the research paper, a statement on the use of AI assistance, and the plagiarism report.
+
+\section{Screenshots}
+\justify
+The main chapters show the Ask and Evaluate pages of the workbench. This section adds the Policy and privacy page, which is where an auditor would look.
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{ui_policy.png}
-\caption{Policy and privacy page: the calibrated threshold, its target and the live sovereignty check.}
+\caption{The Policy and privacy page, showing the calibrated threshold, its error target and the live sovereignty check.}
 \end{figure}
 
-\section{Description of Tools and Technology Used}
+\section{Tools and Technologies Used}
+\justify
+The project uses only free and open-source tools, apart from the laptop itself. The table below lists each tool and what it was used for.
+
 \begin{table}[H]
 \centering\small
 \caption{Tools and technologies.}
@@ -14,32 +23,44 @@
 \toprule
 Purpose & Tool \\
 \midrule
-Language, tests & Python, pytest, ruff \\
-Models & Llama-3.2-3B and Llama-3.1-8B Instruct, 4-bit, from mlx-community (pinned in \code{models.lock.json}) \\
-Inference & Apple MLX (\code{mlx-lm}) \\
-Service & FastAPI, Uvicorn; LangGraph workflow \\
-Packaging & Docker (OrbStack), \code{uv} for the environment \\
-UML & PlantUML \\
-Report and paper & LaTeX (Tectonic) \\
+Language and tests & Python, pytest, ruff \\
+Models & Llama-3.2-3B and Llama-3.1-8B Instruct in 4-bit form, from mlx-community, each pinned to an exact version \\
+Running the models & Apple MLX (\code{mlx-lm}) \\
+Service & FastAPI and Uvicorn, with a LangGraph workflow \\
+Packaging & Docker through OrbStack, and \code{uv} for the Python environment \\
+UML diagrams & PlantUML \\
+Report and paper & LaTeX, compiled with Tectonic \\
 Notebooks & Jupyter in VS Code \\
-Hardware & MacBook Air, Apple M5, 16\,GB, no fan \\
+Hardware & MacBook Air with an Apple M5 chip, 16\,GB of memory and no fan \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Individual Contributions}
+\justify
+The project was a team effort, and each member owned a distinct part of it. Each member can explain the modules they built.
+
 \begin{itemize}
-\item \textbf{Kiran Patil:} routing and calibration (study pipeline, rules, comparison with published methods), deployment, live evaluation and stress tests.
-\item \textbf{Udita Banchhode:} orchestration API and Docker packaging.
-\item \textbf{Laxmi Bankadamani:} evaluation harness, task taxonomy, sovereignty monitor.
-\item \textbf{Pramod:} presentation slides and project documentation.
+\item \textbf{Kiran Patil} built the routing and calibration, including the study pipeline, the threshold methods and the comparison with published methods, and handled deployment, live evaluation and stress tests.
+\item \textbf{Udita Banchhode} built the orchestration interface and the Docker packaging.
+\item \textbf{Laxmi Bankadamani} built the evaluation harness, the task taxonomy and the sovereignty monitor.
+\item \textbf{Pramod} prepared the presentation slides and the project documentation.
 \end{itemize}
 
-\section{Paper and Venue}
-The research paper (\code{paper/ieee/main.pdf}) is drafted in the IEEE conference template. Target venue: EACL 2027 Student Research Workshop; fallback NAACL 2027 SRW (dates to be confirmed on the call for papers).
+\section{Research Paper and Venue}
+\justify
+Alongside this report, the team has drafted a research paper on the project's main finding. This section records where it stands and where it will be submitted.
+
+The paper, \code{paper/ieee/main.pdf}, is written in the IEEE conference format. The target venue is the EACL 2027 Student Research Workshop, with the NAACL 2027 Student Research Workshop as a fallback. The exact dates will be confirmed from each call for papers.
 
 \section{Statement on the Use of AI Assistance}
-Generative AI coding assistants (Claude, by Anthropic) were used in this project to help write and refactor code, tests, scripts and drafts of the report and paper. All reported numbers are produced by code and logs in the repository (\code{runs/}, \code{scripts/}, \code{paper/ieee/make_paper_data.py}) that the team can re-run, and the notebooks are run live. Each team member reviewed the work and is responsible for explaining their own modules.
+\justify
+The team believes in being open about how the work was done. This section states how AI tools were used in the project.
+
+Generative AI coding assistants, specifically Claude by Anthropic, were used to help write and refactor code, tests, scripts and drafts of the report and paper. All reported numbers are produced by code and logs in the project folder that the team can rerun, and the notebooks are run live. Each team member reviewed the work and is responsible for explaining their own modules.
 
 \section{Plagiarism Report}
+\justify
+The similarity report for this document and for the research paper will be generated by the university's plagiarism checking service. It will be attached here once it is available.
+
 \todo{Attach the similarity report for this report and the paper.}

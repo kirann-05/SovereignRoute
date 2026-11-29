@@ -128,13 +128,16 @@ generated from the logs by `paper/ieee/make_paper_data.py`. An older text draft 
 
 ## 5. The results (all real, measured)
 
+*Corrected 29 Nov 2026: earlier figures depended on one data split. The newer compression study is in
+`docs/results_2026-11-29.md`; "label-free budget" statements below come from the older analysis.*
+
 **Models are over-confident.** 3B 4-bit: 58.1% accurate, 0.70 average confidence. Quantizing makes it worse: on the
 same 2,000 questions, going from BF16 to 4-bit raises calibration error by 43% (0.085 to 0.123). The 8B shows the same
 pattern (8-bit to 4-bit: calibration error 0.071 to 0.103).
 
 **The guarantee breaks under deployment changes** (target error 0.30, allowed to break in 10% of calibrations):
-- Calibrated at full precision, deployed at 4-bit: broke in 77% of calibrations (vs 4% when calibrated at 4-bit).
-- Calibrated on non-STEM subjects, used on STEM: broke in 53% (vs 1% without the shift).
+- Calibrated at full precision, deployed at 4-bit: broke in 59% of calibrations (vs 8% when calibrated at 4-bit).
+- Calibrated on non-STEM subjects, used on STEM: broke in 65% (vs 7% without the shift).
 - Fixing it with in-domain labels needs about 150-200 labelled questions, more than the 50-100 often assumed.
 
 **Head-to-head with the base papers** (slide 16; target error 0.25). Their rules re-implemented on our data, deployed
@@ -142,8 +145,8 @@ the way they publish them:
 
 | Situation | UCCI-style | Conformal Cascade-style | Ours |
 |---|---|---|---|
-| Model quantized (full precision to 4-bit) | broke in 98% | 98% | **6%** |
-| Subjects changed (to STEM) | 84% | 100% | **1%** |
+| Model quantized (full precision to 4-bit) | broke in 97% | 98% | **7%** |
+| Subjects changed (to STEM) | 92% | 100% | **4%** |
 
 End to end with the 8B model (average of 20 random splits, 400 test questions each): ours 63.0% accuracy against
 63.9% for the 8B model alone (within 1 point), at 82% of its compute (18% saved), and its kept answers were wrong 21% of

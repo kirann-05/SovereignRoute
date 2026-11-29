@@ -1,5 +1,7 @@
 # Team update, 14 October 2026 (evening before Review 2)
 
+> **Old figures (note added 29 Nov 2026).** This update is kept as a record. Its guarantee percentages came from one data split. Do not quote them; use `docs/results_2026-11-29.md`.
+
 ## The one thing everyone must say the same way
 
 We did **not** change the problem statement. It is still SIH26117, *Sovereign On-Premise Agentic AI Workbench Using

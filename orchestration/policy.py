@@ -72,7 +72,9 @@ class PolicyRepository:
     def save(self, policy: DeferralPolicy) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        tmp.write_text(policy.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        # The certificate status is decided against the model loaded at start-up, so it is never stored.
+        text = policy.model_dump_json(indent=2, exclude={"certificate", "certificate_differences"})
+        tmp.write_text(text + "\n", encoding="utf-8")
         tmp.replace(self.path)
 
 
@@ -88,6 +90,7 @@ def calibrate(
     pilot_fraction: float = 0.2,
     top_acceptance: float = 0.2,
     fixed_threshold: float = DEFAULT_THRESHOLD,
+    build: dict | None = None,
 ) -> DeferralPolicy:
     """Fit a policy on labelled logs of the model *as it will be deployed* (same weights, same precision).
 
@@ -129,6 +132,7 @@ def calibrate(
         calibrated_on=source,
         created=_now(),
         calibrated=rule != "R0-fixed",
+        build=build,
     )
 
 

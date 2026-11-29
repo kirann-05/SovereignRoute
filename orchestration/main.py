@@ -11,6 +11,7 @@ interactive documentation at /docs and the machine-readable contract at /openapi
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 from collections.abc import Callable, Sequence
@@ -24,6 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from evaluation.live_summary import summarize
 from orchestration.backend import ModelBackend, UnknownSubjectError, create_backends
+from orchestration.certificate import apply_certificate
 from orchestration.config import Settings
 from orchestration.graph_agent import GraphAgent
 from orchestration.policy import DeferralPolicy, PolicyRepository, default_policy
@@ -34,6 +36,7 @@ from study.mmlu import GROUP_OF_SUBJECT, load_split, sample_items
 from study.records import McItem, McQuestion, done_keys
 
 VERSION = "0.4.0"
+log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
 RESULTS_DIR = ROOT / "runs" / "main" / "analysis"
@@ -71,6 +74,12 @@ def create_app(
     if policy is None:
         policy = PolicyRepository(settings.policy_path).load() if settings.policy_path else default_policy()
 
+    policy = apply_certificate(policy, small.describe())  # a threshold only applies to the build it was calibrated on
+    if policy.certificate == "mismatch":
+        log.warning(
+            "calibrated threshold withdrawn, every question goes to the large model: %s",
+            "; ".join(policy.certificate_differences),
+        )
     cascade, agent = Cascade(small, large, policy), GraphAgent(small, large, policy)
     results_dir = RESULTS_DIR if results_dir is None else Path(results_dir)
     pool = eval_pool or cache(lambda: held_out_pool(settings.mmlu_dir, COLLECTION_DIR))

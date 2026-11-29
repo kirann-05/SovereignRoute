@@ -22,8 +22,21 @@ class GuaranteeResult:
     n_draws: int
 
 
-def _summarise(thetas: list[float], oracle: SelectiveOracle, alpha: float) -> GuaranteeResult:
-    stats = [oracle.stats(t) for t in thetas]
+PILOT_FRACTION = 0.2
+
+
+def resplit(indices: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """A fresh random (pilot, population) split. The pilot only places the threshold grid. Calibration samples are
+    drawn from the population with replacement, and a threshold's risk is measured exactly on that population, so
+    calibration and deployment are exchangeable unless an experiment deliberately makes them differ. Doing this in
+    every repetition matters: with one fixed split, violation rates swung from about 0 to 100% with the split seed."""
+    order = rng.permutation(indices)
+    cut = int(round(PILOT_FRACTION * len(order)))
+    return order[:cut], order[cut:]
+
+
+def summarise(stats: list, alpha: float) -> GuaranteeResult:
+    """GuaranteeResult from one (risk, acceptance, n_accepted) per repetition."""
     risk = np.array([s.risk for s in stats])
     nonvacuous = np.array([s.n_accepted > 0 for s in stats])
     return GuaranteeResult(
@@ -33,8 +46,12 @@ def _summarise(thetas: list[float], oracle: SelectiveOracle, alpha: float) -> Gu
         mean_acceptance=float(np.mean([s.acceptance for s in stats])),
         frac_vacuous=float(1 - nonvacuous.mean()),
         gvr_nonvacuous=float(np.mean(risk[nonvacuous] > alpha)) if nonvacuous.any() else float("nan"),
-        n_draws=len(thetas),
+        n_draws=len(stats),
     )
+
+
+def _summarise(thetas: list[float], oracle: SelectiveOracle, alpha: float) -> GuaranteeResult:
+    return summarise([oracle.stats(t) for t in thetas], alpha)
 
 
 def guarantee_experiment(

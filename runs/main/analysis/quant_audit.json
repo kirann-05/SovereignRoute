@@ -1,0 +1,1481 @@
+{
+  "cells": [
+    {
+      "run_dir": "runs/main",
+      "high": "S_bf16",
+      "low": "S_4bit",
+      "model": "Llama 3.2 3B",
+      "dataset": "MMLU",
+      "role": "discovery",
+      "n": 2000,
+      "accuracy_h": 0.5955,
+      "accuracy_l": 0.578,
+      "mean_confidence_h": 0.6808501714036232,
+      "mean_confidence_l": 0.7005380787318323,
+      "true_change": -0.01750000000000007,
+      "true_change_ci": [
+        -0.03249999999999997,
+        -0.0025000000000000577
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": 0.01968790732820902,
+          "predicted_ci": [
+            0.014683086682675584,
+            0.0247001633574483
+          ],
+          "minus_truth_ci": [
+            0.02192319317975202,
+            0.05286073380627124
+          ],
+          "misses": true
+        },
+        "atc_msp": {
+          "predicted_change": 0.04049999999999998,
+          "predicted_ci": [
+            0.021500000000000075,
+            0.061000000000000054
+          ],
+          "minus_truth_ci": [
+            0.034499999999999975,
+            0.08500000000000008
+          ],
+          "misses": true
+        },
+        "atc_ent": {
+          "predicted_change": 0.05249999999999999,
+          "predicted_ci": [
+            0.031000000000000028,
+            0.07050000000000001
+          ],
+          "minus_truth_ci": [
+            0.04250000000000009,
+            0.09399999999999997
+          ],
+          "misses": true
+        },
+        "avg_conf": {
+          "predicted_change": 0.10503807873183224,
+          "predicted_ci": [
+            0.08599526142035631,
+            0.1242685197411607
+          ],
+          "minus_truth_ci": [
+            0.10369281907467656,
+            0.14189606203254831
+          ],
+          "misses": true
+        },
+        "doc_msp_temp": {
+          "predicted_change": 0.01861746862511704,
+          "predicted_ci": [
+            0.014456580434858682,
+            0.02286420360381211
+          ],
+          "minus_truth_ci": [
+            0.021055177048802675,
+            0.051566833839204226
+          ],
+          "misses": true
+        },
+        "atc_msp_temp": {
+          "predicted_change": 0.044499999999999984,
+          "predicted_ci": [
+            0.02650000000000008,
+            0.06400000000000006
+          ],
+          "minus_truth_ci": [
+            0.03949999999999998,
+            0.08750000000000002
+          ],
+          "misses": true
+        }
+      },
+      "claim_a_replicates": true,
+      "temperature": 1.3627791252859989,
+      "kept_error_h": 0.19099999999999995,
+      "kept_error_l": 0.22599999999999998,
+      "kept_gap": 0.03500000000000003,
+      "kept_gap_ci": [
+        0.019000000000000017,
+        0.052999999999999936
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.836,
+      "answer_agreement_kept": 0.985,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.3105,
+          "reuse_kept_error": 0.11098332611173765,
+          "reuse_coverage": 0.28361343749999995,
+          "control_violation": 0.0485,
+          "control_kept_error": 0.08491375457280452,
+          "control_coverage": 0.24488468749999998,
+          "reverse_violation": 0.0055,
+          "reverse_kept_error": 0.0679463618808006,
+          "reverse_coverage": 0.23351781249999998,
+          "reuse_ci": [
+            0.13737500000000002,
+            0.49262499999999987
+          ],
+          "control_ci": [
+            0.025,
+            0.09
+          ],
+          "error_gap_ci": [
+            0.005179986513391153,
+            0.04936872792720072
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.3665,
+          "reuse_kept_error": 0.18187066313957925,
+          "reuse_coverage": 0.4153053125,
+          "control_violation": 0.0625,
+          "control_kept_error": 0.13871292703925642,
+          "control_coverage": 0.34073843750000005,
+          "reverse_violation": 0.0005,
+          "reverse_kept_error": 0.1083664587061681,
+          "reverse_coverage": 0.32364781249999997,
+          "reuse_ci": [
+            0.19,
+            0.58
+          ],
+          "control_ci": [
+            0.03,
+            0.1
+          ],
+          "error_gap_ci": [
+            0.02331129549483759,
+            0.061945503308364167
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.5015,
+          "reuse_kept_error": 0.24706540266743468,
+          "reuse_coverage": 0.5416140625,
+          "control_violation": 0.066,
+          "control_kept_error": 0.19204691509972927,
+          "control_coverage": 0.43413999999999997,
+          "reverse_violation": 0.001,
+          "reverse_kept_error": 0.15134356971023755,
+          "reverse_coverage": 0.4138465625,
+          "reuse_ci": [
+            0.307375,
+            0.7076249999999998
+          ],
+          "control_ci": [
+            0.04,
+            0.105
+          ],
+          "error_gap_ci": [
+            0.037527550719802405,
+            0.07117878862723369
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.581,
+          "reuse_kept_error": 0.30228069719027384,
+          "reuse_coverage": 0.6646103124999999,
+          "control_violation": 0.065,
+          "control_kept_error": 0.2452131393541236,
+          "control_coverage": 0.53685625,
+          "reverse_violation": 0.0025,
+          "reverse_kept_error": 0.19581358874917065,
+          "reverse_coverage": 0.50902,
+          "reuse_ci": [
+            0.347375,
+            0.775
+          ],
+          "control_ci": [
+            0.04,
+            0.11
+          ],
+          "error_gap_ci": [
+            0.04172753883229229,
+            0.07178122275651204
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/main",
+      "high": "L_8bit",
+      "low": "L_4bit",
+      "model": "Llama 3.1 8B (from 8-bit)",
+      "dataset": "MMLU",
+      "role": "discovery",
+      "n": 1000,
+      "accuracy_h": 0.671,
+      "accuracy_l": 0.641,
+      "mean_confidence_h": 0.741870619156756,
+      "mean_confidence_l": 0.74318271966451,
+      "true_change": -0.030000000000000027,
+      "true_change_ci": [
+        -0.051000000000000045,
+        -0.009000000000000008
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": 0.0013121005077539882,
+          "predicted_ci": [
+            -0.006119868132239145,
+            0.00882381008378234
+          ],
+          "minus_truth_ci": [
+            0.00969437634479439,
+            0.053093439577984784
+          ],
+          "misses": true
+        },
+        "atc_msp": {
+          "predicted_change": 0.0040000000000000036,
+          "predicted_ci": [
+            -0.02100000000000002,
+            0.02400000000000002
+          ],
+          "minus_truth_ci": [
+            0.0030000000000000027,
+            0.05999999999999994
+          ],
+          "misses": true
+        },
+        "atc_ent": {
+          "predicted_change": 0.007000000000000006,
+          "predicted_ci": [
+            -0.017000000000000015,
+            0.025999999999999912
+          ],
+          "minus_truth_ci": [
+            0.0050000000000000044,
+            0.06499999999999995
+          ],
+          "misses": true
+        },
+        "avg_conf": {
+          "predicted_change": 0.07218271966450995,
+          "predicted_ci": [
+            0.046139228856436613,
+            0.09819975003319231
+          ],
+          "minus_truth_ci": [
+            0.07602091638917312,
+            0.12778678677969602
+          ],
+          "misses": true
+        },
+        "doc_msp_temp": {
+          "predicted_change": 0.0010683969573879182,
+          "predicted_ci": [
+            -0.005514916279381413,
+            0.007781818190242615
+          ],
+          "minus_truth_ci": [
+            0.009535559347559387,
+            0.0527392922082911
+          ],
+          "misses": true
+        },
+        "atc_msp_temp": {
+          "predicted_change": 0.0050000000000000044,
+          "predicted_ci": [
+            -0.02100000000000002,
+            0.02399999999999991
+          ],
+          "minus_truth_ci": [
+            0.0030000000000000027,
+            0.05999999999999994
+          ],
+          "misses": true
+        }
+      },
+      "claim_a_replicates": true,
+      "temperature": 1.3177941929842785,
+      "kept_error_h": 0.10399999999999998,
+      "kept_error_l": 0.14400000000000002,
+      "kept_gap": 0.040000000000000036,
+      "kept_gap_ci": [
+        0.014000000000000012,
+        0.05800000000000005
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.828,
+      "answer_agreement_kept": 0.99,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.4915,
+          "reuse_kept_error": 0.15125159038131633,
+          "reuse_coverage": 0.516203125,
+          "control_violation": 0.0625,
+          "control_kept_error": 0.09978763633315246,
+          "control_coverage": 0.403486875,
+          "reverse_violation": 0.004,
+          "reverse_kept_error": 0.05285414288165742,
+          "reverse_coverage": 0.3993725,
+          "reuse_ci": [
+            0.18975000000000003,
+            0.84
+          ],
+          "control_ci": [
+            0.03,
+            0.09262499999999989
+          ],
+          "error_gap_ci": [
+            0.030766834264321124,
+            0.0743671452071696
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.47,
+          "reuse_kept_error": 0.19636756711555284,
+          "reuse_coverage": 0.6048637500000001,
+          "control_violation": 0.069,
+          "control_kept_error": 0.15082444964651523,
+          "control_coverage": 0.51289125,
+          "reverse_violation": 0.0015,
+          "reverse_kept_error": 0.10817106758635697,
+          "reverse_coverage": 0.507263125,
+          "reuse_ci": [
+            0.172375,
+            0.75
+          ],
+          "control_ci": [
+            0.035,
+            0.1
+          ],
+          "error_gap_ci": [
+            0.02518463966036346,
+            0.067206886334726
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.4525,
+          "reuse_kept_error": 0.2461347179057318,
+          "reuse_coverage": 0.716256875,
+          "control_violation": 0.0585,
+          "control_kept_error": 0.2021045344984725,
+          "control_coverage": 0.617295,
+          "reverse_violation": 0.003,
+          "reverse_kept_error": 0.16269905435463317,
+          "reverse_coverage": 0.617304375,
+          "reuse_ci": [
+            0.16737500000000002,
+            0.7276249999999999
+          ],
+          "control_ci": [
+            0.035,
+            0.11
+          ],
+          "error_gap_ci": [
+            0.0220493189481269,
+            0.06404151543712201
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.393,
+          "reuse_kept_error": 0.2927013101228826,
+          "reuse_coverage": 0.8349568749999999,
+          "control_violation": 0.0645,
+          "control_kept_error": 0.25441528649252226,
+          "control_coverage": 0.7381875,
+          "reverse_violation": 0.004,
+          "reverse_kept_error": 0.21687254134874795,
+          "reverse_coverage": 0.7390543749999999,
+          "reuse_ci": [
+            0.13737500000000002,
+            0.7226249999999999
+          ],
+          "control_ci": [
+            0.03,
+            0.11262499999999989
+          ],
+          "error_gap_ci": [
+            0.016770681243993675,
+            0.05845815119812355
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/main",
+      "high": "Q_bf16",
+      "low": "Q_4bit",
+      "model": "Qwen 3.5 2B",
+      "dataset": "MMLU",
+      "role": "confirmation",
+      "n": 2000,
+      "accuracy_h": 0.5665,
+      "accuracy_l": 0.5675,
+      "mean_confidence_h": 0.5781407406374083,
+      "mean_confidence_l": 0.5628006961695844,
+      "true_change": 0.0010000000000000009,
+      "true_change_ci": [
+        -0.019499999999999962,
+        0.02100000000000002
+      ],
+      "testable": false,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": -0.015340044467823888,
+          "predicted_ci": [
+            -0.021210603229475128,
+            -0.009471932759559964
+          ],
+          "minus_truth_ci": [
+            -0.036874626789032014,
+            0.003954160266902522
+          ],
+          "misses": false
+        },
+        "atc_msp": {
+          "predicted_change": -0.02849999999999997,
+          "predicted_ci": [
+            -0.052000000000000046,
+            -0.011500000000000066
+          ],
+          "minus_truth_ci": [
+            -0.058499999999999996,
+            -0.007000000000000006
+          ],
+          "misses": false
+        },
+        "atc_ent": {
+          "predicted_change": -0.04949999999999999,
+          "predicted_ci": [
+            -0.0665,
+            -0.02850000000000008
+          ],
+          "minus_truth_ci": [
+            -0.07399999999999995,
+            -0.02200000000000002
+          ],
+          "misses": false
+        },
+        "avg_conf": {
+          "predicted_change": -0.0036993038304156123,
+          "predicted_ci": [
+            -0.023585307982196924,
+            0.015882527881850895
+          ],
+          "minus_truth_ci": [
+            -0.024216695176918872,
+            0.014995298555951476
+          ],
+          "misses": false
+        },
+        "doc_msp_temp": {
+          "predicted_change": -0.015375585961471816,
+          "predicted_ci": [
+            -0.021191678969158648,
+            -0.00954548810961856
+          ],
+          "minus_truth_ci": [
+            -0.03687521010471956,
+            0.003924006779552916
+          ],
+          "misses": false
+        },
+        "atc_msp_temp": {
+          "predicted_change": -0.03149999999999997,
+          "predicted_ci": [
+            -0.05249999999999999,
+            -0.012499999999999956
+          ],
+          "minus_truth_ci": [
+            -0.058499999999999996,
+            -0.00750000000000006
+          ],
+          "misses": false
+        }
+      },
+      "claim_a_replicates": false,
+      "temperature": 1.0142378986160152,
+      "kept_error_h": 0.235,
+      "kept_error_l": 0.243,
+      "kept_gap": 0.008000000000000007,
+      "kept_gap_ci": [
+        -0.017000000000000015,
+        0.031000000000000028
+      ],
+      "claim_b_replicates": false,
+      "answer_agreement_all": 0.699,
+      "answer_agreement_kept": 0.9,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0145,
+          "reuse_kept_error": 0.05714977959461522,
+          "reuse_coverage": 0.13315218749999996,
+          "control_violation": 0.0515,
+          "control_kept_error": 0.0534387197855642,
+          "control_coverage": 0.12569249999999998,
+          "reverse_violation": 0.1695,
+          "reverse_kept_error": 0.06193264932359731,
+          "reverse_coverage": 0.1371496875,
+          "reuse_ci": [
+            0.0,
+            0.065
+          ],
+          "control_ci": [
+            0.02,
+            0.085
+          ],
+          "error_gap_ci": [
+            -0.030719001008869696,
+            0.03776629206276713
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0515,
+          "reuse_kept_error": 0.11100819389068832,
+          "reuse_coverage": 0.25526187499999997,
+          "control_violation": 0.051,
+          "control_kept_error": 0.12248540008403881,
+          "control_coverage": 0.2762775,
+          "reverse_violation": 0.08,
+          "reverse_kept_error": 0.13671590759270122,
+          "reverse_coverage": 0.29734499999999997,
+          "reuse_ci": [
+            0.005,
+            0.15762499999999988
+          ],
+          "control_ci": [
+            0.03,
+            0.095
+          ],
+          "error_gap_ci": [
+            -0.04157752458886422,
+            0.027581603356163116
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.054,
+          "reuse_kept_error": 0.17345180532257332,
+          "reuse_coverage": 0.37646875,
+          "control_violation": 0.0555,
+          "control_kept_error": 0.1853658862909,
+          "control_coverage": 0.3974678125,
+          "reverse_violation": 0.0855,
+          "reverse_kept_error": 0.19611361167016406,
+          "reverse_coverage": 0.4218871875,
+          "reuse_ci": [
+            0.005,
+            0.15762499999999988
+          ],
+          "control_ci": [
+            0.035,
+            0.105
+          ],
+          "error_gap_ci": [
+            -0.040453176443877026,
+            0.01928224458623554
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.037,
+          "reuse_kept_error": 0.23623420211907278,
+          "reuse_coverage": 0.49086124999999997,
+          "control_violation": 0.0635,
+          "control_kept_error": 0.2419083315298481,
+          "control_coverage": 0.5018990625,
+          "reverse_violation": 0.109,
+          "reverse_kept_error": 0.24963080385419728,
+          "reverse_coverage": 0.53154,
+          "reuse_ci": [
+            0.005,
+            0.16
+          ],
+          "control_ci": [
+            0.04,
+            0.11
+          ],
+          "error_gap_ci": [
+            -0.03119846284645682,
+            0.016483765163045495
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/main",
+      "high": "S_bf16",
+      "low": "S_mix36",
+      "model": "Llama 3.2 3B, mixed 3/6-bit",
+      "dataset": "MMLU",
+      "role": "confirmation",
+      "n": 2000,
+      "accuracy_h": 0.5955,
+      "accuracy_l": 0.527,
+      "mean_confidence_h": 0.6808501714036232,
+      "mean_confidence_l": 0.576181853647047,
+      "true_change": -0.0685,
+      "true_change_ci": [
+        -0.08850000000000002,
+        -0.04899999999999993
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": -0.10466831775657626,
+          "predicted_ci": [
+            -0.11183051639296727,
+            -0.09765291856727099
+          ],
+          "minus_truth_ci": [
+            -0.056423636343588233,
+            -0.015732914552357567
+          ],
+          "misses": false
+        },
+        "atc_msp": {
+          "predicted_change": -0.18650000000000005,
+          "predicted_ci": [
+            -0.21450000000000002,
+            -0.16650000000000004
+          ],
+          "minus_truth_ci": [
+            -0.15200000000000002,
+            -0.09200000000000003
+          ],
+          "misses": false
+        },
+        "atc_ent": {
+          "predicted_change": -0.20450000000000002,
+          "predicted_ci": [
+            -0.22499999999999998,
+            -0.18150000000000005
+          ],
+          "minus_truth_ci": [
+            -0.16251250000000003,
+            -0.10648750000000011
+          ],
+          "misses": false
+        },
+        "avg_conf": {
+          "predicted_change": -0.019318146352953036,
+          "predicted_ci": [
+            -0.03883687969438421,
+            0.00028136434438908944
+          ],
+          "minus_truth_ci": [
+            0.02973378022604982,
+            0.06830992862041262
+          ],
+          "misses": true
+        },
+        "doc_msp_temp": {
+          "predicted_change": -0.09998469181418657,
+          "predicted_ci": [
+            -0.10620293654859116,
+            -0.09383487391886451
+          ],
+          "minus_truth_ci": [
+            -0.051613381288637204,
+            -0.011129748591754512
+          ],
+          "misses": false
+        },
+        "atc_msp_temp": {
+          "predicted_change": -0.1945,
+          "predicted_ci": [
+            -0.21550000000000002,
+            -0.16899999999999998
+          ],
+          "minus_truth_ci": [
+            -0.15400000000000003,
+            -0.09300000000000003
+          ],
+          "misses": false
+        }
+      },
+      "claim_a_replicates": false,
+      "temperature": 1.3627791252859989,
+      "kept_error_h": 0.19099999999999995,
+      "kept_error_l": 0.29200000000000004,
+      "kept_gap": 0.10100000000000009,
+      "kept_gap_ci": [
+        0.07800000000000007,
+        0.127
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.6975,
+      "answer_agreement_kept": 0.868,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0075,
+          "reuse_kept_error": 0.06364128821867196,
+          "reuse_coverage": 0.13017281249999998,
+          "control_violation": 0.0425,
+          "control_kept_error": 0.042782269365618006,
+          "control_coverage": 0.08173593750000001,
+          "reverse_violation": 0.2485,
+          "reverse_kept_error": 0.055960323535241885,
+          "reverse_coverage": 0.150289375,
+          "reuse_ci": [
+            0.0,
+            0.045
+          ],
+          "control_ci": [
+            0.02,
+            0.08
+          ],
+          "error_gap_ci": [
+            -0.012894836810773315,
+            0.05601474890468926
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.053,
+          "reuse_kept_error": 0.11381796170182962,
+          "reuse_coverage": 0.21325718749999997,
+          "control_violation": 0.0585,
+          "control_kept_error": 0.10654691010796755,
+          "control_coverage": 0.190931875,
+          "reverse_violation": 0.102,
+          "reverse_kept_error": 0.12703946165398788,
+          "reverse_coverage": 0.3360234375,
+          "reuse_ci": [
+            0.005,
+            0.165
+          ],
+          "control_ci": [
+            0.027375000000000007,
+            0.095
+          ],
+          "error_gap_ci": [
+            -0.03159060024857491,
+            0.05367460158822496
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.1055,
+          "reuse_kept_error": 0.1847937437260584,
+          "reuse_coverage": 0.31538343750000003,
+          "control_violation": 0.063,
+          "control_kept_error": 0.17260785258749206,
+          "control_coverage": 0.2929053125,
+          "reverse_violation": 0.0515,
+          "reverse_kept_error": 0.18554435707515188,
+          "reverse_coverage": 0.4811921875,
+          "reuse_ci": [
+            0.02,
+            0.3
+          ],
+          "control_ci": [
+            0.03,
+            0.09762499999999989
+          ],
+          "error_gap_ci": [
+            -0.025325931079489255,
+            0.05050869722014375
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.1365,
+          "reuse_kept_error": 0.25701674593177226,
+          "reuse_coverage": 0.43516374999999996,
+          "control_violation": 0.0715,
+          "control_kept_error": 0.23190608624077833,
+          "control_coverage": 0.38978562499999997,
+          "reverse_violation": 0.0295,
+          "reverse_kept_error": 0.23175312416839264,
+          "reverse_coverage": 0.5820371875000001,
+          "reuse_ci": [
+            0.05,
+            0.35
+          ],
+          "control_ci": [
+            0.04,
+            0.10762499999999989
+          ],
+          "error_gap_ci": [
+            -0.004748528514226763,
+            0.05558352161176632
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/arc",
+      "high": "S_bf16",
+      "low": "S_4bit",
+      "model": "Llama 3.2 3B",
+      "dataset": "ARC",
+      "role": "confirmation",
+      "n": 1165,
+      "accuracy_h": 0.7193133047210301,
+      "accuracy_l": 0.6969957081545064,
+      "mean_confidence_h": 0.778083823053415,
+      "mean_confidence_l": 0.780323572733415,
+      "true_change": -0.022317596566523656,
+      "true_change_ci": [
+        -0.039484978540772486,
+        -0.0051502145922746045
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": 0.0022397496800000694,
+          "predicted_ci": [
+            -0.0039231720230539415,
+            0.008214514315289266
+          ],
+          "minus_truth_ci": [
+            0.006739542766727303,
+            0.041936855908272036
+          ],
+          "misses": true
+        },
+        "atc_msp": {
+          "predicted_change": 0.0034334763948498104,
+          "predicted_ci": [
+            -0.023175965665236054,
+            0.02403433476394845
+          ],
+          "minus_truth_ci": [
+            -0.006866952789699621,
+            0.050643776824034314
+          ],
+          "misses": false
+        },
+        "atc_ent": {
+          "predicted_change": 0.011158798283261828,
+          "predicted_ci": [
+            -0.01373390557939913,
+            0.03090128755364807
+          ],
+          "minus_truth_ci": [
+            0.0017167381974249052,
+            0.05836909871244633
+          ],
+          "misses": true
+        },
+        "avg_conf": {
+          "predicted_change": 0.06101026801238496,
+          "predicted_ci": [
+            0.03805456413447483,
+            0.08352833604856061
+          ],
+          "minus_truth_ci": [
+            0.05968006685061082,
+            0.10616044500291504
+          ],
+          "misses": true
+        },
+        "doc_msp_temp": {
+          "predicted_change": 0.004142734893746947,
+          "predicted_ci": [
+            -0.0015504455067852918,
+            0.00958462202755145
+          ],
+          "minus_truth_ci": [
+            0.00875056280256895,
+            0.04377636425770604
+          ],
+          "misses": true
+        },
+        "atc_msp_temp": {
+          "predicted_change": 0.0008583690987123971,
+          "predicted_ci": [
+            -0.02403433476394856,
+            0.023175965665236054
+          ],
+          "minus_truth_ci": [
+            -0.007725321888412018,
+            0.050643776824034314
+          ],
+          "misses": false
+        }
+      },
+      "claim_a_replicates": false,
+      "temperature": 1.1962221336029328,
+      "kept_error_h": 0.0670103092783505,
+      "kept_error_l": 0.09793814432989689,
+      "kept_gap": 0.030927835051546393,
+      "kept_gap_ci": [
+        0.013745704467353903,
+        0.04810996563573888
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.8918454935622318,
+      "answer_agreement_kept": 0.9965635738831615,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.3115,
+          "reuse_kept_error": 0.14062615544352275,
+          "reuse_coverage": 0.6075590128755364,
+          "control_violation": 0.0585,
+          "control_kept_error": 0.10736887895184126,
+          "control_coverage": 0.5220327253218884,
+          "reverse_violation": 0.0025,
+          "reverse_kept_error": 0.07986723164547117,
+          "reverse_coverage": 0.5163723175965665,
+          "reuse_ci": [
+            0.14,
+            0.6
+          ],
+          "control_ci": [
+            0.03,
+            0.095
+          ],
+          "error_gap_ci": [
+            0.01926155623520457,
+            0.05119920441867619
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.482,
+          "reuse_kept_error": 0.19529599430404976,
+          "reuse_coverage": 0.7242151287553649,
+          "control_violation": 0.071,
+          "control_kept_error": 0.15817607809536605,
+          "control_coverage": 0.6456201716738197,
+          "reverse_violation": 0.003,
+          "reverse_kept_error": 0.12894672746274358,
+          "reverse_coverage": 0.648262339055794,
+          "reuse_ci": [
+            0.237375,
+            0.7126249999999998
+          ],
+          "control_ci": [
+            0.04,
+            0.1
+          ],
+          "error_gap_ci": [
+            0.021180099790889563,
+            0.05330620549609813
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.438,
+          "reuse_kept_error": 0.24417901323736405,
+          "reuse_coverage": 0.8335252145922747,
+          "control_violation": 0.083,
+          "control_kept_error": 0.20879339088876916,
+          "control_coverage": 0.7528814377682402,
+          "reverse_violation": 0.009,
+          "reverse_kept_error": 0.1751842381402817,
+          "reverse_coverage": 0.7545380901287554,
+          "reuse_ci": [
+            0.165,
+            0.6676249999999999
+          ],
+          "control_ci": [
+            0.035,
+            0.11
+          ],
+          "error_gap_ci": [
+            0.020453342489839925,
+            0.050606985107016646
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.017,
+          "reuse_kept_error": 0.27791601579365083,
+          "reuse_coverage": 0.9209812231759656,
+          "control_violation": 0.0045,
+          "control_kept_error": 0.25668170914753446,
+          "control_coverage": 0.8658272532188842,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.2258235191764381,
+          "reverse_coverage": 0.8664324034334765,
+          "reuse_ci": [
+            0.0,
+            0.43524999999999975
+          ],
+          "control_ci": [
+            0.0,
+            0.08
+          ],
+          "error_gap_ci": [
+            0.006390775414317503,
+            0.03563602169982867
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/arc",
+      "high": "Q_bf16",
+      "low": "Q_4bit",
+      "model": "Qwen 3.5 2B",
+      "dataset": "ARC",
+      "role": "confirmation",
+      "n": 1165,
+      "accuracy_h": 0.8291845493562232,
+      "accuracy_l": 0.7665236051502146,
+      "mean_confidence_h": 0.7205669889244886,
+      "mean_confidence_l": 0.6909047760531057,
+      "true_change": -0.06266094420600865,
+      "true_change_ci": [
+        -0.08326180257510729,
+        -0.0429184549356223
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": -0.02966221287138282,
+          "predicted_ci": [
+            -0.03768513648850322,
+            -0.021892737153356483
+          ],
+          "minus_truth_ci": [
+            0.011458589618198121,
+            0.054233496240785356
+          ],
+          "misses": true
+        },
+        "atc_msp": {
+          "predicted_change": -0.0412017167381975,
+          "predicted_ci": [
+            -0.06609442060085835,
+            -0.01373390557939913
+          ],
+          "minus_truth_ci": [
+            -0.008583690987124415,
+            0.05493562231759663
+          ],
+          "misses": false
+        },
+        "atc_ent": {
+          "predicted_change": -0.03433476394849788,
+          "predicted_ci": [
+            -0.05922746781115873,
+            -0.01030042918454932
+          ],
+          "minus_truth_ci": [
+            -0.0034334763948498104,
+            0.06008583690987124
+          ],
+          "misses": false
+        },
+        "avg_conf": {
+          "predicted_change": -0.13827977330311747,
+          "predicted_ci": [
+            -0.15848511927731174,
+            -0.11806384023569644
+          ],
+          "minus_truth_ci": [
+            -0.09640258272134972,
+            -0.05471208515985313
+          ],
+          "misses": false
+        },
+        "doc_msp_temp": {
+          "predicted_change": -0.02697492061022233,
+          "predicted_ci": [
+            -0.03614549677923136,
+            -0.018260221716843217
+          ],
+          "minus_truth_ci": [
+            0.014317201689554818,
+            0.057208044644596556
+          ],
+          "misses": true
+        },
+        "atc_msp_temp": {
+          "predicted_change": -0.036909871244635184,
+          "predicted_ci": [
+            -0.06523605150214595,
+            -0.012017167381974225
+          ],
+          "minus_truth_ci": [
+            -0.007725321888412018,
+            0.05579399141630903
+          ],
+          "misses": false
+        }
+      },
+      "claim_a_replicates": false,
+      "temperature": 0.6378223617909059,
+      "kept_error_h": 0.027491408934707917,
+      "kept_error_l": 0.06872852233676974,
+      "kept_gap": 0.04123711340206182,
+      "kept_gap_ci": [
+        0.022336769759450203,
+        0.05841924398625431
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.8403433476394849,
+      "answer_agreement_kept": 0.979381443298969,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.658,
+          "reuse_kept_error": 0.16218046584284193,
+          "reuse_coverage": 0.8402419527896996,
+          "control_violation": 0.0695,
+          "control_kept_error": 0.11397746580042206,
+          "control_coverage": 0.7217580472103005,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.08705315075329378,
+          "reverse_coverage": 0.7668760729613734,
+          "reuse_ci": [
+            0.325,
+            0.8876249999999999
+          ],
+          "control_ci": [
+            0.035,
+            0.10262499999999988
+          ],
+          "error_gap_ci": [
+            0.022578409986496087,
+            0.06910923396625304
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.5875,
+          "reuse_kept_error": 0.20002308152567752,
+          "reuse_coverage": 0.9229592274678111,
+          "control_violation": 0.0695,
+          "control_kept_error": 0.16413571883104516,
+          "control_coverage": 0.8458530042918455,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.12026649768275892,
+          "reverse_coverage": 0.8757805793991417,
+          "reuse_ci": [
+            0.0,
+            0.9426249999999998
+          ],
+          "control_ci": [
+            0.0,
+            0.095
+          ],
+          "error_gap_ci": [
+            0.01587590210204336,
+            0.05614657685386754
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0,
+          "reuse_kept_error": 0.2029158111572151,
+          "reuse_coverage": 0.9293315450643777,
+          "control_violation": 0.0,
+          "control_kept_error": 0.20101390869807556,
+          "control_coverage": 0.9270321888412018,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.1455041173767391,
+          "reverse_coverage": 0.9444071888412018,
+          "reuse_ci": [
+            0.0,
+            0.005
+          ],
+          "control_ci": [
+            0.0,
+            0.0
+          ],
+          "error_gap_ci": [
+            -0.009203357561061921,
+            0.01832981807137051
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0,
+          "reuse_kept_error": 0.20293530828683623,
+          "reuse_coverage": 0.9293755364806867,
+          "control_violation": 0.0,
+          "control_kept_error": 0.2093680709100862,
+          "control_coverage": 0.9457526824034335,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.15213219506894982,
+          "reverse_coverage": 0.9606405579399142,
+          "reuse_ci": [
+            0.0,
+            0.0
+          ],
+          "control_ci": [
+            0.0,
+            0.0
+          ],
+          "error_gap_ci": [
+            -0.014610804007747292,
+            0.0001563671273251646
+          ]
+        }
+      ]
+    },
+    {
+      "run_dir": "runs/arc",
+      "high": "S_bf16",
+      "low": "S_mix36",
+      "model": "Llama 3.2 3B, mixed 3/6-bit",
+      "dataset": "ARC",
+      "role": "confirmation",
+      "n": 1165,
+      "accuracy_h": 0.7193133047210301,
+      "accuracy_l": 0.6497854077253219,
+      "mean_confidence_h": 0.778083823053415,
+      "mean_confidence_l": 0.65578410432534,
+      "true_change": -0.06952789699570816,
+      "true_change_ci": [
+        -0.0918669527896996,
+        -0.04635193133047211
+      ],
+      "testable": true,
+      "estimators": {
+        "doc_msp": {
+          "predicted_change": -0.12229971872807499,
+          "predicted_ci": [
+            -0.13129679993285137,
+            -0.11322541496856045
+          ],
+          "minus_truth_ci": [
+            -0.076885321649044,
+            -0.028623268358347706
+          ],
+          "misses": false
+        },
+        "atc_msp": {
+          "predicted_change": -0.2188841201716738,
+          "predicted_ci": [
+            -0.2506437768240343,
+            -0.18626609442060083
+          ],
+          "minus_truth_ci": [
+            -0.18969957081545058,
+            -0.10815450643776825
+          ],
+          "misses": false
+        },
+        "atc_ent": {
+          "predicted_change": -0.2429184549356223,
+          "predicted_ci": [
+            -0.27553648068669523,
+            -0.20858369098712448
+          ],
+          "minus_truth_ci": [
+            -0.21373390557939914,
+            -0.13047210300429185
+          ],
+          "misses": false
+        },
+        "avg_conf": {
+          "predicted_change": -0.0635292003956901,
+          "predicted_ci": [
+            -0.08735083806400225,
+            -0.03975344932632644
+          ],
+          "minus_truth_ci": [
+            -0.018284719822163308,
+            0.030484320035054017
+          ],
+          "misses": false
+        },
+        "doc_msp_temp": {
+          "predicted_change": -0.1269787498327346,
+          "predicted_ci": [
+            -0.13535523204590003,
+            -0.11846568108292176
+          ],
+          "minus_truth_ci": [
+            -0.08147699177546947,
+            -0.033414209124387285
+          ],
+          "misses": false
+        },
+        "atc_msp_temp": {
+          "predicted_change": -0.22489270386266097,
+          "predicted_ci": [
+            -0.2566523605150214,
+            -0.19227467811158794
+          ],
+          "minus_truth_ci": [
+            -0.19399141630901284,
+            -0.11414163090128787
+          ],
+          "misses": false
+        }
+      },
+      "claim_a_replicates": false,
+      "temperature": 1.1962221336029328,
+      "kept_error_h": 0.0670103092783505,
+      "kept_error_l": 0.16151202749140892,
+      "kept_gap": 0.09450171821305842,
+      "kept_gap_ci": [
+        0.06529209621993126,
+        0.1202749140893471
+      ],
+      "claim_b_replicates": true,
+      "answer_agreement_all": 0.792274678111588,
+      "answer_agreement_kept": 0.9450171821305842,
+      "reuse": [
+        {
+          "alpha": 0.15,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.0825,
+          "reuse_kept_error": 0.09191107674401673,
+          "reuse_coverage": 0.36365182403433477,
+          "control_violation": 0.0655,
+          "control_kept_error": 0.09853532045751372,
+          "control_coverage": 0.3763363733905579,
+          "reverse_violation": 0.0915,
+          "reverse_kept_error": 0.11696724692244984,
+          "reverse_coverage": 0.6108583690987125,
+          "reuse_ci": [
+            0.005,
+            0.235
+          ],
+          "control_ci": [
+            0.027375000000000007,
+            0.09
+          ],
+          "error_gap_ci": [
+            -0.032540477472551406,
+            0.02494149499516767
+          ]
+        },
+        {
+          "alpha": 0.2,
+          "valid": true,
+          "breaks": false,
+          "reuse_violation": 0.1165,
+          "reuse_kept_error": 0.16031821263874202,
+          "reuse_coverage": 0.5130665236051503,
+          "control_violation": 0.07,
+          "control_kept_error": 0.1518526080609833,
+          "control_coverage": 0.4938937768240344,
+          "reverse_violation": 0.0615,
+          "reverse_kept_error": 0.15582450224201955,
+          "reverse_coverage": 0.7111684549356223,
+          "reuse_ci": [
+            0.015,
+            0.3776249999999999
+          ],
+          "control_ci": [
+            0.03,
+            0.095
+          ],
+          "error_gap_ci": [
+            -0.022472150429659936,
+            0.038592942946143814
+          ]
+        },
+        {
+          "alpha": 0.25,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.2975,
+          "reuse_kept_error": 0.2274680546095758,
+          "reuse_coverage": 0.6800740343347639,
+          "control_violation": 0.0725,
+          "control_kept_error": 0.20309652704266437,
+          "control_coverage": 0.6206561158798284,
+          "reverse_violation": 0.004,
+          "reverse_kept_error": 0.19567526536274932,
+          "reverse_coverage": 0.7986797210300429,
+          "reuse_ci": [
+            0.07,
+            0.535
+          ],
+          "control_ci": [
+            0.035,
+            0.11
+          ],
+          "error_gap_ci": [
+            -0.005866760562571098,
+            0.05077965512898488
+          ]
+        },
+        {
+          "alpha": 0.3,
+          "valid": true,
+          "breaks": true,
+          "reuse_violation": 0.589,
+          "reuse_kept_error": 0.2947947142896859,
+          "reuse_coverage": 0.8430874463519313,
+          "control_violation": 0.0765,
+          "control_kept_error": 0.2560115379904854,
+          "control_coverage": 0.752144313304721,
+          "reverse_violation": 0.0,
+          "reverse_kept_error": 0.23015533283767212,
+          "reverse_coverage": 0.8754881974248926,
+          "reuse_ci": [
+            0.05237500000000001,
+            0.7902499999999998
+          ],
+          "control_ci": [
+            0.04,
+            0.11
+          ],
+          "error_gap_ci": [
+            0.00913362924451574,
+            0.060580282262158294
+          ]
+        }
+      ]
+    }
+  ]
+}

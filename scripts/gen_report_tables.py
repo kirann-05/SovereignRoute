@@ -365,9 +365,10 @@ def realdata_tex() -> str:
     sys.path.insert(0, str(ROOT))
     import numpy as np
 
-    from study.analyze import descriptive, load, risk_coverage
-    from study.replay.experiment import guarantee_experiment
-    from study.replay.rules import EmpiricalRisk, FixedThreshold, IsotonicPlugIn, LearnThenTest, grid_from_pilot
+    from study.analyze import descriptive, load, make_rules, risk_coverage
+    from study.replay.experiment import resplit, summarise
+    from study.replay.metrics import SelectiveOracle
+    from study.replay.rules import grid_from_pilot
 
     run = ROOT / "runs" / "main"
     s = load(run, "S_4bit")
@@ -443,17 +444,23 @@ def realdata_tex() -> str:
     )
 
     items = s.itemset("msp")
-    rng = np.random.default_rng(0)
-    order = rng.permutation(len(items))
-    pilot, pool, test = order[:300], order[300:1500], order[1500:]
-    grid = grid_from_pilot(items.score[pilot], top_acceptance=0.2)
     rows = []
-    alpha, delta, n_cal, draws = 0.25, 0.10, 800, 300
+    alpha, delta, n_cal, draws = 0.25, 0.10, 800, 2000
+    names = [r.name for r in make_rules(np.array([0.0]), 0.9)]
+    got = {name: [] for name in names}
+    rng = np.random.default_rng(1)
+    for _ in range(draws):  # a fresh split every repetition (study/replay/experiment.py)
+        pilot, pop = resplit(np.arange(len(items)), rng)
+        cal = pop[rng.integers(0, len(pop), n_cal)]
+        oracle = SelectiveOracle(items.score[pop], items.correct[pop])
+        for rule in make_rules(grid_from_pilot(items.score[pilot], top_acceptance=0.2), 0.9):
+            got[rule.name].append(oracle.stats(rule.fit(items.score[cal], items.correct[cal], alpha, delta)))
+    n_test = len(pop)
     macro_names = {"R0-fixed": "Fixed", "plug-in-empirical": "Plugin", "R1-isotonic": "Iso", "R2-ltt": "Ltt"}
-    for rule in (FixedThreshold(0.9), EmpiricalRisk(grid), IsotonicPlugIn(grid), LearnThenTest(grid)):
-        r = guarantee_experiment(rule, items.take(pool), items.take(test), alpha, delta, n_cal, draws, np.random.default_rng(1))
-        rows.append(rf"{tex(rule.name)} & {r.gvr:.2f} & {r.mean_acceptance:.2f} & {r.mean_risk:.3f} \\")
-        name = macro_names[rule.name]
+    for rule_name in names:
+        r = summarise(got[rule_name], alpha)
+        rows.append(rf"{tex(rule_name)} & {r.gvr:.2f} & {r.mean_acceptance:.2f} & {r.mean_risk:.3f} \\")
+        name = macro_names[rule_name]
         out.append(rf"\newcommand{{\realViol{name}}}{{{100 * r.gvr:.0f}\%}}")
         out.append(rf"\newcommand{{\realKept{name}}}{{{100 * r.mean_acceptance:.0f}\%}}")
     out.append(rf"\newcommand{{\realDraws}}{{{draws}}}")
@@ -463,8 +470,8 @@ def realdata_tex() -> str:
                 r"\begin{table}[ht]",
                 r"\centering\small",
                 rf"\caption{{Does each rule keep its promise on real data with no shift? Target error rate $\alpha={alpha}$, "
-                rf"allowed miss probability $\delta={delta}$; {draws} random calibration samples of {n_cal} questions, "
-                rf"scored on {len(test)} unseen questions.}}",
+                rf"allowed miss probability $\delta={delta}$; {draws} repetitions, each with a fresh split: {n_cal} "
+                rf"calibration questions drawn from the {n_test} questions on which the error is measured.}}",
                 r"\label{tab:realguarantee}",
                 r"\begin{tabular}{lrrr}",
                 r"\toprule",

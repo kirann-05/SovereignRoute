@@ -14,7 +14,7 @@ future work. Our protocol: the Learn-then-Test certified threshold, recalibrated
 (4-bit scores) and on in-domain labels.
 
 Every row reports the mean realised error of kept answers (the promise of the base methods, on average),
-how often it exceeds alpha (the promise of ours, at most delta of calibrations), and the share of
+how often it exceeds alpha (Learn-then-Test promises at most delta of calibrations), and the share of
 questions the small model keeps.
 """
 
@@ -30,6 +30,7 @@ import numpy as np
 
 from study.analyze import three_way_split
 from study.records import read_records
+from study.replay.experiment import resplit
 from study.replay.rules import IsotonicPlugIn, LearnThenTest, grid_from_pilot
 from study.signals import LETTERS, letter_probs
 
@@ -118,79 +119,81 @@ def _risk(accept: np.ndarray, correct: np.ndarray) -> tuple[float, float]:
     return (float((~correct[accept]).mean()) if kept else 0.0), kept / len(accept)
 
 
-def run_method(
-    method: str,
-    cal_pool: ProbSet,
-    test: ProbSet,
-    grid: np.ndarray,
-    alpha: float,
-    delta: float,
-    n_cal: int,
-    draws: int,
-    rng: np.random.Generator,
-) -> tuple[float, float, float]:
-    risks, accs = [], []
-    for _ in range(draws):
-        cal = cal_pool.take(rng.choice(len(cal_pool), min(n_cal, len(cal_pool)), replace=False))
-        if method == "conformal":
-            accept = conformal_accept(test, conformal_tau(cal.p_gold, alpha))
-        else:
-            rule = IsotonicPlugIn(grid) if method == "isotonic" else LearnThenTest(grid)
-            accept = test.p1 >= rule.fit(cal.p1, cal.correct, alpha, delta)
-        r, a = _risk(accept, test.correct)
-        risks.append(r)
-        accs.append(a)
-    risks = np.array(risks)
-    return float(risks.mean()), float((risks > alpha).mean()), float(np.mean(accs))
+def run_method(method: str, cal: ProbSet, test: ProbSet, grid: np.ndarray, alpha: float, delta: float) -> tuple[float, float]:
+    """One repetition: fit `method` on the calibration sample, return (error of kept answers, share kept)."""
+    if method == "conformal":
+        accept = conformal_accept(test, conformal_tau(cal.p_gold, alpha))
+    else:
+        rule = IsotonicPlugIn(grid) if method == "isotonic" else LearnThenTest(grid)
+        accept = test.p1 >= rule.fit(cal.p1, cal.correct, alpha, delta)
+    return _risk(accept, test.correct)
+
+
+def _aggregate(got: list[tuple[float, float]], alpha: float) -> tuple[float, float, float]:
+    risks = np.array([r for r, _ in got])
+    return float(risks.mean()), float((risks > alpha).mean()), float(np.mean([a for _, a in got]))
 
 
 LABEL = {
     "isotonic": "UCCI-style isotonic",
     "conformal": "Conformal-Cascade-style set size",
-    "ltt": "Ours: certified threshold (LTT)",
+    "ltt": "Learn-then-Test (certified)",
 }
 
 
 def precision_rows(full: ProbSet, quant: ProbSet, alphas, delta, n_cal, draws, seed) -> list[Row]:
     """Deployed model: 3B at 4-bit. Base methods as published calibrate at full precision; the same
-    methods recalibrated on the 4-bit model are shown too, so the rule and the protocol are separated."""
+    methods recalibrated on the 4-bit model are shown too, so the rule and the protocol are separated.
+    Every repetition re-splits, and every method sees the same split and the same calibration questions."""
     full, quant = align_probs(full, quant)
-    split = three_way_split(len(full), seed)
-    test = quant.take(split.test)
     rows = []
     for alpha in alphas:
         rng = np.random.default_rng(seed + 1)
-        for method in ("isotonic", "conformal", "ltt"):
-            for cal_name, cal in (("calibrated at BF16", full), ("recalibrated at 4-bit", quant)):
-                if method == "ltt" and cal_name.startswith("calibrated at BF16"):
-                    continue
-                grid = grid_from_pilot(cal.p1[split.pilot], top_acceptance=0.2)
-                m, v, a = run_method(method, cal.take(split.pool), test, grid, alpha, delta, n_cal, draws, rng)
-                rows.append(Row(LABEL[method], f"precision shift, {cal_name}", alpha, m, v, a, len(test), n_cal))
+        got: dict = {}
+        n_test = 0
+        for _ in range(draws):
+            pilot, pop = resplit(np.arange(len(full)), rng)
+            cal_idx = pop[rng.integers(0, len(pop), n_cal)]
+            test = quant.take(pop)
+            n_test = len(pop)
+            for method in ("isotonic", "conformal", "ltt"):
+                for cal_name, cal in (("calibrated at BF16", full), ("recalibrated at 4-bit", quant)):
+                    if method == "ltt" and cal_name.startswith("calibrated at BF16"):
+                        continue
+                    grid = grid_from_pilot(cal.p1[pilot], top_acceptance=0.2)
+                    result = run_method(method, cal.take(cal_idx), test, grid, alpha, delta)
+                    got.setdefault((method, cal_name), []).append(result)
+        for (method, cal_name), results in got.items():
+            m, v, a = _aggregate(results, alpha)
+            rows.append(Row(LABEL[method], f"precision shift, {cal_name}", alpha, m, v, a, n_test, n_cal))
     return rows
 
 
 def shift_rows(s: ProbSet, alphas, delta, n_cal, k, draws, seed) -> list[Row]:
-    """Deployed on STEM questions. Base methods calibrate on the source subjects (n_cal); the same
-    methods and ours are also given k labelled STEM questions (the other half of STEM is the test set)."""
+    """Deployed on STEM questions. Base methods calibrate on the source subjects (n_cal); the same methods and
+    Learn-then-Test are also given k labelled STEM questions. Every repetition re-splits the source pilot."""
     src_idx = np.flatnonzero(np.isin(s.group, ["humanities", "social_sciences", "other"]))
     tgt_idx = np.flatnonzero(s.group == "stem")
-    src = three_way_split(len(s), seed, indices=src_idx)
-    tgt = three_way_split(len(s), seed + 7, fractions=(0.0, 0.5, 0.5), indices=tgt_idx)
-    grid = grid_from_pilot(s.p1[src.pilot], top_acceptance=0.2)
-    test = s.take(tgt.test)
+    test = s.take(tgt_idx)
     rows = []
     for alpha in alphas:
         rng = np.random.default_rng(seed + 1)
-        for method in ("isotonic", "conformal", "ltt"):
-            for cal_name, pool, n in (
-                ("calibrated on source subjects", s.take(src.pool), n_cal),
-                (f"recalibrated on {k} STEM labels", s.take(tgt.pool), k),
-            ):
-                if method == "ltt" and cal_name.startswith("calibrated on source"):
-                    continue
-                m, v, a = run_method(method, pool, test, grid, alpha, delta, n, draws, rng)
-                rows.append(Row(LABEL[method], f"subject shift, {cal_name}", alpha, m, v, a, len(test), n))
+        got: dict = {}
+        for _ in range(draws):
+            pilot, pop = resplit(src_idx, rng)
+            grid = grid_from_pilot(s.p1[pilot], top_acceptance=0.2)
+            samples = (
+                ("calibrated on source subjects", s.take(pop[rng.integers(0, len(pop), n_cal)]), n_cal),
+                (f"recalibrated on {k} STEM labels", s.take(tgt_idx[rng.integers(0, len(tgt_idx), k)]), k),
+            )
+            for method in ("isotonic", "conformal", "ltt"):
+                for cal_name, cal, n in samples:
+                    if method == "ltt" and cal_name.startswith("calibrated on source"):
+                        continue
+                    got.setdefault((method, cal_name, n), []).append(run_method(method, cal, test, grid, alpha, delta))
+        for (method, cal_name, n), results in got.items():
+            m, v, a = _aggregate(results, alpha)
+            rows.append(Row(LABEL[method], f"subject shift, {cal_name}", alpha, m, v, a, len(test), n))
     return rows
 
 
@@ -222,7 +225,7 @@ def _cascade_split(full, quant, large, t_s, t_l, alphas, delta, seed) -> list[di
             "UCCI-style isotonic, calibrated at BF16": test_q.p1
             >= IsotonicPlugIn(grid_full).fit(pool_full.p1, pool_full.correct, alpha, delta),
             "Conformal-Cascade-style, calibrated at BF16": conformal_accept(test_q, conformal_tau(pool_full.p_gold, alpha)),
-            "Ours: LTT, recalibrated at 4-bit": test_q.p1
+            "Learn-then-Test, recalibrated at 4-bit": test_q.p1
             >= LearnThenTest(grid_quant).fit(pool_quant.p1, pool_quant.correct, alpha, delta),
         }
         for name, acc in accepts.items():

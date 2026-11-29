@@ -1,37 +1,51 @@
 \chapter{IMPLEMENTATION}
 \label{chap:impl}
 \justify
+This chapter describes how the design was turned into working software. It explains the method the team followed, lists the modules and who built them, shows the frontend and the notebooks, records two real problems that were found and fixed, and finally presents the detailed design with its algorithms and pseudocode.
+
 \section{Proposed Methodology}
-The study follows one principle: \emph{collect once, replay offline}. Each model configuration answers the question sample once and logs the probabilities of the four option letters. Correctness, confidence signals, calibration and every shift experiment are then computed from those logs. The service reuses the same decision code, so the policy that is measured is the policy that is deployed.
+\justify
+The team followed one guiding idea throughout the project, \emph{collect once, replay offline}. This section explains what that means and why it was chosen.
+
+Running a language model over thousands of questions is slow on a laptop, so it should be done only once. Each model configuration therefore answers the full sample of questions a single time, and the probability it gave each of the four options is saved to a log file. Everything else, including which answers were right, the confidence scores, the calibration and every experiment with compression or a change of subject, is then computed from those logs. This can be repeated on any computer in seconds. The live service uses exactly the same decision code as the study, so the rule that was measured is the same rule that is deployed.
 
 \section{Modules}\label{sec:impl}
+\justify
+The code is organised into a few top-level folders, each with a clear purpose and an owner in the team. Table~\ref{tab:implmodules} lists them.
+
 \begin{table}[H]
 \centering\small
-\caption{Implemented modules.}\label{tab:implmodules}
+\caption{Implemented modules and their owners.}\label{tab:implmodules}
 \begin{tabular}{L{3.6cm}L{6.4cm}L{2.8cm}}
 \toprule
-Module & Responsibility & Owner \\
+Folder & What it contains & Owner \\
 \midrule
-\code{orchestration/} & FastAPI service, policy, router, LangGraph workflow, workbench page & Udita, Kiran \\
-\code{study/} & Collection, signals, calibration rules, analysis, comparison with published rules & Kiran \\
-\code{evaluation/} & Harness (accuracy, escalation, p50/p95), live-run summary with Wilson intervals & Laxmi \\
-\code{sovereignty/} & Egress monitor (lists every socket of the service) & Laxmi \\
-\code{scripts/} & Live evaluation, stress test, preflight, model pinning, report and deck builders & Kiran \\
-Packaging & Dockerfile, compose file & Udita \\
+\code{orchestration/} & The FastAPI service, the rule, the router, the LangGraph workflow and the workbench page & Udita, Kiran \\
+\code{study/} & Collection, confidence scores, calibration methods, analysis and the comparison with published methods & Kiran \\
+\code{evaluation/} & The evaluation harness and the summary of live runs with confidence intervals & Laxmi \\
+\code{sovereignty/} & The monitor that lists every network connection of the service & Laxmi \\
+\code{scripts/} & Live evaluation, stress test, pre-demo check, model pinning, and the report and slide builders & Kiran \\
+Packaging & The Docker files & Udita \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Frontend and Notebooks}
-The workbench (Figures~\ref{fig:wb}, \ref{fig:ev}) has an Ask page, 13 prepared demo questions, an Evaluate page that runs a random held-out sample against the answer key, a Results page and a Policy and privacy page with a live sovereignty check. Two notebooks run in VS Code: \code{results_walkthrough.ipynb} (training, evaluation and the test suite) and \code{live_checks.ipynb}, saved empty so every number is computed when it is run.
+\justify
+After the second review, the reviewer asked to see the system used through a proper interface and to see results produced live. This section describes the two things built in response, the browser workbench and two notebooks.
+
+The workbench, shown in Figures~\ref{fig:wb} and \ref{fig:ev}, has an Ask page, thirteen prepared demo questions, an Evaluate page that runs a random sample of held-out questions against the answer key, a Results page, and a Policy and privacy page with a live sovereignty check. Two notebooks run in VS Code. The first, \code{results_walkthrough.ipynb}, walks through training, evaluation and the test suite. The second, \code{live_checks.ipynb}, is saved empty so that every number in it is computed fresh when it is run in front of an examiner.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{ui_evaluate.png}
-\caption{The Evaluate page: a live run on held-out questions, scored against the key.}\label{fig:ev}
+\caption{The Evaluate page. A live run on held-out questions is scored against the answer key.}\label{fig:ev}
 \end{figure}
 
 \section{Engineering Notes}
-Two defects only a real run could expose were fixed and tested. MLX binds GPU streams to the thread that created them, so each model has one dedicated thread. A first few-shot prompt cache held only one subject, so a second subject rebuilt it; an LRU cache of several subjects now answers revisited subjects in 0.1 to 0.6\,s, and its probabilities match the logged ones (largest difference $10^{-16}$).
+\justify
+Some problems only appear when real models run on real hardware, and the tests with stand-in models cannot catch them. This section records the two such problems found during the project and how each was fixed.
 
-\input{../report/sections/08_detailed_design}
+The first problem was that MLX ties a model's connection to the graphics processor to the thread that created it, so each model now has its own dedicated thread. The second problem was that the first version of the prompt cache held the worked examples for only one subject, so every change of subject rebuilt them. The cache now keeps several subjects and drops the least recently used one when full. Revisited subjects are answered in 0.1 to 0.6 seconds, and the probabilities match the logged ones to within $10^{-16}$.
+
+\input{sections/08_detailed_design}

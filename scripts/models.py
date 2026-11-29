@@ -26,6 +26,9 @@ CONFIGS = {
     "S_4bit": "mlx-community/Llama-3.2-3B-Instruct-4bit",
     "L_8bit": "mlx-community/Meta-Llama-3.1-8B-Instruct-8bit",
     "L_4bit": "mlx-community/Meta-Llama-3.1-8B-Instruct-4bit",
+    # Second model family, for the precision-reuse replication (Qwen 3.5, same MLX affine group-64 scheme).
+    "Q_bf16": "mlx-community/Qwen3.5-2B-bf16",
+    "Q_4bit": "mlx-community/Qwen3.5-2B-4bit",
 }
 
 SnapshotOf = Callable[[str, str | None], Path | None]

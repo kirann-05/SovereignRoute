@@ -113,7 +113,7 @@ s.addImage(fit(path.join(ROOT, "slides", "figures", "kle_tech_logo.png"), 4.3, 0
 s.addText("7th Semester Senior Design Project", { x: 0.6, y: 1.5, w: 12.13, h: 0.45, fontFace: "Calibri", fontSize: 20, bold: true, color: "64748B", align: "center", margin: 0, isTextBox: true });
 s.addText("Sovereign On-Premise Agentic AI Workbench Using Open-Weight Multimodal LLMs",
   { x: 0.9, y: 2.0, w: 11.53, h: 1.7, fontFace: "Cambria", fontSize: 38, bold: true, color: "111827", align: "center", valign: "middle", margin: 0, isTextBox: true });
-s.addText([{ text: "Project Guide: ", options: { color: "475569" } }, { text: "Nirmala Patil", options: { bold: true, color: "111827" } }],
+s.addText([{ text: "Project Guide: ", options: { color: "475569" } }, { text: "Nirmala Patil", options: { bold: true, color: "111827" } }, { text: "     |     Team ", options: { color: "475569" } }, { text: "93", options: { bold: true, color: "111827" } }],
   { x: 0.6, y: 3.8, w: 12.13, h: 0.5, fontFace: "Calibri", fontSize: 22, align: "center", margin: 0, isTextBox: true });
 const team = [["Laxmi Bankadamani", "01FE23BCS146"], ["Udita Banchhode", "01FE23BCS095"], ["Kiran Patil", "01FE24BCI407"], ["Pramod", "01FE21BCS056"]];
 const cell = (t, bold) => ({ text: t, options: { bold: !!bold, align: "center", valign: "middle" } });
@@ -170,7 +170,7 @@ card(s, 0.6, 3.9, 12.1, 2.5);
 bullets(s, [
   "A cascade asks the small model first and the large one only when the small one is unsure",
   "\"Unsure\" is usually a hand-tuned confidence threshold, and confidence overstates accuracy",
-  "Our approach: a threshold with a guarantee: with probability ≥ 1 − δ, kept answers have error ≤ α",
+  "Approach: a published certified rule (Learn-then-Test, 2021): with probability ≥ 1 − δ, kept answers have error ≤ α",
 ], 0.85, 4.1, 11.6, 2.2, 16);
 s.addNotes("Numbers are from our own logs of the 3B 4-bit model.");
 
@@ -181,13 +181,16 @@ const lit = [
   ["Proskurina et al.; Cacioli", "4-bit quantization shifts confidence", "No cascade"],
   ["DS-CP", "Conformal prediction under domain shift", "No cascade"],
   ["Zellinger and Thomson", "50 to 100 labels halve calibration error", "No certified bound"],
+  ["Jung et al. (Trust or Escalate)", "Cascade with certified escalation thresholds", "No quantization"],
+  ["Salem et al. (July 2026)", "Risk control at bf16, int8 and int4; labels needed after a domain change", "No cascade; each precision calibrated separately"],
   ["RouterBench", "Routing benchmark", "No local small models"],
 ];
 const hdr = (t) => ({ text: t, options: { bold: true, color: H.lt1, fill: { color: H.dk2 } } });
 s.addTable([[hdr("Work"), hdr("Does"), hdr("Leaves open")], ...lit.map((r) => r.map((t) => ({ text: t })))],
-  { x: 0.6, y: 1.5, w: 12.1, colW: [3.6, 4.2, 4.3], fontSize: 17, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.62, fill: { color: H.lt1 } });
-s.addText("Gap: nobody tests whether a cascade's guarantee survives quantization and a change of domain, which is exactly what an on-premise deployment faces.",
-  { x: 0.6, y: 5.3, w: 12.1, h: 0.9, fontSize: 16, italic: true, color: C.accent1, isTextBox: true, margin: 0 });
+  { x: 0.6, y: 1.5, w: 12.1, colW: [3.6, 4.2, 4.3], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.5, fill: { color: H.lt1 } });
+s.addText("What is left: which checks can be trusted before a compressed model goes into service. Salem et al. already advise recalibrating at each precision and already measured the labels a domain change needs.",
+  { x: 0.6, y: 5.75, w: 12.1, h: 0.9, fontSize: 15, italic: true, color: C.accent1, isTextBox: true, margin: 0 });
+s.addNotes("Be exact here. Certified thresholds in a cascade are not new (Trust or Escalate, ICLR 2025). Salem et al. (arXiv 2607.24562, July 2026) calibrate at each precision and find risk stays under target, and find a domain change needs at least 50 new labels, with pooling no better than new labels alone. They recommend not reusing a threshold across precisions. Our searches, which were not exhaustive, found no earlier test of the DoC or ATC accuracy estimators under quantization.");
 
 // ================================================================ 6. requirements
 s = content("Requirements, traced to the problem statement", "Problem and requirements");
@@ -335,9 +338,9 @@ const cmp = JSON.parse(fs.readFileSync(path.join(ROOT, "runs", "main", "analysis
 const pct1 = (x) => (Math.round(1000 * x + 1e-6) / 10).toFixed(1);
 const cas = cmp.cascade.filter((r) => r.alpha === null || Math.abs(r.alpha - 0.25) < 1e-9);
 const casName = { "Always 8B (4-bit)": "Always 8B", "Always 3B (4-bit)": "Always 3B", "UCCI-style isotonic, calibrated at BF16": "UCCI-style",
-  "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Ours: LTT, recalibrated at 4-bit": "Ours" };
+  "Conformal-Cascade-style, calibrated at BF16": "Conformal Cascade-style", "Learn-then-Test, recalibrated at 4-bit": "LTT, recalibrated" };
 const casRows = cas.map((r) => {
-  const ours = r.method.startsWith("Ours");
+  const ours = r.method.startsWith("Learn-then-Test");
   const o = ours ? { bold: true, color: H.accent1 } : {};
   return [casName[r.method], `${pct1(r.accuracy)}%`, r.kept_error === null ? "\u2013" : `${(100 * r.kept_error).toFixed(0)}%`,
     `${(100 * r.compute).toFixed(0)}%`].map((t) => ({ text: t, options: o }));
@@ -345,12 +348,41 @@ const casRows = cas.map((r) => {
 s.addText("End to end with the 8B model", { x: 7.3, y: 1.35, w: 5.4, h: 0.45, fontFace: "Cambria", fontSize: 18, bold: true, color: C.text2, margin: 0, isTextBox: true });
 s.addTable([[hdr("Method"), hdr("Accuracy"), hdr("3B wrong"), hdr("Compute")], ...casRows],
   { x: 7.3, y: 1.9, w: 5.4, colW: [2.2, 1.1, 1.1, 1.0], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.45 });
-const ours = cas.find((r) => r.method.startsWith("Ours"));
-s.addText(`Ours is within ${(pct1(cas[0].accuracy) - pct1(ours.accuracy)).toFixed(1)} points of the 8B model's accuracy with ${(100 * (1 - ours.compute)).toFixed(0)}% less compute, and keeps its error promise. The base methods save more compute, but lose more accuracy and their kept answers break the 25% promise.`,
+const ours = cas.find((r) => r.method.startsWith("Learn-then-Test"));
+s.addText(`Learn-then-Test, recalibrated, is within ${(pct1(cas[0].accuracy) - pct1(ours.accuracy)).toFixed(1)} points of the 8B model's accuracy with ${(100 * (1 - ours.compute)).toFixed(0)}% less compute, and keeps its error promise. The base methods save more compute, but lose more accuracy and their kept answers break the 25% promise.`,
   { x: 7.3, y: 4.85, w: 5.4, h: 1.3, fontSize: 14, color: C.text1, isTextBox: true, margin: 0, valign: "top" });
 s.addText("Base methods re-implemented on the same logs and splits (single-pass scores; not the authors' code). 3B wrong: error of the answers the 3B model kept. Compute: measured time vs always 8B. Averaged over 20 random splits (400 test questions each).",
   { x: 0.6, y: 6.35, w: 12.1, h: 0.5, fontSize: 11, color: C.text2, isTextBox: true, margin: 0 });
-s.addNotes("This is the improvement over the base papers. UCCI and Conformal Cascade calibrate once, at full precision and in-distribution, and both say recalibration under shift is future work. Deployed that way on a quantized model or new subjects, their kept answers break the promised error in 84-100% of calibrations. Our protocol (certified threshold, recalibrated on the deployed model and on in-domain labels) breaks it in 1-6%, inside the 10% allowed, and its cascade comes within about 1 point of the 8B model's accuracy at 18% less compute (average of 20 splits). Honest trade-off: we keep fewer answers on the small model.");
+s.addNotes("This compares the base papers with a published certified rule. UCCI and Conformal Cascade calibrate once, at full precision and in-distribution, and both say recalibration under shift is future work. Deployed that way on a quantized model or new subjects, their kept answers break the promised error in 92-100% of calibrations. Learn-then-Test, a published rule (Angelopoulos et al., 2021) and not ours, recalibrated on the deployed model and on in-domain labels, breaks it in 4-7%, inside the 10% allowed, and its cascade comes within about 1 point of the 8B model's accuracy at 18% less compute (average of 20 splits). The advantage comes mostly from Learn-then-Test being a certified bound: even recalibrated, the base rules break it in 56-96%. Honest trade-off: it keeps fewer answers on the small model.");
+
+// ================================================================ compression checks (added 29 Nov)
+const qa = readJSON("quant_audit.json").cells;
+const caseName = (c) => `${c.model.replace("Llama 3.2 ", "").replace("Llama 3.1 ", "").replace(" (from 8-bit)", " 8→4-bit").replace("Qwen 3.5 2B", "Qwen 2B")}, ${c.dataset}${c.role === "discovery" ? " †" : ""}`;
+const pp = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(100 * x).toFixed(1)}`;
+const wrong = (c, k) => { const [lo, hi] = c.estimators[k].minus_truth_ci; return lo > 0 || hi < 0; };
+const est = (c, k) => ({ text: pp(c.estimators[k].predicted_change) + (wrong(c, k) ? " *" : ""), options: wrong(c, k) ? { bold: true, color: H.accent2 } : {} });
+s = content("Can a compressed model be approved without labels?", "Implementation and results");
+s.addTable([[hdr("Case"), hdr("Real change (pts)"), hdr("DoC says"), hdr("ATC says"), hdr("ATC-entropy says"), hdr("Old threshold broke")],
+  ...qa.map((c) => [{ text: caseName(c), options: { bold: true } }, { text: pp(c.true_change) }, est(c, "doc_msp"), est(c, "atc_msp"), est(c, "atc_ent"),
+    { text: `${c.reuse.filter((r) => r.breaks).length} of ${c.reuse.length} targets` }])],
+  { x: 0.6, y: 1.35, w: 12.1, colW: [3.1, 1.8, 1.6, 1.6, 2.0, 2.0], fontSize: 14, color: C.text1, border: { type: "solid", pt: 0.5, color: H.accent6 }, rowH: 0.44 });
+s.addText("* wrong by more than chance (95% paired bootstrap). † seen before the rules were written. DoC, ATC: published estimators that need no labels on the new model.",
+  { x: 0.6, y: 5.05, w: 12.1, h: 0.35, fontSize: 11, color: C.text2, isTextBox: true, margin: 0 });
+card(s, 0.6, 5.5, 12.1, 1.3, "FDF0E1");
+s.addText([
+  { text: "New cases: the estimators were significantly wrong in 9 of 12 results, in both directions. ", options: { bold: true, color: H.accent2 } },
+  { text: "Reusing the old threshold was safe in some cases and broke in others. Re-running the labelled questions on the compressed model stayed within its limit in all 7 cases, with no new labels. The app now withdraws a threshold calibrated on a different model build." },
+], { x: 0.8, y: 5.57, w: 11.7, h: 1.16, fontSize: 15, color: C.text1, valign: "middle", isTextBox: true, margin: 0 });
+s.addNotes("Our first idea, that the estimators miss the drop, did NOT replicate: 0 of 4 new testable cases. The broader claim, wrong in either direction, was formed after the first Qwen result and its rule was written before the ARC and mixed-bit cases existed. The 12 results share models and benchmarks, so they are not independent. AWQ and the 8-bit 8B on ARC did not fit in memory. Mixed 3/6-bit is a bit-allocation recipe, not a different quantization algorithm. One toolchain (MLX), multiple choice only.");
+
+s = content("What is new, and what is not", "Implementation and results");
+card(s, 0.6, 1.4, 5.9, 5.0);
+s.addText("Not new (published work)", { x: 0.85, y: 1.55, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
+bullets(s, ["Small model first, large model when unsure", "The certified threshold (Learn-then-Test, 2021)", "Recalibrating on the compressed model", "Label needs after a change of subject", "The workbench, agent and monitor are engineering"], 0.85, 2.2, 5.4, 4.0, 17);
+card(s, 6.8, 1.4, 5.9, 5.0, "FDF0E1");
+s.addText("What we add (measurement)", { x: 7.05, y: 1.55, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.accent2, margin: 0, isTextBox: true });
+bullets(s, ["A test of the shortcuts used to approve a compressed model: 3 models from 2 families, 2 benchmarks, 7 cases", "Label-free accuracy estimates were unreliable in both directions", "Whether an old threshold stays safe varied case by case", "Failed ideas and cases that did not run are reported", "Not found in our searches; they were not exhaustive"], 7.05, 2.2, 5.4, 4.0, 17);
+s.addNotes("Say it plainly: no new algorithm. It is an empirical study. The practical use: before an on-premise team ships a compressed model, it must score that exact build on its labelled questions.");
 
 // ================================================================ Review 3: what the reviewer asked for
 pres.addSection({ title: "Review 3" });
@@ -474,7 +506,7 @@ s.addText([
 ], { x: 0.85, y: 2.25, w: 5.4, h: 4.0, fontSize: 15, color: C.text1, valign: "top", paraSpaceAfter: 9, isTextBox: true, margin: 0 });
 card(s, 6.8, 1.5, 5.9, 4.9);
 s.addText("What remains", { x: 7.05, y: 1.65, w: 5.4, h: 0.5, fontFace: "Cambria", fontSize: 20, bold: true, color: C.text2, margin: 0, isTextBox: true });
-bullets(s, ["Process-industry (refinery) question set: the realistic domain shift", "Packet-capture proof of no egress", "Controlled latency benchmark", "8B 8-bit tier on a 24 GB machine", "Paper submission (EACL / NAACL student workshops)"], 7.05, 2.25, 5.4, 4.0, 16);
+bullets(s, ["Process-industry (refinery) question set: the realistic domain shift", "Compression tests with GPTQ and AWQ on a larger machine", "Packet-capture proof of no egress", "Controlled latency benchmark", "8B 8-bit tier on a 24 GB machine", "Paper submission (EACL / NAACL student workshops)"], 7.05, 2.25, 5.4, 4.0, 16);
 
 // ================================================================ 16. questions
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Close" });

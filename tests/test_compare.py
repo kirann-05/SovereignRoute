@@ -66,7 +66,7 @@ def test_load_probs_matches_the_logged_correctness(run_dir):
 def test_certified_rule_keeps_its_promise_where_the_calibrate_once_baselines_are_scored(run_dir):
     full, quant = load_probs(run_dir, "S_bf16"), load_probs(run_dir, "S_4bit")
     rows = precision_rows(full, quant, [0.3], 0.1, 300, 100, 0)
-    ours = [r for r in rows if r.method.startswith("Ours")]
+    ours = [r for r in rows if r.method.startswith("Learn-then-Test")]
     assert len(rows) == 5 and len(ours) == 1
     assert ours[0].violation <= 0.15 and ours[0].mean_risk <= 0.3
     shift = shift_rows(quant, [0.3], 0.1, 300, 100, 50, 0)
@@ -86,7 +86,7 @@ def test_cli_writes_the_comparison_json(run_dir, capsys):
     assert main(["--run-dir", str(run_dir), "--alpha", "0.3", "--draws", "20", "--k", "50"]) == 0
     out = json.loads((run_dir / "analysis" / "comparison.json").read_text())
     assert {"settings", "guarantee", "cascade"} <= out.keys()
-    assert "Ours" in capsys.readouterr().out
+    assert "Learn-then-Test" in capsys.readouterr().out
 
 
 def test_large_tier_rows_change_only_the_escalated_answers(run_dir, tmp_path):
